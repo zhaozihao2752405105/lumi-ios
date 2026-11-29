@@ -1,0 +1,500 @@
+/* Lumi 对话页交互层（chat.html）
+ *
+ * chat.html 的收发与会话仍由 assets/chat.js 负责；这一层只做三件事：
+ * 1. 页头 / 偏好胶囊 / 偏好面板
+ * 2. 动态形象视图 + 实时语音（LumiVoice 引擎，和 a4 页同一套连接）
+ * 3. 气泡头像与即时纠错卡
+ */
+(function () {
+  var PREF_KEY = 'lumi.prefs.v1';
+  var prefs = loadPrefs();
+  var el = function (id) { return document.getElementById(id); };
+  var faceOn = false;
+  var callState = 'idle';       // idle | connecting | live
+  var polishBusy = false;
+  var lastPolishAt = 0;
+
+  function loadPrefs() {
+    var d = { lang: 'auto', fix: 'on' };
+    try {
+      var raw = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        if (raw.lang === 'auto' || raw.lang === 'zh' || raw.lang === 'en') d.lang = raw.lang;
+        if (raw.fix === 'on' || raw.fix === 'off') d.fix = raw.fix;
+      }
+    } catch (e) {}
+    return d;
+  }
+  function savePrefs() {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {}
+    paintPrefs();
+  }
+  function langLabel() {
+    return prefs.lang === 'zh' ? '只答中文' : prefs.lang === 'en' ? '只答英文' : '中问中答';
+  }
+  function paintPrefs() {
+    var pl = el('prefLang'), pf = el('prefFix');
+    if (pl) {
+      var v = el('prefLangVal'); if (v) v.textContent = langLabel();
+      pl.classList.toggle('on', prefs.lang === 'auto');
+    }
+    if (pf) {
+      var v2 = el('prefFixVal'); if (v2) v2.textContent = prefs.fix === 'on' ? '开' : '关';
+      pf.classList.toggle('on', prefs.fix === 'on');
+      pf.classList.toggle('off', prefs.fix !== 'on');
+    }
+    var segLang = el('segLang');
+    if (segLang) {
+      Array.prototype.forEach.call(segLang.querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', b.getAttribute('data-lang') === prefs.lang);
+      });
+    }
+    var segFix = el('segFix');
+    if (segFix) {
+      Array.prototype.forEach.call(segFix.querySelectorAll('button'), function (b) {
+        b.classList.toggle('on', b.getAttribute('data-fix') === prefs.fix);
+      });
+    }
+  }
+
+  /* ---------- 偏好面板 ---------- */
+  function openSheet(focus) {
+    var s = el('prefSheet');
+    if (!s) return;
+    s.classList.remove('hide');
+    paintPrefs();
+    if (focus === 'lang' && el('rowLang')) el('rowLang').scrollIntoView({ block: 'nearest' });
+    if (focus === 'fix' && el('rowFix')) el('rowFix').scrollIntoView({ block: 'nearest' });
+  }
+  function closeSheet() { var s = el('prefSheet'); if (s) s.classList.add('hide'); }
+
+  function bindPrefs() {
+    var pl = el('prefLang'), pf = el('prefFix');
+    if (pl) pl.addEventListener('click', function () { openSheet('lang'); });
+    if (pf) pf.addEventListener('click', function () { openSheet('fix'); });
+    var bp = el('btnPref');
+    if (bp) bp.addEventListener('click', function () { openSheet(); });
+    var bc = el('btnPrefClose');
+    if (bc) bc.addEventListener('click', closeSheet);
+    var sheet = el('prefSheet');
+    if (sheet) sheet.addEventListener('click', function (ev) { if (ev.target === sheet) closeSheet(); });
+    var segLang = el('segLang');
+    if (segLang) {
+      segLang.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('button[data-lang]') : null;
+        if (!b) return;
+        prefs.lang = b.getAttribute('data-lang');
+        savePrefs();
+        toast(prefs.lang === 'auto' ? '回答语言：跟随你的输入' : prefs.lang === 'zh' ? '回答语言：中文' : '回答语言：英文');
+      });
+    }
+    var segFix = el('segFix');
+    if (segFix) {
+      segFix.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('button[data-fix]') : null;
+        if (!b) return;
+        prefs.fix = b.getAttribute('data-fix');
+        savePrefs();
+        toast(prefs.fix === 'on' ? '即时纠错已开' : '即时纠错已关');
+      });
+    }
+    paintPrefs();
+    // 免提打断（能力沿用 VoiceLoop，只是从欢迎卡搬进面板）
+    var bl = el('btnLooped');
+    if (bl && window.VoiceLoop) {
+      var paintLoop = function () { bl.textContent = '免提：' + (VoiceLoop.enabled() ? '开' : '关'); };
+      paintLoop();
+      bl.addEventListener('click', function () {
+        var on = !VoiceLoop.enabled();
+        VoiceLoop.setEnabled(on);
+        paintLoop();
+        toast(on ? '免提已开：Lumi 说话时直接开口就能打断' : '免提已关');
+      });
+    } else if (bl) {
+      bl.style.display = 'none';
+    }
+  }
+
+  function toast(msg) {
+    var t = el('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- 动态形象 ---------- */
+  function setFace(on) {
+    faceOn = !!on;
+    document.body.classList.toggle('face-on', faceOn);
+    var v = el('faceView');
+    if (v) {
+      v.classList.toggle('hide', !faceOn);
+      v.setAttribute('aria-hidden', faceOn ? 'false' : 'true');
+    }
+    var b = el('btnFace');
+    if (b) {
+      b.textContent = faceOn ? '收起形象' : '动态形象';
+      b.setAttribute('aria-pressed', faceOn ? 'true' : 'false');
+    }
+    var vid = el('bigFace');
+    if (vid) {
+      if (faceOn) { try { vid.play(); } catch (e) {} }
+      else { try { vid.pause(); } catch (e) {} }
+    }
+    if (faceOn) paintTalk();
+    scrollBottom();
+  }
+
+  function scrollBottom() {
+    var body = el('chatBody');
+    if (body) body.scrollTop = body.scrollHeight;
+    var log = el('lfLog');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  /* ---------- 气泡 ---------- */
+  function lumiBubble(who, text) {
+    var list = el('msgList');
+    if (!list || !text) return null;
+    var wrap = document.createElement('div');
+    wrap.className = 'msg ' + (who === 'me' ? 'me' : 'ai');
+    if (who !== 'me') {
+      var av = document.createElement('img');
+      av.className = 'av';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf48';
+      av.alt = '';
+      wrap.appendChild(av);
+    }
+    var b = document.createElement('div');
+    b.className = 'bubble';
+    b.textContent = text;
+    wrap.appendChild(b);
+    list.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function ensureAvatar(node) {
+    if (!node || node.classList.contains('me')) return;
+    if (node.querySelector(':scope > .av')) return;
+    var av = document.createElement('img');
+    av.className = 'av';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf48';
+    av.alt = '';
+    node.insertBefore(av, node.firstChild);
+  }
+
+  /* ---------- 实时语音 ---------- */
+  function paintTalk() {
+    var talk = el('btnTalk'), mic = el('btnVoice'), hint = el('lfHint');
+    var label = callState === 'live' ? '结束通话' : callState === 'connecting' ? '连接中…' : '开始语音';
+    if (talk) {
+      talk.textContent = label;
+      talk.dataset.state = callState;
+      talk.disabled = callState === 'connecting';
+    }
+    if (mic) {
+      mic.dataset.state = callState;
+      var span = mic.querySelector('span');
+      if (span) span.textContent = callState === 'live' ? '结束通话' : callState === 'connecting' ? '连接中' : '语音';
+    }
+    if (hint && callState === 'idle' && !hint.textContent) hint.textContent = '';
+  }
+
+  function setHint(text, isErr) {
+    var h = el('lfHint');
+    if (!h) return;
+    h.textContent = text || '';
+    h.classList.toggle('err', !!isErr);
+  }
+
+  function setDraft(text) {
+    var d = el('lfDraft');
+    if (!d) return;
+    d.textContent = text || (callState === 'live' ? '在听你说…' : '点「开始语音」，说完停一下就好。');
+    d.classList.toggle('live', !!(text && text.length));
+  }
+
+  function logLine(who, text) {
+    var log = el('lfLog');
+    if (!log) return;
+    var p = document.createElement('p');
+    p.className = 'lf-line ' + (who === 'me' ? 'me' : 'lumi');
+    p.textContent = text;
+    log.appendChild(p);
+    while (log.children.length > 3) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function onStatus(text, state) {
+    if (state === 'live') { callState = 'live'; setHint(''); }
+    if (state === 'connecting') callState = 'connecting';
+    if (state === 'idle') callState = 'idle';
+    paintTalk();
+    if (text) setDraft(state === 'listening' ? '' : text);
+  }
+
+  async function startCall() {
+    if (callState !== 'idle') return;
+    if (!window.LumiVoice) { setHint('语音引擎没加载成功，刷新页面再试。', true); return; }
+    if (!LumiVoice.supported()) {
+      setHint('这个浏览器拿不到麦克风接口（需要 HTTPS 或本机地址）。', true);
+      return;
+    }
+    callState = 'connecting';
+    paintTalk();
+    setHint('第一次会请求麦克风权限。');
+    setDraft('');
+    try {
+      await LumiVoice.start({
+        audioEl: el('remoteAudio'),
+        onStatus: onStatus,
+        onDraft: setDraft,
+        onCaption: function (who, text) {
+          lumiBubble(who, text);
+          logLine(who, text);
+          setDraft('');
+        },
+        onError: function (info) {
+          var m = (info && info.message) || '连接出了问题';
+          setHint(m, true);
+          if (info && (info.code === 'closed' || info.code === 'renew')) {
+            callState = 'idle';
+            paintTalk();
+          }
+        }
+      });
+      callState = LumiVoice.connected() ? 'live' : 'connecting';
+      paintTalk();
+    } catch (err) {
+      callState = 'idle';
+      paintTalk();
+      var code = (err && err.message) || '';
+      var msg;
+      if (code === 'login_required') msg = '登录已过期，重新登录后再试。';
+      else if (code === 'no_mediadevices') msg = '这个页面拿不到麦克风接口，没法通话。';
+      else if (code === 'mic_timeout') msg = '没等到麦克风授权，检查一下系统权限再点一次。';
+      else if (code === 'NotAllowedError' || code === 'SecurityError') msg = '麦克风被拒绝了，允许之后再点「重试」。';
+      else if (err && err.detail) msg = '连接失败：' + err.detail;
+      else msg = '连接失败：' + (code || '未知原因') + '，点一下再试。';
+      setHint(msg, true);
+      setDraft('');
+    }
+  }
+
+  async function endCall() {
+    try { if (window.LumiVoice) await LumiVoice.stop(); } catch (e) {}
+    callState = 'idle';
+    paintTalk();
+    setDraft('');
+    setHint('通话已结束，字幕都留在聊天里。');
+  }
+
+  function toggleCall() {
+    if (callState === 'connecting') return;       // 防重复拨号
+    if (callState === 'live') { endCall(); return; }
+    startCall();
+  }
+
+  function bindVoice() {
+    var talk = el('btnTalk'), mic = el('btnVoice');
+    if (talk) talk.addEventListener('click', toggleCall);
+    if (mic) mic.addEventListener('click', toggleCall);
+    // 普通聊天里点「语音」：直接开同一个通话，画面不动
+    paintTalk();
+  }
+
+  /* ---------- 即时纠错 ---------- */
+  function wrapHtml(text) {
+    return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function diffLine(original, fixed) {
+    var a = String(original || '').split(/\s+/).filter(Boolean);
+    var b = String(fixed || '').split(/\s+/).filter(Boolean);
+    if (!a.length || !b.length) return wrapHtml(fixed);
+    var m = a.length, n = b.length;
+    var dp = [];
+    for (var i = 0; i <= m; i++) { dp[i] = new Array(n + 1).fill(0); }
+    for (i = m - 1; i >= 0; i--) {
+      for (var j = n - 1; j >= 0; j--) {
+        dp[i][j] = a[i].toLowerCase() === b[j].toLowerCase() ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    var out = [], ii = 0, jj = 0;
+    while (ii < m && jj < n) {
+      if (a[ii].toLowerCase() === b[jj].toLowerCase()) { out.push({ t: b[jj], same: true }); ii++; jj++; }
+      else if (dp[ii + 1][jj] >= dp[ii][jj + 1]) { out.push({ t: a[ii], del: true }); ii++; }
+      else { out.push({ t: b[jj], add: true }); jj++; }
+    }
+    while (ii < m) { out.push({ t: a[ii++], del: true }); }
+    while (jj < n) { out.push({ t: b[jj++], add: true }); }
+    return out.map(function (p) {
+      if (p.add) return '<mark>' + wrapHtml(p.t) + '</mark>';
+      if (p.del) return '';                        // 删掉的词不显示，避免噪声
+      return wrapHtml(p.t);
+    }).filter(Boolean).join(' ');
+  }
+
+  function renderFix(anchor, data) {
+    if (!anchor || !data || !data.fixed) return;
+    var card = document.createElement('div');
+    card.className = 'fix-card';
+    var more = data.more ? '<details><summary>详细解释</summary><div class="fix-more">' + wrapHtml(data.more) + '</div></details>' : '';
+    card.innerHTML = '<div class="fix-line"><b>' + diffLine(data.original || '', data.fixed) + '</b></div>' +
+      '<div class="fix-why">' + wrapHtml(data.why || '') + '</div>' + more;
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    scrollBottom();
+  }
+
+  function looksEnglish(text) {
+    var t = String(text || '');
+    if (!/[a-zA-Z]{2,}/.test(t)) return false;
+    return (t.match(/[a-zA-Z]{2,}/g) || []).length >= 2;
+  }
+
+  async function polish(original, anchor) {
+    if (prefs.fix !== 'on' || polishBusy || !looksEnglish(original)) return;
+    if (Date.now() - lastPolishAt < 1500) return;
+    if (!window.DB || typeof DB.chatStream !== 'function') return;
+    polishBusy = true;
+    lastPolishAt = Date.now();
+    var acc = '';
+    var failed = false;
+    try {
+      var st = DB.chatStream({
+        sessionId: '',
+        mode: 'tutor',
+        messages: [
+          { role: 'system', content: '你是英语批改助手。只输出一个 JSON 对象，不要代码块、不要解释：{"fixed":"把这句话改成地道英文","why":"一句中文说明改了什么","more":"可选的更详细中文说明"}。如果原句已经是地道英文，fixed 输出原句并在 why 写「这句已经很地道」。' },
+          { role: 'user', content: String(original).slice(0, 400) }
+        ],
+        ask: 'polish',
+        onDelta: function (d) { acc += d || ''; },
+        onDone: function (m) { if (m && m.text && !acc) acc = m.text; },
+        onError: function () { failed = true; }
+      });
+      await st.promise;
+    } catch (e) {
+      polishBusy = false;
+      return;
+    }
+    polishBusy = false;
+    if (failed || !acc) return;
+    var json = null;
+    try {
+      var m = /{[\s\S]*}/.exec(acc);
+      json = JSON.parse(m ? m[0] : acc);
+    } catch (e) { return; }
+    if (!json || !json.fixed) return;
+    json.original = original;
+    renderFix(anchor, json);
+  }
+
+  /* ---------- 观察 chat.js 的输出 ---------- */
+  function watchList() {
+    var list = el('msgList');
+    if (!list) return;
+    var seen = new WeakSet();
+    var obs = new MutationObserver(function (muts) {
+      muts.forEach(function (mu) {
+        Array.prototype.forEach.call(mu.addedNodes || [], function (n) {
+          if (!n || n.nodeType !== 1) return;
+          if (n.classList.contains('msg')) {
+            if (n.classList.contains('ai')) ensureAvatar(n);
+            if (n.classList.contains('me') && !seen.has(n)) {
+              seen.add(n);
+              var b = n.querySelector('.bubble');
+              var text = b ? (b.textContent || '') : '';
+              if (text) setTimeout(function () { polish(text, n); }, 900);
+            }
+          }
+          if (n.classList.contains('chat-welcome')) shapeWelcome(n);
+        });
+      });
+      scrollBottom();
+    });
+    obs.observe(list, { childList: true, subtree: true });
+    Array.prototype.forEach.call(list.querySelectorAll('.msg.ai'), ensureAvatar);
+    var w = list.querySelector('.chat-welcome');
+    if (w) shapeWelcome(w);
+  }
+
+  // 欢迎卡只保留「日常聊天 / 情景口语」两个入口，长说明收起来
+  function shapeWelcome(card) {
+    if (!card || card.dataset.shaped === '1') return;
+    card.dataset.shaped = '1';
+    card.innerHTML = '<h3 style="margin:0 0 4px">想聊点什么？</h3>' +
+      '<p class="muted small" style="margin:0">中文英文都行，我会跟着你的语言走。</p>' +
+      '<div class="chips" id="chips">' +
+      '<button class="chip" type="button" data-q="陪我随便聊聊今天发生的事吧。">日常聊天</button>' +
+      '<button class="chip" type="button" data-q="我们在咖啡店点单，你演店员，我用英文点。">情景口语</button>' +
+      '</div>';
+    var inp = el('inp');
+    Array.prototype.forEach.call(card.querySelectorAll('.chip'), function (c) {
+      c.addEventListener('click', function () {
+        if (!inp) return;
+        inp.value = c.getAttribute('data-q') || '';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.focus();
+      });
+    });
+  }
+
+  /* ---------- 输入栏 ---------- */
+  function bindComposer() {
+    var inp = el('inp');
+    if (!inp) return;
+    var sync = function () {
+      document.body.classList.toggle('has-text', !!String(inp.value || '').trim());
+    };
+    inp.addEventListener('input', sync);
+    inp.addEventListener('focus', function () { setTimeout(scrollBottom, 220); });
+    sync();
+    var vv = window.visualViewport;
+    if (vv) {
+      var fix = function () {
+        var c = el('composer');
+        if (!c) return;
+        var hidden = Math.max(0, (window.innerHeight - vv.height - vv.offsetTop));
+        c.style.bottom = hidden > 40 ? (hidden + 8) + 'px' : '';
+        if (hidden > 40) scrollBottom();
+      };
+      vv.addEventListener('resize', fix);
+      vv.addEventListener('scroll', fix);
+    }
+  }
+
+  function bindFace() {
+    var b = el('btnFace');
+    if (b) b.addEventListener('click', function () { setFace(!faceOn); });
+  }
+
+  function init() {
+    bindPrefs();
+    bindFace();
+    bindVoice();
+    bindComposer();
+    watchList();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.LumiChatUI = {
+    prefs: function () { return prefs; },
+    setFace: setFace,
+    callState: function () { return callState; },
+    toggleCall: toggleCall,
+    forceEnd: endCall,
+    polish: polish,
+    // 测试钩子（真机不受影响）：造气泡、直接摆一个状态截图用
+    _bubble: lumiBubble,
+    _state: function (s, hint) {
+      callState = s || 'idle';
+      paintTalk();
+      if (hint != null) setHint(hint, false);
+    }
+  };
+})();

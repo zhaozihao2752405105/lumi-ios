@@ -7,8 +7,8 @@
  */
 'use strict';
 
-var CACHE = 'eng45-v606';
-var BUILD = '20261129perf47';
+var CACHE = 'eng45-v607';
+var BUILD = '20261129perf48';
 var PRECACHE = [
   'assets/core/a4/orb.js',
   'assets/core/plan.js',
@@ -30,7 +30,7 @@ var PRECACHE = [
   'books.html',
   'memory.html',
   'word-mistakes.html', 'practice.html', 'my-words.html', 'a4-voice.html', 'write.html', 'assets/write.js', 'article.html',
-  'assets/core/a4/voice.js',
+  'assets/core/a4/voice.js', 'assets/core/a4/engine.js', 'assets/core/a4/dialog.js', 'assets/lumi-chat.css', 'assets/lumi.js',
   'assets/sound.js', 'sound-lab.html',
   'assets/lumi-avatar/avatar.js', 'assets/lumi-avatar/matte.js', 'assets/lumi-avatar/avatar.css', 'assets/lumi-avatar/media/idle-mask.png',
   'assets/word-mistakes.js', 'assets/practice.js', 'assets/my-words.js', 'assets/article.js',
