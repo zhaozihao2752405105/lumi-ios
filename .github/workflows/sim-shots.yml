@@ -71,16 +71,22 @@ jobs:
       - name: Shot 02 home one-screen
         run: |
           xcrun simctl terminate "$DEV" com.lumiwords.app || true
-          SIMCTL_CHILD_LUMI_SIM_PAGE=today.html xcrun simctl launch "$DEV" com.lumiwords.app
-          sleep 7
+          SIMCTL_CHILD_LUMI_SIM_PAGE=today.html SIMCTL_CHILD_LUMI_SIM_DUMP=1 xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 9
           xcrun simctl io "$DEV" screenshot shots/02-home.png
+          APP_DATA=$(xcrun simctl get_app_container "$DEV" com.lumiwords.app data)
+          cp "$APP_DATA/Documents/sim-dump-today.json" shots/02-home.dom.json || echo "no dump 02"
+          cat shots/02-home.dom.json 2>/dev/null || true
 
       - name: Shot 03 review
         run: |
           xcrun simctl terminate "$DEV" com.lumiwords.app || true
-          SIMCTL_CHILD_LUMI_SIM_PAGE=review.html xcrun simctl launch "$DEV" com.lumiwords.app
-          sleep 7
+          SIMCTL_CHILD_LUMI_SIM_PAGE=review.html SIMCTL_CHILD_LUMI_SIM_DUMP=1 xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 9
           xcrun simctl io "$DEV" screenshot shots/03-review.png
+          APP_DATA=$(xcrun simctl get_app_container "$DEV" com.lumiwords.app data)
+          cp "$APP_DATA/Documents/sim-dump-review.json" shots/03-review.dom.json || echo "no dump 03"
+          cat shots/03-review.dom.json 2>/dev/null || true
 
       - name: Shot 04 offline dialog + close
         run: |
