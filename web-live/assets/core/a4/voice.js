@@ -433,7 +433,9 @@
   // App 内页面跑在 http://127.0.0.1，Edge Function 的 CORS 只放行线上域名，
   // 浏览器直连会 Failed to fetch。原生壳提供 window.LumiNet 时改走 URLSession。
   function netFetch(url, init) {
-    var native = window.LumiNet && /(^|[?&])native=/.test(location.search);
+    // 只认原生桥本身：App 内从 today 点进来时链接可能不带 ?native=，
+    // 用 query 判断会漏掉，重新退回 fetch 就又撞 CORS。
+    var native = !!window.LumiNet;
     if (!native) return fetch(url, init);
     var o = init || {};
     var headers = o.headers || {};
