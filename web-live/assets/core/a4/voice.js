@@ -1147,6 +1147,28 @@
     out.push('安全上下文' + mark2(window.isSecureContext, '✓', '✗'));
     out.push('WebRTC' + mark2(!!window.RTCPeerConnection, '✓', '✗'));
     out.push('麦克风接口' + mark2(!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), '✓', '✗'));
+    var recMime = '';
+    try {
+      if (window.MediaRecorder) {
+        var cands = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+        for (var ci = 0; ci < cands.length; ci++) {
+          if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(cands[ci])) { recMime = cands[ci]; break; }
+        }
+        out.push('录音' + (recMime ? '✓' + recMime.replace('audio/', '').replace(';codecs=opus', '') : '✗格式都不支持'));
+      } else {
+        out.push('录音✗没有MediaRecorder');
+      }
+    } catch (e) { out.push('录音✗'); }
+    // 桥到底通不通：只用 anon key 打一个不需要登录的接口，跟登录态无关。
+    try {
+      var r0 = await netFetch(SUPABASE_URL + '/rest/v1/', {
+        method: 'GET',
+        headers: { apikey: ANON_KEY, Accept: 'application/json' }
+      }, true);
+      out.push('桥连通 HTTP' + r0.status);
+    } catch (e) {
+      out.push('桥连通✗ ' + shortErr(e).slice(0, 40));
+    }
     try {
       var jwt = await token();
       out.push('登录' + mark2(!!jwt, '✓', '✗'));
@@ -1178,6 +1200,31 @@
           new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 6000); })
         ]);
         out.push('麦克风✓');
+        // 顺手量一下真实电平：iOS 上 AudioContext 若被挂起，电平会恒为 0，
+        // 逐句对话就会退化成「定时收尾」——这一项能直接看出是不是这种情形。
+        var lv = -1;
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            var ac = new AC();
+            if (ac.state === 'suspended' && ac.resume) { try { ac.resume(); } catch (e) {} }
+            var src2 = ac.createMediaStreamSource(stream);
+            var an2 = ac.createAnalyser();
+            an2.fftSize = 1024;
+            src2.connect(an2);
+            var buf2 = new Uint8Array(an2.fftSize);
+            for (var li = 0; li < 6; li++) {
+              await new Promise(function (r) { setTimeout(r, 100); });
+              an2.getByteTimeDomainData(buf2);
+              var sum2 = 0;
+              for (var bi = 0; bi < buf2.length; bi++) { var dv = (buf2[bi] - 128) / 128; sum2 += dv * dv; }
+              var rr = Math.sqrt(sum2 / buf2.length);
+              if (rr > lv) lv = rr;
+            }
+            try { if (ac.close) ac.close(); } catch (e) {}
+          }
+        } catch (e) {}
+        out.push('电平 ' + (lv < 0 ? '读不到' : lv.toFixed(3) + (lv <= 0.0001 ? '（静音/挂起）' : '')));
         try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       }
     } catch (e) {
