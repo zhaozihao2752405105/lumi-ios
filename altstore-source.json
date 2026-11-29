@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.2.7",
+          "buildVersion": "19",
+          "date": "2026-11-29T10:20:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.7-ios/LumiWords-1.2.7-unsigned.ipa",
+          "size": 25727936,
+          "minOSVersion": "16.0",
+          "localizedDescription": "一屏页面锁滚动并关闭回弹；练习卡文字间距；学习难度区块留白；今日目标只保留数字输入；Lumi 网络提示更清楚。"
+        },
+        {
           "version": "1.2.6",
           "buildVersion": "18",
           "date": "2026-11-29T10:10:00+08:00",
