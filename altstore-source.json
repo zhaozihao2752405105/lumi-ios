@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.2.6",
+          "buildVersion": "18",
+          "date": "2026-11-29T10:10:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.6-ios/LumiWords-1.2.6-unsigned.ipa",
+          "size": 25727502,
+          "minOSVersion": "16.0",
+          "localizedDescription": "真机反馈第一批：错误弹窗可关闭并自动收起、练卡图标排版、统一错题本、学习/复习入口去重、目标可手动输入、连续语音、隐藏状态栏与一屏首页。"
+        },
+        {
           "version": "1.2.5",
           "buildVersion": "17",
           "date": "2026-11-29T09:35:00+08:00",
