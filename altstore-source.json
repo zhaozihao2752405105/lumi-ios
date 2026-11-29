@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.2.3",
+          "buildVersion": "15",
+          "date": "2026-11-29T09:02:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.3-ios/LumiWords-1.2.3-unsigned.ipa",
+          "size": 25714706,
+          "minOSVersion": "16.0",
+          "localizedDescription": "修复启动白屏；新增启动层与诊断提示。"
+        },
+        {
           "version": "1.2.2",
           "buildVersion": "14",
           "date": "2026-11-29T08:47:00+08:00",
