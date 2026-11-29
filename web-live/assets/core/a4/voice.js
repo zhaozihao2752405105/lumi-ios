@@ -108,6 +108,7 @@
     connected: false, sessionReady: false, updateSent: false, starting: false,
     timer: null, elapsed: 0, usage: { textIn: 0, audioIn: 0, textOut: 0, audioOut: 0 },
     lastInputId: null, renewTimer: null, reconnects: 0, closing: false, greeted: false,
+    continuations: 0, totalElapsed: 0, keepTranscript: false,
     said: [], heard: []
   };
 
@@ -278,18 +279,19 @@
     };
   };
   window.__a4Marks = MARKS;
+  window.__a4Continue = { continueSession: continueSession };
 
   function startTimer() {
     stopTimer();
     S.elapsed = 0;
     timerEl.hidden = false;
-    timerEl.textContent = '已聊 ' + fmt(0);
+    timerEl.textContent = '已聊 ' + fmt(S.totalElapsed);
     S.timer = setInterval(function () {
       S.elapsed += 1;
-      timerEl.textContent = '已聊 ' + fmt(S.elapsed);
+      timerEl.textContent = '已聊 ' + fmt(S.totalElapsed + S.elapsed);
       var left = MAX_SECONDS - S.elapsed;
-      if (left === 60) setStatus('还有 1 分钟，可以继续聊；到时会自动结束，再点开始就好。', 'live');
-      if (left <= 0) { setStatus('这一段到 10 分钟了，已自动结束。点「开始对话」继续。', 'idle'); stop(false); }
+      if (left === 60) setStatus('这一段还有 1 分钟，会自动无缝续上，不用你操作。', 'live');
+      if (left <= 0) { continueSession(); }
     }, 1000);
   }
   function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
@@ -784,6 +786,20 @@
     }
   }
 
+  // 一段的服务端租约到点后，静默续下一段：不结束对话、不清字幕，也不要求用户再点开始。
+  function continueSession() {
+    if (S.closing || S.continuations >= 8) {
+      if (S.continuations >= 8) setStatus('已经聊了很久，先休息一下。点「开始对话」可以继续。', 'idle');
+      return;
+    }
+    S.continuations += 1;
+    S.totalElapsed += S.elapsed;
+    S.keepTranscript = true;
+    setStatus('正在无缝续上，稍等一下…', 'connecting');
+    stop(true);
+    setTimeout(function () { start(); }, 1300);
+  }
+
   function stop(silent) {
     notifyAvatar('reset');
     iosAudioKeepAlive(false);
@@ -861,7 +877,9 @@
 
   startBtn.addEventListener('click', function () {
     notifyAvatar('arm');
-    S.said = []; S.heard = []; S.reconnects = 0; S.elapsed = 0; S.greeted = false;
+    // 用户主动开始新的一段：清空上一段字幕；连续续段走 continueSession()，不会走这里
+    S.said = []; S.heard = [];
+    S.reconnects = 0; S.elapsed = 0; S.greeted = false; S.continuations = 0; S.totalElapsed = 0;
     var box0 = document.getElementById('a4Sum');
     if (box0) box0.hidden = true;
     start();

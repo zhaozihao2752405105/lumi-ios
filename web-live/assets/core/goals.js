@@ -19,6 +19,10 @@ window.LumiGoals = (function () {
     reading: [0, 1, 2],
     minutes: [0, 15, 30, 45]
   };
+  // 手动输入允许的范围（快捷档位之外也能填，但有上下限，避免误输 10000）
+  var RANGE = {
+    newWords: [1, 200], review: [0, 500], listening: [0, 20], reading: [0, 20], minutes: [0, 300]
+  };
   var LABELS = {
     newWords: '今日新词', review: '今日复习', listening: '听力篇数',
     reading: '阅读篇数', minutes: '学习时长'
@@ -49,8 +53,10 @@ window.LumiGoals = (function () {
     Object.keys(DEFAULTS).forEach(function (k) {
       if (k === 'v') return;
       var has = !!(o && Object.prototype.hasOwnProperty.call(o, k));
-      var v = has ? Number(o[k]) : NaN;
-      out[k] = (CHOICES[k].indexOf(v) >= 0) ? v : DEFAULTS[k];
+      var v = has ? Math.round(Number(o[k])) : NaN;
+      var rg = RANGE[k] || [0, 9999];
+      var ok = isFinite(v) && v >= rg[0] && v <= rg[1];
+      out[k] = ok ? v : DEFAULTS[k];
     });
     out.tz = (o && typeof o.tz === 'number') ? o.tz : tzNow();
     out.day = (o && o.day) || dayAt(out.tz);
@@ -83,7 +89,11 @@ window.LumiGoals = (function () {
     var cur = get(id);
     Object.keys(patch || {}).forEach(function (k) {
       if (k === 'tz') { cur.tz = Number(patch.tz); return; }
-      if (CHOICES[k] && CHOICES[k].indexOf(Number(patch[k])) >= 0) cur[k] = Number(patch[k]);
+      // 允许快捷档位之外的任意整数，只要在 RANGE 内（手动输入）
+      var rg = RANGE[k];
+      if (!rg) return;
+      var v = Math.round(Number(patch[k]));
+      if (isFinite(v) && v >= rg[0] && v <= rg[1]) cur[k] = v;
     });
     return save(cur, id);
   }
@@ -108,7 +118,7 @@ window.LumiGoals = (function () {
     return 'UTC' + sign + Math.floor(a) + (a % 1 ? ':' + pad(Math.round((a % 1) * 60)) : '');
   }
   return {
-    DEFAULT: DEFAULTS, CHOICES: CHOICES, LABELS: LABELS,
+    DEFAULT: DEFAULTS, CHOICES: CHOICES, LABELS: LABELS, RANGE: RANGE,
     get: get, set: set, save: save, summary: summary, label: label, tzLabel: tzLabel,
     dayKey: function (id) { return get(id).day; }, key: key,
     _dayAt: dayAt, _norm: normalize

@@ -211,13 +211,12 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     var h = '<div class="v2-quicklist">';
     if (aiOn) {
-      h += '<a class="card aicoach v2-quick v2-coach" href="chat.html?v=20261129perf37"><span class="v2-coach-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 10v4m4-7v10m6-12v14m4-9v4"/></svg></span><span class="aicoach-txt"><b>AI 英语老师</b><i>自由提问 · 双语文字交流</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+      h += '<a class="card aicoach v2-quick v2-coach" href="chat.html?v=20261129perf38"><span class="v2-coach-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 10v4m4-7v10m6-12v14m4-9v4"/></svg></span><span class="aicoach-txt"><b>AI 英语老师</b><i>自由提问 · 双语文字交流</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
     }
     h += '<a class="card aicoach v2-quick v2-voice" href="chat.html?mode=voice&v=20261129perf8"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></span><span class="aicoach-txt"><b>实时对话</b><i>开口说英语 · 可以随时打断</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf37"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick v2-mistakes" href="word-mistakes.html?v=20261129perf37"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5m0 3v.5"/></svg></span><span class="aicoach-txt"><b>错词本</b><i>写错的词 · 收藏的词</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf37"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf37"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
+    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf38"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf38"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf38"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
     return h;
   }
 
@@ -374,12 +373,27 @@ window.StudyUI = (function () {
     return 'lesson.html?module=' + encodeURIComponent(item.module || 'listening');
   }
 
+  function adaptIcon(module) {
+    var m = {
+      words: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h9a2 2 0 0 1 2 2v10H6a2 2 0 0 1-2-2V6zm12 3h4v9h-4z" fill="currentColor" opacity=".9"/></svg>',
+      listening: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="2.5" y="13" width="4" height="6" rx="2" fill="currentColor"/><rect x="17.5" y="13" width="4" height="6" rx="2" fill="currentColor"/></svg>',
+      reading: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z" fill="currentColor" opacity=".9"/><path d="M17 7h2v13H9" stroke="currentColor" fill="none" stroke-width="1.6"/></svg>',
+      writing: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="currentColor" opacity=".9"/><path d="M14 6l4 4" stroke="#fff" stroke-width="1.6"/></svg>',
+      speaking: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 12a6 6 0 0 0 12 0M12 18v3" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"/></svg>'
+    };
+    return m[module] || '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="currentColor" opacity=".85"/></svg>';
+  }
+
   function adaptItemHtml(item, i, primary) {
     var modZh = item.module === 'words' ? '单词' : item.module === 'listening' ? '听力' : item.module === 'reading' ? '阅读'
       : item.module === 'writing' ? '写作' : item.module === 'speaking' ? '口语' : item.module;
     var meta = modZh + ' · L' + item.level + ' · ' + (item.est_minutes || item.estimated_minutes || 6) + ' 分钟';
     var tag = item.due ? '<span class="v2-adapt-tag">该复查了</span>' : '';
-    var label = '<b>' + tag + esc(item.title || '练一会儿') + '</b><i>' + esc(item.reason || '') + '</i><small>' + meta + '</small>';
+    var ico = adaptIcon(item.module);
+    // 图标与文字成组：图标固定宽度、文字单独一列，长标题换行时不会把图标挤走
+    var label = '<span class="v2-adapt-ico" aria-hidden="true">' + ico + '</span>'
+      + '<span class="v2-adapt-body"><b>' + tag + '<span class="v2-adapt-title">' + esc(item.title || '练一会儿') + '</span></b>'
+      + '<i>' + esc(item.reason || '') + '</i><small>' + meta + '</small></span>';
     var go = primary ? '<span class="v2-adapt-go" aria-hidden="true">开始 ›</span>' : '';
     if (item.action === 'study') {
       return '<button type="button" class="' + (primary ? 'v2-adapt-main' : 'v2-adapt-side') + '" data-act="adapt" data-i="' + i + '">' + label + go + '</button>';
@@ -637,13 +651,7 @@ window.StudyUI = (function () {
     html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions"><button class="btn block" data-act="' + (canStart ? 'start' : 'reload') + '">' + (canStart ? (p.done + p.skipped > 0 ? '继续复习' : '开始复习') : '刷新任务') + '</button></div></section>';
     html += '<section class="card v2-overview"><div class="v2-section-head"><h2>今日概览</h2><a href="stats.html">学习统计 ›</a></div><div class="v2-metrics"><div class="v2-metric"><b>' + newDone + ' / ' + newAll.length + '</b><span>新词</span></div><div class="v2-metric"><b>' + p.done + ' / ' + p.total + '</b><span>到期复习</span></div><div class="v2-metric"><b id="pendingCount">' + S.pending + ' 条</b><span>待补交</span></div></div><div class="v2-actions"><button class="btn ghost sm" data-act="flush">补交本机记录</button><a class="btn ghost sm" href="today.html">去今日新词</a></div></section>';
-    html += '<section class="card v2-tools"><div class="v2-section-head"><h2>复习工具</h2><a href="stats.html">统计 ›</a></div><div class="v2-tool-row">' +
-      '<a class="v2-tool" href="mistakes.html">错题本</a>' +
-      '<a class="v2-tool" href="word-mistakes.html">单词错题</a>' +
-      '<a class="v2-tool" href="practice.html">自由练习</a>' +
-      '<a class="v2-tool" href="drill.html">专项训练</a>' +
-      '<a class="v2-tool" href="test.html">每周测试</a>' +
-      '</div></section>';
+    // 复习类入口（错题本/专项练习/自测）统一在「复习」页，学习页只保留新内容与今日学习
     html += renderQuickLinks(aiOn) + '</div>';
     renderShell(html, 'home');
   }

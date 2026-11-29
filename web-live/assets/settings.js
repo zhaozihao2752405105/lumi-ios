@@ -99,6 +99,28 @@
   }
 
 
+  /* STAGE 08：手动输入目标数量（保留快捷档位；change 时夹到允许范围并落盘） */
+  function bindGoalInputs(root) {
+    if (!root || !window.LumiGoals || !window.LumiGoals.RANGE) return;
+    var list = root.querySelectorAll('.v2-goal-input');
+    Array.prototype.forEach.call(list, function (inp) {
+      if (inp.__bound) return;
+      inp.__bound = true;
+      inp.addEventListener('change', function () {
+        var k = inp.dataset.k;
+        var rg = window.LumiGoals.RANGE[k] || [0, 9999];
+        var v = Math.round(Number(inp.value));
+        if (!isFinite(v)) v = window.LumiGoals.get()[k];
+        if (v < rg[0]) v = rg[0];
+        if (v > rg[1]) v = rg[1];
+        var patch = {}; patch[k] = v;
+        window.LumiGoals.set(patch);
+        inp.value = v;
+        render();
+      });
+    });
+  }
+
   /* STAGE 08：自定义学习目标（本机 + 按账号隔离，不改服务端表） */
   function goalRows() {
     if (!window.LumiGoals) return '';
@@ -112,8 +134,14 @@
           '" data-act="goalSet" data-k="' + k + '" data-v="' + v + '">' +
           window.LumiGoals.label(k, v) + '</button>';
       }).join('');
+      var range = window.LumiGoals.RANGE[k];
+      var unit = k === 'newWords' ? '个新词' : k === 'review' ? '个复习' : k === 'minutes' ? '分钟'
+        : k === 'listening' ? '篇听力' : '篇阅读';
       html += '<div class="v2-set-row"><div class="v2-set-label">' + window.LumiGoals.LABELS[k] +
-        '<small>' + (k === 'minutes' ? '0 表示不按时间、只按任务量' : '0 表示今天不安排') + '</small></div></div>' +
+        '<small>' + (k === 'minutes' ? '0 表示不按时间、只按任务量' : '0 表示今天不安排') + '</small></div>' +
+        '<div class="v2-set-value"><input class="v2-goal-input" type="number" inputmode="numeric" min="' + range[0] +
+        '" max="' + range[1] + '" step="1" value="' + Number(g[k]) + '" data-k="' + k + '" aria-label="' +
+        window.LumiGoals.LABELS[k] + '（' + unit + '）"><span class="v2-goal-unit">' + unit + '</span></div></div>' +
         '<div class="v2-goal-opts">' + opts + '</div>';
     });
     html += '<p class="v2-kv-note">目标只影响今日计划与进度环的显示，不会删掉已安排的任务；跨日按 ' +
@@ -233,6 +261,7 @@
     h.push(sgroup('账号与高级', ai + about));
 
     el('view').innerHTML = h.join('');
+    bindGoalInputs(el('view'));
     updateSpeechUI();
     try { if (window.Sound && window.Sound.bindSettings) window.Sound.bindSettings(el('view')); } catch (e) { }
   }
