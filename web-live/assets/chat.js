@@ -101,8 +101,14 @@
   function canSpeak() { return !!(window.Voice && Voice.ttsSupported); }
 
   // 统一朗读入口：在线语音可用就走网关（真人音色、中英混读），否则用本机音色
+  function inLiveCall() {
+    try { return !!(window.LumiVoice && window.LumiVoice.running && window.LumiVoice.running()); } catch (e) { return false; }
+  }
+
   function speakAny(text, opts) {
     opts = opts || {};
+    // 通话中由 WebRTC 这一路出声，文字回复再叠一遍 TTS 会变成两路同时响（听着就是杂音）
+    if (inLiveCall()) { setVoice('idle'); return null; }
     if (window.Voice.serverTTSReady()) return Voice.serverSpeak(text, opts);
     return Voice.speak(text, opts) ? { total: 1 } : null;
   }

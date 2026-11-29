@@ -209,7 +209,12 @@
     try { S.mic.getAudioTracks().forEach(function (t) { t.enabled = !off; }); } catch (e) {}
   }
 
+  function rawEvent(e) {
+    try { if (typeof S.hooks.onEvent === 'function') S.hooks.onEvent(e); } catch (err) {}
+  }
+
   function onEvent(e) {
+    rawEvent(e);
     var type = e.type;
     if (type === 'session.created') { S.sessionReady = true; sendUpdate(); return; }
     if (type === 'session.updated') { hook('onStatus', '可以开始说了。', 'live'); return; }
@@ -226,7 +231,7 @@
       if (said) { S.say.push(said); hook('onCaption', 'me', said); }
       return;
     }
-    if (type === 'response.created') { hook('onStatus', 'Lumi 在说…', 'speaking'); return; }
+    if (type === 'response.created') { micGate(true); hook('onStatus', 'Lumi 在说…', 'speaking'); return; }
     if (type === 'response.output_audio.delta' || type === 'response.audio.delta') { micGate(true); return; }
     if (type === 'response.audio_transcript.delta') {
       S.draft = (S.draft || '') + (e.delta || '');
@@ -240,7 +245,8 @@
       return;
     }
     if (type === 'response.output_audio.done' || type === 'response.audio.done') { micGate(false); return; }
-    if (type === 'response.done') { micGate(false); hook('onStatus', '可以开始说了。', 'live'); return; }
+    if (type === 'response.done') {
+      setTimeout(function () { micGate(false); }, 250); micGate(false); hook('onStatus', '可以开始说了。', 'live'); return; }
     if (type === 'error') {
       var msg = (e.error && e.error.message) || '';
       var code = (e.error && e.error.code) || '';
@@ -323,7 +329,7 @@
     opts = opts || {};
     if (opts.audioEl) S.audioEl = opts.audioEl;
     if (opts.instructions) S.hooks.instructions = opts.instructions;
-    ['onStatus', 'onCaption', 'onDraft', 'onError'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
+    ['onStatus', 'onCaption', 'onDraft', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
     if (!SUPABASE) throw new Error('no_supabase');
     S.starting = true; S.closing = false; S.reconnects = 0; NET.last = '';
@@ -349,6 +355,7 @@
       throw err;
     }
     S.mic = mic;
+    try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(mic); } catch (e2) {}
 
     var pc = new RTCPeerConnection({
       iceServers: [

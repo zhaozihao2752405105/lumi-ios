@@ -125,6 +125,38 @@
   }
 
   /* ---------- 动态形象 ---------- */
+  /* 旧版形象组件（assets/lumi-avatar/avatar.js）懒加载：和 a4-voice.html 用的是同一套 */
+  var avatarLoading = null;
+  function ensureAvatarEngine() {
+    if (window.LumiAvatar) return Promise.resolve(window.LumiAvatar);
+    if (avatarLoading) return avatarLoading;
+    var V = (function () {
+      // 版本号跟着本文件自己的 ?v= 走，发版时不用再改这里
+      var tags = document.querySelectorAll('script[src*="assets/lumi.js"]');
+      var src = tags.length ? String(tags[tags.length - 1].src) : '';
+      var m = src.match(/[?&]v=([^&]+)/);
+      return m ? m[1] : '20261129perf50';
+    })();
+    function add(src) {
+      return new Promise(function (res, rej) {
+        var t = document.createElement('script');
+        t.src = src; t.async = false;
+        t.onload = function () { res(); };
+        t.onerror = function () { rej(new Error('script_failed ' + src)); };
+        document.head.appendChild(t);
+      });
+    }
+    avatarLoading = add('assets/lumi-avatar/matte.js?v=' + V)
+      .then(function () { return add('assets/lumi-avatar/avatar.js?v=' + V); })
+      .then(function () { return window.LumiAvatar || null; })
+      .catch(function () { return null; });
+    return avatarLoading;
+  }
+
+  function avatarEvent(msg) {
+    try { if (window.LumiAvatar) window.LumiAvatar.event(msg); } catch (e) {}
+  }
+
   function setFace(on) {
     faceOn = !!on;
     document.body.classList.toggle('face-on', faceOn);
@@ -138,11 +170,7 @@
       b.textContent = faceOn ? '收起形象' : '动态形象';
       b.setAttribute('aria-pressed', faceOn ? 'true' : 'false');
     }
-    var vid = el('bigFace');
-    if (vid) {
-      if (faceOn) { try { vid.play(); } catch (e) {} }
-      else { try { vid.pause(); } catch (e) {} }
-    }
+    if (faceOn) { ensureAvatarEngine(); try { if (window.LumiAvatar) window.LumiAvatar.arm(); } catch (e) {} }
     if (faceOn) paintTalk();
     scrollBottom();
   }
@@ -163,7 +191,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf49';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf50';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -181,7 +209,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf49';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf50';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -252,6 +280,12 @@
         audioEl: el('remoteAudio'),
         onStatus: onStatus,
         onDraft: setDraft,
+        onStream: function (stream) {
+          ensureAvatarEngine().then(function () {
+            try { if (window.LumiAvatar) { window.LumiAvatar.arm(); window.LumiAvatar.attach(stream); } } catch (e) {}
+          });
+        },
+        onEvent: avatarEvent,
         onCaption: function (who, text) {
           lumiBubble(who, text);
           logLine(who, text);
@@ -286,6 +320,7 @@
 
   async function endCall() {
     try { if (window.LumiVoice) await LumiVoice.stop(); } catch (e) {}
+    try { if (window.LumiAvatar) window.LumiAvatar.reset(); } catch (e) {}
     callState = 'idle';
     paintTalk();
     setDraft('');

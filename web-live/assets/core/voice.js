@@ -428,13 +428,14 @@
       return ctx;
     } catch (e) { return null; }
   }
-  function schedulePcm(bytes) {
+  function schedulePcm(bytes, rate) {
     var ctx = ST.actx;
     if (!ctx || !bytes || bytes.length < 2) return;
     var n = Math.floor(bytes.length / 2);
     if (!n) return;
+    var hz = Number(rate) > 4000 ? Number(rate) : 24000;
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    var buf = ctx.createBuffer(1, n, 24000);
+    var buf = ctx.createBuffer(1, n, hz);
     var ch = buf.getChannelData(0);
     for (var i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
     var src = ctx.createBufferSource();
@@ -605,7 +606,7 @@
           onMeta: function (m) { it.sampleRate = (m && m.sampleRate) || 24000; },
           onAudio: function (bytes) {
             if (token !== ST.token) return;
-            try { schedulePcm(bytes); } catch (e) { it.err = 'decode_failed'; }
+            try { schedulePcm(bytes, it.sampleRate); } catch (e) { it.err = 'decode_failed'; }
             if (!it.ready) A.stats.ttsChunks++;
             it.ready = true; it.state = 'ready';
             finish();
