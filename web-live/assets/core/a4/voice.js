@@ -429,6 +429,30 @@
     return t;
   }
 
+
+  // App 内页面跑在 http://127.0.0.1，Edge Function 的 CORS 只放行线上域名，
+  // 浏览器直连会 Failed to fetch。原生壳提供 window.LumiNet 时改走 URLSession。
+  function netFetch(url, init) {
+    var native = window.LumiNet && /(^|[?&])native=/.test(location.search);
+    if (!native) return fetch(url, init);
+    var o = init || {};
+    var headers = o.headers || {};
+    return window.LumiNet.request(url, {
+      method: o.method || 'GET', headers: headers,
+      body: o.body == null ? null : o.body, timeout: 25000
+    }).then(function (r) {
+      var status = Number(r.status || 0);
+      var body = String(r.body == null ? '' : r.body);
+      var h = r.headers || {};
+      return {
+        ok: status >= 200 && status < 300,
+        status: status,
+        headers: { get: function (k) { var v = h[String(k || '').toLowerCase()]; return v == null ? null : v; } },
+        text: function () { return Promise.resolve(body); },
+        json: function () { try { return Promise.resolve(JSON.parse(body || '{}')); } catch (e) { return Promise.resolve({}); } }
+      };
+    });
+  }
   var ICE_DIAG = '';
   function updateIceDiag(kinds) {
     var parts = [];
@@ -640,7 +664,7 @@
     var waits = [1200, 1800, 2500];
     var attempt = 0;
     for (;;) {
-      var r = await fetch(ENDPOINT + '?requestId=' + encodeURIComponent(S.lease), {
+      var r = await netFetch(ENDPOINT + '?requestId=' + encodeURIComponent(S.lease), {
         method: 'POST',
         headers: { 'Content-Type': 'application/sdp', Authorization: 'Bearer ' + jwt },
         body: sdpBody
@@ -662,7 +686,7 @@
       if (!S.lease) return;
       var lease = S.lease;
       token().then(function (jwt) {
-        return fetch(ENDPOINT + '?action=renew', {
+        return netFetch(ENDPOINT + '?action=renew', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
           body: JSON.stringify({ leaseId: lease })
@@ -694,7 +718,7 @@
     S.pc = null; S.mic = null; S.dc = null; S.connected = false; S.sessionReady = false;
     S.updateSent = false; S.starting = false; S.lease = null;
     token().then(function (jwt) {
-      return fetch(ENDPOINT + '?action=abort', {
+      return netFetch(ENDPOINT + '?action=abort', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
         body: JSON.stringify({ leaseId: lease })
