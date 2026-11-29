@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.3.2",
+          "buildVersion": "23",
+          "date": "2026-11-29T18:32:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.3.2-ios/LumiWords-1.3.2-unsigned.ipa",
+          "size": 25751478,
+          "minOSVersion": "16.0",
+          "localizedDescription": "网络桥加固：请求失败不再静默挂死，界面会写「诊断：」；内置网页 v52.99.45（全部 AI/语音请求走原生桥 + 逐句对话兜底）。长按语音页版本号 1 秒可跑自检。"
+        },
+        {
           "version": "1.3.1",
           "buildVersion": "22",
           "date": "2026-11-29T12:41:00+08:00",
