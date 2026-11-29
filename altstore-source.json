@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.2.4",
+          "buildVersion": "16",
+          "date": "2026-11-29T09:20:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.4-ios/LumiWords-1.2.4-unsigned.ipa",
+          "size": 25716306,
+          "minOSVersion": "16.0",
+          "localizedDescription": "启动层不再卡死：本地服务预检，8 秒没有首帧自动回退线上入口。"
+        },
+        {
           "version": "1.2.3",
           "buildVersion": "15",
           "date": "2026-11-29T09:02:00+08:00",
