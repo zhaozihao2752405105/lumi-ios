@@ -302,6 +302,33 @@ window.DB = (function () {
     return { user_id: uid };
   }
 
+  // ── 统一 HTTP 出口 ─────────────────────────────────────────────
+  // iOS 安装版把页面装在 http://127.0.0.1:51820 上，而 Supabase 的 CORS 只放行
+  // https://zhaozihao2752405105.github.io，所以页面里的 fetch 一定 Failed to fetch
+  // （不只是语音，AI 网关、TTS、ASR 全部一样）。原生壳注入 window.LumiNet 时改走
+  // URLSession；没有桥（桌面浏览器 / 线上域名）才直连。所有跨域请求都必须经过这里。
+  function netBridgeReady() {
+    return !!(window.LumiNet && typeof window.LumiNet.request === 'function');
+  }
+  async function httpPost(url, headers, body, timeout) {
+    if (netBridgeReady()) {
+      var r = await window.LumiNet.request(url, {
+        method: 'POST',
+        headers: headers || {},
+        body: body == null ? null : body,
+        timeout: timeout || 45000
+      });
+      return {
+        status: Number((r && r.status) || 0),
+        text: (r && typeof r.body === 'string') ? r.body : (r && r.body ? JSON.stringify(r.body) : ''),
+        via: 'bridge'
+      };
+    }
+    var res = await fetch(url, { method: 'POST', headers: headers || {}, body: body });
+    return { status: res.status, text: await res.text(), via: 'fetch' };
+  }
+  function netVia() { return netBridgeReady() ? 'bridge' : 'fetch'; }
+
   // AI 网关唯一出口：业务代码不写地址、不带密钥，只给 kind + payload + request_id。
   // 不用 supabase-js 的 functions.invoke（它把非 2xx 变成异常，丢掉状态码），这里直接 fetch 拿原始状态码，
   // 让上层按「网络 / 5xx / 429 / 402 / 4xx / 401」分类重试。失败不抛异常，统一返回 {status, body}。
@@ -313,18 +340,15 @@ window.DB = (function () {
     var url = String(cfg.SUPABASE_URL).replace(/\/+$/, '') + '/functions/v1/ai-gateway';
     var res, text;
     try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': cfg.SUPABASE_ANON_KEY,
-          'Authorization': 'Bearer ' + token
-        },
-        body: JSON.stringify({ request_id: requestId, kind: kind, payload: payload || {} })
-      });
-      text = await res.text();
+      res = await httpPost(url, {
+        'Content-Type': 'application/json',
+        'apikey': cfg.SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + token
+      }, JSON.stringify({ request_id: requestId, kind: kind, payload: payload || {} }));
+      text = res.text;
     } catch (e) {
-      return { status: 0, body: { ok: false, code: 'network', message: '连不上 AI 服务，请检查网络' } };
+      var why = (e && (e.message || e.name)) ? String(e.message || e.name) : 'unknown';
+      return { status: 0, body: { ok: false, code: 'network', message: '连不上 AI 服务（' + netVia() + '）：' + why.slice(0, 120) } };
     }
     var data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) {
@@ -413,6 +437,45 @@ window.DB = (function () {
     try { token = await auth.getAccessToken(); } catch (e) { token = null; }
     if (!token) { if (opts.onError) opts.onError('not_authenticated', '登录已过期，请重新登录'); return out; }
     var url = String(cfg.SUPABASE_URL).replace(/\/+$/, '') + '/functions/v1/ai-gateway';
+    var payloadBase = {
+      session_id: opts.sessionId,
+      mode: opts.mode || 'tutor',
+      level: opts.level || 1,
+      messages: opts.messages || [],
+      profile: opts.profile || undefined,
+      ask: opts.ask || undefined
+    };
+    // 桥（原生 URLSession）拿不到 SSE 分块流，只能一次性返回整段响应。
+    // App 内改发 stream:false，拿到整段回复后按一次 delta 回调；
+    // 调用方只依赖 onDelta/onDone 的语义，所以不用改。
+    if (netBridgeReady()) {
+      var br;
+      try {
+        br = await httpPost(url, {
+          'Content-Type': 'application/json',
+          'apikey': cfg.SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + token
+        }, JSON.stringify({ request_id: opts.requestId, kind: 'chat_text', payload: Object.assign({ stream: false }, payloadBase) }), 90000);
+      } catch (e) {
+        if (out.aborted) return out;
+        if (opts.onError) opts.onError('network', '连不上 AI 服务（bridge）：' + String((e && (e.message || e.name)) || e).slice(0, 120));
+        return out;
+      }
+      if (out.aborted) return out;
+      var jd = null;
+      try { jd = br.text ? JSON.parse(br.text) : null; } catch (e) { jd = null; }
+      if (!jd || br.status < 200 || br.status >= 300 || jd.ok !== true) {
+        if (opts.onError) opts.onError((jd && jd.code) || ('http_' + br.status), (jd && jd.message) || ('AI 服务返回 ' + br.status));
+        return out;
+      }
+      if (opts.onMeta) opts.onMeta({ via: 'bridge', meta: jd.meta || null });
+      var full = '';
+      var dd = jd.data || {};
+      full = String(dd.text || dd.reply || dd.content || dd.answer || jd.text || '');
+      if (full && opts.onDelta) opts.onDelta(full);
+      if (opts.onDone) opts.onDone({ t: 'done', text: full, usage: jd.usage || null, via: 'bridge' });
+      return out;
+    }
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     out._ctrl = ctrl;
     var res;

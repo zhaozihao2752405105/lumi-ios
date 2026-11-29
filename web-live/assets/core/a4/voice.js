@@ -431,29 +431,96 @@
 
 
   // App 内页面跑在 http://127.0.0.1，Edge Function 的 CORS 只放行线上域名，
-  // 浏览器直连会 Failed to fetch。原生壳提供 window.LumiNet 时改走 URLSession。
-  function netFetch(url, init) {
-    // 只认原生桥本身：App 内从 today 点进来时链接可能不带 ?native=，
-    // 用 query 判断会漏掉，重新退回 fetch 就又撞 CORS。
-    var native = !!window.LumiNet;
-    if (!native) return fetch(url, init);
-    var o = init || {};
-    var headers = o.headers || {};
+  // 浏览器直连必然 Failed to fetch。原生壳注入 window.LumiNet 时改走 URLSession。
+  // 所有 Supabase 调用（换 SDP/续租/中止/结算/名单查询）都必须走这里，
+  // 否则一旦漏掉某个 fetch，就会出现「有的接口能用、语音永远连不上」。
+  var NET = { mode: 'fetch', ok: 0, fail: 0, last: '' };
+  function netMode() {
+    return (window.LumiNet && typeof window.LumiNet.request === 'function') ? 'bridge' : 'fetch';
+  }
+  function netLabel() {
+    if (NET.mode === 'bridge') {
+      return '桥' + (window.LumiNet && window.LumiNet.version ? 'v' + window.LumiNet.version : '');
+    }
+    return '直连';
+  }
+  function shortErr(err) {
+    if (!err) return '未知错误';
+    var name = err.name || 'Error';
+    var text = err.message || String(err);
+    return (name + ': ' + text).slice(0, 180);
+  }
+  // 失败原因直接写在提示行：用户照着一张截图就能说清卡在哪一步，
+  // 不用连 Mac 看 Console，也不用猜「网络中断了」到底是哪一段断了。
+  function noteFailure(text) {
+    NET.last = String(text || '').slice(0, 220);
+    setNote('诊断：' + NET.last);
+  }
+  function makeRes(status, body, h, viaBridge) {
+    var text0 = String(body == null ? '' : body);
+    return {
+      ok: status >= 200 && status < 300,
+      status: status,
+      viaBridge: !!viaBridge,
+      headers: {
+        get: function (k) {
+          var v = (h || {})[String(k || '').toLowerCase()];
+          return v == null ? null : v;
+        }
+      },
+      text: function () { return Promise.resolve(text0); },
+      json: function () {
+        try { return Promise.resolve(JSON.parse(text0 || '{}')); }
+        catch (e) { return Promise.resolve({}); }
+      }
+    };
+  }
+  function bridgeFetch(url, o, timeout) {
     return window.LumiNet.request(url, {
-      method: o.method || 'GET', headers: headers,
-      body: o.body == null ? null : o.body, timeout: 25000
+      method: o.method || 'GET',
+      headers: o.headers || {},
+      body: o.body == null ? null : o.body,
+      timeout: timeout || 25000
     }).then(function (r) {
-      var status = Number(r.status || 0);
-      var body = String(r.body == null ? '' : r.body);
-      var h = r.headers || {};
-      return {
-        ok: status >= 200 && status < 300,
-        status: status,
-        headers: { get: function (k) { var v = h[String(k || '').toLowerCase()]; return v == null ? null : v; } },
-        text: function () { return Promise.resolve(body); },
-        json: function () { try { return Promise.resolve(JSON.parse(body || '{}')); } catch (e) { return Promise.resolve({}); } }
-      };
+      return makeRes(Number((r && r.status) || 0), r && r.body, (r && r.headers) || {}, true);
     });
+  }
+  // 统一出口：桥优先；桥报错重试一次（偶发 TLS 抖动）；没有桥才退回 fetch。
+  // silent=true 用于结算这类「失败也不该抢屏」的后台请求，免得覆盖真正的连接原因。
+  async function netFetch(url, init, silent) {
+    var o = init || {};
+    NET.mode = netMode();
+    if (NET.mode === 'fetch') {
+      try {
+        var r = await fetch(url, o);
+        NET.ok++;
+        return r;
+      } catch (e) {
+        NET.fail++;
+        if (!silent) noteFailure('页面没有原生桥，浏览器直连被 CORS/网络拦住 · ' + shortErr(e));
+        throw e;
+      }
+    }
+    try {
+      var res = await bridgeFetch(url, o, 25000);
+      NET.ok++;
+      return res;
+    } catch (e1) {
+      if (!silent) noteFailure(netLabel() + '请求失败（第 1 次）· ' + shortErr(e1) + '，正在重试');
+      await new Promise(function (done) { setTimeout(done, 400); });
+      try {
+        var res2 = await bridgeFetch(url, o, 25000);
+        NET.ok++;
+        return res2;
+      } catch (e2) {
+        NET.fail++;
+        if (!silent) {
+          noteFailure(netLabel() + '请求失败（重试后仍失败）· ' + shortErr(e2) +
+            ' · ' + String(url).replace(/^https?:\/\//, '').slice(0, 70));
+        }
+        throw e2;
+      }
+    }
   }
   var ICE_DIAG = '';
   function updateIceDiag(kinds) {
@@ -519,6 +586,11 @@
     // 连接过程分阶段提示：慢的时候用户能看出卡在哪一步，而不是干等一个「正在连接…」
     S.t0 = Date.now();
     mark('click');
+    NET.last = '';
+    S.failStage = '';
+    // 每轮开始清掉上一轮的失败行，但保留启动时的「已登录 / 语音已开通」信息
+    DIAG = DIAG.filter(function (x) { return x.indexOf('失败') < 0 && x.indexOf('诊断') < 0; });
+    setDiag([]);
     setStatus('正在连接…', 'connecting');
     setNote('第一次会请求麦克风权限。');
     stopTick();
@@ -528,6 +600,11 @@
       setStatus('正在连接… ' + sec.toFixed(1) + ' 秒' + (sec > 6 ? '（网络有点慢，继续等）' : ''), 'connecting');
     }, 300);
     try {
+      // 先确认页面真的有麦克风接口：iOS 里如果不是安全上下文（比如被塞进非回环地址），
+      // mediaDevices 直接缺失，而这个错误原来会一路被报成「网络中断了」。
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('no_mediadevices');
+      }
       // 登录换 token 与麦克风授权互不依赖，并行做能把首连时间砍掉一半
       var jwtP = token();
       mark('jwtStart');
@@ -550,14 +627,34 @@
       iosAudioKeepAlive(true);   // 必须在点击后的手势链里调用，iOS 才认
     } catch (err) {
       S.starting = false; setButtons(false);
-      var timedOut = err && err.message === 'mic_timeout';
+      stopTick();
+      var code = err && err.message;
+      var timedOut = code === 'mic_timeout';
       var denied = timedOut || (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError'));
       var iosHint = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      stopTick();
-      setStatus(denied ? (timedOut ? '没拿到麦克风：系统没有弹出授权，也没有给声音。请点地址栏左侧的图标允许麦克风后再试。' : MSG.mic_denied) : MSG.network, 'idle');
-      setNote(denied
-        ? (iosHint ? '打开 设置 → Safari → 麦克风，选「允许」；从主屏打开的 App 则在 设置 → Lumi Words 里打开。' : MSG.mic_hint)
-        : '');
+      // 三种情况原来全报「网络中断了」，用户被误导去查网络，其实一步都没走到网络上。
+      if (code === 'login_required') {
+        setStatus(MSG.login_required, 'idle');
+        noteFailure('登录态没读到（token() 为空），跟网络无关 · 传输 ' + netLabel());
+        return;
+      }
+      if (code === 'no_mediadevices') {
+        setStatus('这个页面拿不到麦克风接口，没法通话。', 'idle');
+        noteFailure('navigator.mediaDevices 不存在 · secure=' + (window.isSecureContext ? 1 : 0) +
+          ' · ' + String(location.origin || ''));
+        return;
+      }
+      if (denied) {
+        setStatus(timedOut
+          ? '没拿到麦克风：系统没有弹出授权，也没有给声音。请点地址栏左侧的图标允许麦克风后再试。'
+          : MSG.mic_denied, 'idle');
+        setNote(iosHint
+          ? '打开 设置 → Safari → 麦克风，选「允许」；从主屏打开的 App 则在 设置 → Lumi Words 里打开。'
+          : MSG.mic_hint);
+        return;
+      }
+      setStatus(MSG.network, 'idle');
+      noteFailure('启动失败（登录 或 麦克风阶段）· ' + shortErr(err));
       return;
     }
 
@@ -627,12 +724,20 @@
       S.lease = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
         : '00000000-0000-4000-8000-' + String(Date.now()).slice(-12);
       mark('postStart');
+      S.failStage = 'sdp-exchange';
       var res = await postSdp(jwt, pc.localDescription.sdp);
       mark('postDone');
       if (!res.ok) {
+        // 把状态码 + 服务端 error + 原文片段留在诊断行：CORS、额度、鉴权、
+        // 服务端没配好这几种情况以前都塌成一句「网络中断了」，没法区分。
+        var raw = '';
+        try { raw = await res.text(); } catch (x) {}
         var data = {};
-        try { data = await res.json(); } catch (x) {}
-        var key = String(data.error || 'network');
+        try { data = JSON.parse(raw || '{}'); } catch (x) {}
+        var key = String((data && data.error) || '');
+        var detail = netLabel() + ' HTTP ' + res.status + (key ? ' ' + key : '') +
+          (!key && raw ? ' ' + raw.slice(0, 100) : '');
+        noteFailure('换 SDP 被拒 · ' + detail);
         throw new Error(MSG[key] ? key : 'provider_rejected');
       }
       var maxSec = Number(res.headers.get('X-A4-Max-Seconds'));
@@ -642,8 +747,12 @@
       try {
         await pc.setRemoteDescription({ type: 'answer', sdp: answer });
       } catch (sdpErr) {
-        // 万一格式还是被拒，至少把原因写进诊断行，而不是只显示「连不上」
-        setDiag(['换线失败：' + (sdpErr && sdpErr.message ? sdpErr.message : String(sdpErr))]);
+        // 万一格式还是被拒，至少把原因写进诊断行和提示行，而不是只显示「连不上」
+        var sdpMsg = (sdpErr && sdpErr.message ? sdpErr.message : String(sdpErr));
+        S.failStage = 'sdp-parse';
+        setDiag(['换线失败：' + sdpMsg]);
+        noteFailure('Answer SDP 被 WebRTC 拒收 · ' + sdpMsg.slice(0, 120) +
+          ' · ' + netLabel() + ' 长度 ' + answer.length);
         throw sdpErr;
       }
       mark('sdp');
@@ -654,11 +763,76 @@
       S.starting = false;
       stopTick();
       var code = err && err.message;
-      setStatus(MSG[code] || MSG.network, 'idle');
-      setNote('');
+      // 主状态行必须说人话、而且必须区分阶段：用户只看这一行，
+      // 全都写「网络中断了」等于什么都没说，还会把人引去查网络。
+      var msg = MSG[code];
+      if (!msg) {
+        if (S.failStage === 'sdp-parse') msg = '语音服务回的线路信息对不上（不是网络问题），我们已经在查。';
+        else if (S.failStage === 'sdp-exchange') msg = '换线请求没走通，稍后再点一次试试。';
+        else msg = MSG.network;
+      }
+      setStatus(msg, 'idle');
+      // 关键：这里绝对不能清空提示行。上一行往往就是唯一的失败原因
+      // （换 SDP 的 HTTP 状态码 / WebRTC 拒收原文），清掉就只剩「网络中断了」。
+      if (!NET.last) noteFailure('连接失败 · ' + shortErr(err) + ' · 卡在 ' + (stageLine() || '未知阶段'));
+      else setNote('诊断：' + NET.last);
+      var stuckAt = S.failStage;
       stop(true);
+      // 换线失败不再以一句「网络中断了」收场：安装版里自动落到逐句对话，
+      // 让用户还能练口语（ASR / 文本回复 / TTS 都是普通请求，过原生桥就能跑）。
+      var blockFallback = /login_required|voice_forbidden|budget|month_limit|daily_limit|402/.test(
+        String(code || '') + ' ' + String(NET.last || ''));
+      if (!blockFallback && dialogAvailable()) {
+        setStatus(msg + ' 已切到逐句对话。', 'connecting');
+        startDialog(stuckAt ? ('实时语音卡在 ' + stuckAt) : '实时语音没连上');
+      }
     }
   }
+
+  // ── 逐句对话（实时语音的 HTTP 兜底）───────────────────────────
+  // 实时语音要换 SDP；桥、服务商、鉴权任何一环不通，整段就作废。
+  // 逐句对话只发 ASR / 文本回复 / TTS 三个普通请求（都走 DB.aiInvoke → 原生桥），
+  // 因此能保证用户在最坏情况下也真的说得上话。
+  var DLG = window.A4Dialog || null;
+  function dlgWire() {
+    if (!DLG || typeof DLG.hook !== 'function') return;
+    DLG.hook({
+      onStatus: function (text, state) { setStatus(text, state); },
+      onNote: function (text) { setNote(text); },
+      onOrb: function (state) { setOrb(state); },
+      onDiag: function (text) { setDiag([String(text || '').slice(0, 160)]); },
+      onLine: function (who, text) { appendLine(who === 'lumi' ? 'lumi' : 'me', text); }
+    });
+  }
+  function dialogAvailable() {
+    return !!(DLG && typeof DLG.available === 'function' && DLG.available());
+  }
+  function startDialog(reason) {
+    if (!dialogAvailable()) return Promise.resolve(false);
+    dlgWire();
+    S.starting = false;
+    S.dialogMode = true;
+    setButtons(true);
+    startTimer();
+    setStatus('逐句对话已开始：说一句，Lumi 回一句。', 'connecting');
+    // 提示行必须保留实时语音那一条原始原因：那往往是唯一可复现的证据。
+    setNote('实时语音没连上，已切到逐句对话（' + String(reason || '').slice(0, 60) + '）。' +
+      (NET.last ? '诊断：' + NET.last : ''));
+    return DLG.start({ level: 4, audioEl: document.getElementById('a4TtsAudio') })
+      .then(function () { return true; })
+      .catch(function (e) {
+        S.dialogMode = false;
+        stopTimer();
+        setButtons(false);
+        var why = String((e && e.message) || e).slice(0, 100);
+        setStatus('逐句对话也起不来：' + why, 'idle');
+        setNote('诊断：逐句对话启动失败（' + why + '）' + (NET.last ? '；实时语音原始诊断：' + NET.last : ''));
+        return false;
+      });
+  }
+  // 便于真机自测 / 手工切换
+  window.A4DialogStart = function () { return startDialog('手动切换'); };
+  window.A4DialogState = function () { return (DLG && DLG.state) ? DLG.state() : null; };
 
   // 上一次会话没有正常结束（关页面/断网/切后台）时，服务端会先回 409；
   // 这里自动等一会儿重试，并把状态写成「上一段对话正在收尾」，而不是丢一句「连不上」。
@@ -829,6 +1003,10 @@
   function stop(silent) {
     notifyAvatar('reset');
     iosAudioKeepAlive(false);
+    if (S.dialogMode) {
+      S.dialogMode = false;
+      try { if (DLG && DLG.stop) DLG.stop('turn'); } catch (e) {}
+    }
     var wasOpen = S.lease;
     var seconds = S.elapsed;
     S.closing = true;
@@ -856,11 +1034,11 @@
     if (wasOpen) {
       // 结算：服务端按真实用量扣费并释放租约；失败也不影响本地体验
       token().then(function (jwt) {
-        return fetch(ENDPOINT + '?action=settle', {
+        return netFetch(ENDPOINT + '?action=settle', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
           body: JSON.stringify({ leaseId: wasOpen, seconds: seconds, usage: S.usage })
-        });
+        }, true);
       }).catch(function () {});
     }
   }
@@ -902,6 +1080,7 @@
   })();
 
   startBtn.addEventListener('click', function () {
+    if (S.dialogMode) { try { stop(true); } catch (e) {} }
     notifyAvatar('arm');
     // 用户主动开始新的一段：清空上一段字幕；连续续段走 continueSession()，不会走这里
     S.said = []; S.heard = [];
@@ -930,7 +1109,9 @@
       setDiag(['已登录 ' + String(uid).slice(0, 8)]);
       var jwt = await token();
       function askAccess() {
-        return fetch(SUPABASE_URL + '/rest/v1/rpc/voice_access', {
+        // 也走统一出口：App 里这段以前用裸 fetch，查询必然被 CORS 拦，
+        // 于是每次进页面都显示「权限查询失败」，看着像没开通。
+        return netFetch(SUPABASE_URL + '/rest/v1/rpc/voice_access', {
           method: 'POST',
           headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
           body: '{}'
@@ -952,6 +1133,90 @@
     } catch (err) {
       setStatus('准备好了。点「开始对话」试试。', 'idle');
     }
+  })();
+
+  // 手动自检：长按底部版本号那一行 1 秒就会跑一遍，结果写在同一行诊断里。
+  // 手机上没有控制台，这一行就是唯一能带回来的证据，所以每一项都要短。
+  async function runSelfTest() {
+    var out = [];
+    function mark2(cond, yes, no) { return cond ? yes : no; }
+    NET.mode = netMode();
+    out.push('桥' + mark2(NET.mode === 'bridge',
+      '✓' + ((window.LumiNet && window.LumiNet.version) ? 'v' + window.LumiNet.version : ''),
+      '✗（走浏览器直连）'));
+    out.push('安全上下文' + mark2(window.isSecureContext, '✓', '✗'));
+    out.push('WebRTC' + mark2(!!window.RTCPeerConnection, '✓', '✗'));
+    out.push('麦克风接口' + mark2(!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), '✓', '✗'));
+    try {
+      var jwt = await token();
+      out.push('登录' + mark2(!!jwt, '✓', '✗'));
+      if (jwt) {
+        var r1 = await netFetch(SUPABASE_URL + '/rest/v1/rpc/voice_access', {
+          method: 'POST',
+          headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        var a = {};
+        try { a = await r1.json(); } catch (e) {}
+        out.push('名单 HTTP' + r1.status + (a && a.allowed === false ? ' 未开通' : ''));
+        var r2 = await netFetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/sdp', Authorization: 'Bearer ' + jwt },
+          body: 'v=0\r\n'
+        });
+        var raw = '';
+        try { raw = String(await r2.text()).slice(0, 48); } catch (e) {}
+        out.push('换线接口 HTTP' + r2.status + (raw ? ' ' + raw.replace(/\s+/g, ' ') : ''));
+      }
+    } catch (e) {
+      out.push('请求失败 ' + shortErr(e).slice(0, 70));
+    }
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        var stream = await Promise.race([
+          navigator.mediaDevices.getUserMedia({ audio: true }),
+          new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 6000); })
+        ]);
+        out.push('麦克风✓');
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      }
+    } catch (e) {
+      out.push('麦克风✗ ' + shortErr(e).slice(0, 40));
+    }
+    var line = '自检：' + out.join(' · ');
+    setDiag([line]);
+    setNote('自检结果写在这一页最下面一行，截图发我就能定位。');
+    try { console.log('[A4 selftest]', line); } catch (e) {}
+    return line;
+  }
+  window.A4VoiceSelfTest = runSelfTest;
+  (function bindSelfTest() {
+    var el = document.getElementById('a4Ver');
+    if (!el) return;
+    var timer = null;
+    var justPressed = false;
+    function arm() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        justPressed = true;
+        setTimeout(function () { justPressed = false; }, 1500);
+        runSelfTest();
+      }, 900);
+    }
+    function disarm() { if (timer) { clearTimeout(timer); timer = null; } }
+    el.addEventListener('touchstart', arm, { passive: true });
+    el.addEventListener('touchend', disarm);
+    el.addEventListener('touchcancel', disarm);
+    el.addEventListener('mousedown', arm);
+    el.addEventListener('mouseup', disarm);
+    el.addEventListener('mouseleave', disarm);
+    // 长按之后浏览器还会补一次 click，这里吃掉它，别顺带把缓存清了并重载
+    document.addEventListener('click', function (ev) {
+      if (!justPressed) return;
+      justPressed = false;
+      if (el.contains(ev.target)) { ev.stopPropagation(); ev.preventDefault(); }
+    }, true);
   })();
 
   window.addEventListener('pagehide', function () { if (S.lease) stop(true); });
