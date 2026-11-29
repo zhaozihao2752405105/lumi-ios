@@ -310,8 +310,28 @@
 
   function serverSpeaking() { return !!((A.el && !A.el.paused) || (ST.el && !ST.el.paused)); }
 
+  // iOS/Safari 只在用户手势里允许 play()。这里维护一个被手势「解锁」过的共用 audio 元素，
+  // 后续异步播放（服务端 TTS 分句）都复用它，避免安装版出现「有字幕没声音」。
+  var UNLOCK = { el: null };
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
+  function unlockAudio() {
+    if (UNLOCK.el) return UNLOCK.el;
+    var el;
+    try { el = new Audio(); } catch (e) { return null; }
+    el.preload = 'auto';
+    try { el.setAttribute('playsinline', ''); } catch (e) {}
+    try {
+      el.src = SILENT_WAV;
+      var pr = el.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+    UNLOCK.el = el;
+    return el;
+  }
+
   function playChunk(url, token) {
-    var el = new Audio();
+    var el = unlockAudio();
+    if (!el) return;
     A.el = el;
     el.preload = 'auto';
     el.onended = function () {
@@ -421,6 +441,7 @@
   // iOS/Safari 只有在用户手势里创建的 AudioContext 才能稍后自动播放。
   // 发送、点麦克风、点「听示范」时先解锁并保留同一个 ctx；后续流式 PCM 直接排期。
   function primeAudio() {
+    unlockAudio();
     if (!audioCtxSupported()) return null;
     try {
       var ctx = getAudioCtx();
@@ -954,6 +975,7 @@
     stop: stop,
     speaking: speaking,
     listen: listen,
+    unlockAudio: unlockAudio,
     serverTTSReady: serverTTSReady,
     serverASRReady: serverASRReady,
     initServerAccess: initServerAccess,

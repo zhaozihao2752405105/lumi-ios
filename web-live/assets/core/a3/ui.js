@@ -202,7 +202,7 @@
       try { localStorage.setItem('lumi.a3-language.' + user.id, selected); } catch {}
       call ||= root.LumiA3.createRealtimeCall({
         context, endpoint, onState: state, onChange: render, onAudioFrame: draw,
-        workletUrl: 'assets/core/a3/pcm-capture-worklet.js?v=20261129perf51',
+        workletUrl: 'assets/core/a3/pcm-capture-worklet.js?v=20261129perf52',
         getAccessToken: () => root.DB.auth.getAccessToken(),
         capture: () => audio.capture({
           audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }

@@ -171,7 +171,11 @@
       b.setAttribute('aria-pressed', faceOn ? 'true' : 'false');
     }
     if (faceOn) { ensureAvatarEngine(); try { if (window.LumiAvatar) window.LumiAvatar.arm(); } catch (e) {} }
-    if (faceOn) paintTalk();
+    try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+    if (faceOn) {
+      paintTalk();
+      try { if (mirrorRecentRef) mirrorRecentRef(); } catch (e) {}
+    }
     scrollBottom();
   }
 
@@ -191,7 +195,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf51';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf52';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -209,7 +213,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf51';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf52';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -247,13 +251,46 @@
 
   function logLine(who, text) {
     var log = el('lfLog');
-    if (!log) return;
+    if (!log) return null;
     var p = document.createElement('p');
     p.className = 'lf-line ' + (who === 'me' ? 'me' : 'lumi');
-    p.textContent = text;
+    var span = document.createElement('span');
+    span.className = 'lf-txt';
+    span.textContent = text;
+    p.appendChild(span);
+    if (who !== 'me') {
+      // 形象模式里聊天列表是收起的，字幕卡必须自带重听入口，
+      // 否则 iOS 拦掉自动播放时用户就没有任何办法让它出声。
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lf-say';
+      b.setAttribute('aria-label', '重听这一句');
+      b.textContent = '🔊';
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        replay(text);
+      });
+      p.appendChild(b);
+    }
     log.appendChild(p);
     while (log.children.length > 3) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
+    return p;
+  }
+
+  function replay(text) {
+    var V = window.Voice;
+    if (!V || !text) return;
+    try { if (V.unlockAudio) V.unlockAudio(); } catch (e) {}
+    try { if (V.primeAudio) V.primeAudio(); } catch (e) {}
+    if (V.stop) { try { V.stop(); } catch (e) {} }
+    var h = null;
+    try {
+      if (V.serverTTSReady && V.serverTTSReady() && V.serverSpeak) h = V.serverSpeak(text, {});
+      else if (V.speak) h = V.speak(text, { rate: 0.92 });
+    } catch (e) { h = null; }
+    if (!h) setHint('这台设备暂时没法出声，字幕还在。');
+    return h;
   }
 
   function onStatus(text, state) {
@@ -335,8 +372,14 @@
 
   function bindVoice() {
     var talk = el('btnTalk'), mic = el('btnVoice');
-    if (talk) talk.addEventListener('click', toggleCall);
-    if (mic) mic.addEventListener('click', toggleCall);
+    if (talk) talk.addEventListener('click', function () {
+      try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      toggleCall();
+    });
+    if (mic) mic.addEventListener('click', function () {
+      try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      toggleCall();
+    });
     // 普通聊天里点「语音」：直接开同一个通话，画面不动
     paintTalk();
   }
@@ -428,10 +471,36 @@
   }
 
   /* ---------- 观察 chat.js 的输出 ---------- */
+  var mirrorRecentRef = null;
+
   function watchList() {
     var list = el('msgList');
     if (!list) return;
     var seen = new WeakSet();
+    // 每条消息在字幕卡里对应一行；流式输出时反复更新同一行，不重复追加
+    var lineOf = new WeakMap();
+    function mirrorOne(n) {
+      if (!faceOn || !n || n.nodeType !== 1 || !n.classList.contains('msg')) return;
+      var b = n.querySelector('.bubble');
+      if (!b || b.classList.contains('typing')) return;
+      var t = (b.textContent || '').trim();
+      if (!t) return;
+      var who = n.classList.contains('me') ? 'me' : 'lumi';
+      var p = lineOf.get(n);
+      if (p && p.parentNode) {
+        var span = p.querySelector('.lf-txt');
+        if (span && span.textContent !== t) span.textContent = t;
+        return;
+      }
+      p = logLine(who, t);
+      if (p) lineOf.set(n, p);
+    }
+    function mirrorRecent() {
+      if (!faceOn) return;
+      var all = list.querySelectorAll('.msg');
+      var start = Math.max(0, all.length - 4);
+      for (var i = start; i < all.length; i++) mirrorOne(all[i]);
+    }
     var obs = new MutationObserver(function (muts) {
       muts.forEach(function (mu) {
         Array.prototype.forEach.call(mu.addedNodes || [], function (n) {
@@ -444,20 +513,17 @@
               var text = b ? (b.textContent || '') : '';
               if (text) setTimeout(function () { polish(text, n); }, 900);
             }
-            // 展开形象时聊天列表是收起的，所以把聊天内容也镜像到画面里的字幕卡
-            if (faceOn && !n.dataset.mirrored) {
-              n.dataset.mirrored = '1';
-              var mb = n.querySelector('.bubble');
-              var mt = mb ? (mb.textContent || '').trim() : '';
-              if (mt) logLine(n.classList.contains('me') ? 'me' : 'lumi', mt);
-            }
           }
           if (n.classList.contains('chat-welcome')) shapeWelcome(n);
         });
       });
+      // 回复是「先建空气泡、再逐段填字」，只在 addedNodes 时镜像会永远拿到空串，
+      // 所以这里按当前文本再同步一次（characterData 也一起监听）。
+      mirrorRecent();
       scrollBottom();
     });
-    obs.observe(list, { childList: true, subtree: true });
+    obs.observe(list, { childList: true, subtree: true, characterData: true });
+    mirrorRecentRef = mirrorRecent;
     Array.prototype.forEach.call(list.querySelectorAll('.msg.ai'), ensureAvatar);
     var w = list.querySelector('.chat-welcome');
     if (w) shapeWelcome(w);
@@ -529,6 +595,7 @@
     setFace: setFace,
     callState: function () { return callState; },
     toggleCall: toggleCall,
+    replay: replay,
     forceEnd: endCall,
     polish: polish,
     // 测试钩子（真机不受影响）：造气泡、直接摆一个状态截图用

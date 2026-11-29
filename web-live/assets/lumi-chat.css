@@ -190,7 +190,14 @@ body.face-on .lumi-body { display: none; }   /* 展开形象时整块让给人�
 .lf-draft { margin: 0; font-size: 13.5px; line-height: 1.5; color: #6d7590; }
 .lf-draft.live { color: var(--lumi-ink); }
 .lf-log { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.lf-log .lf-line { font-size: 14px; line-height: 1.5; color: var(--lumi-ink); }
+.lf-log .lf-line { font-size: 14px; line-height: 1.5; color: var(--lumi-ink); display: flex; align-items: flex-start; gap: 6px; }
+.lf-log .lf-line .lf-txt { flex: 1 1 auto; min-width: 0; }
+.lf-say {
+  flex: 0 0 auto; width: 24px; height: 24px; margin-top: 1px;
+  border: 1px solid rgba(170, 195, 235, .8); border-radius: 50%;
+  background: #f4f8ff; color: #4f6d9f; font-size: 12px; line-height: 1;
+  display: grid; place-items: center; padding: 0;
+}
 .lf-log .lf-line.me { color: #4a5673; }
 .lf-log .lf-line.me::before { content: '我：'; color: #9aa1b5; }
 .lf-log .lf-line.lumi::before { content: 'Lumi：'; color: #6f8cc4; }
@@ -216,6 +223,9 @@ body.face-on .lumi-body { display: none; }   /* 展开形象时整块让给人�
 }
 /* 展开形象时输入栏保留：还能打字、还能点语音 */
 body.face-on .lumi-composer { display: flex; }
+/* 展开形象时语音入口是上面那颗大按钮，底部不再重复一个「语音」键 */
+body.face-on .lc-mic { display: none; }
+body.face-on .lc-input { width: 100%; }
 /* 人物已经在画面里了，页头不再重复小头像和名字 */
 body.face-on .lh-face, body.face-on .lh-name { display: none; }
 body.face-on .lumi-head { gap: 0; }
@@ -242,6 +252,7 @@ body.face-on .lumi-head { gap: 0; }
 }
 #btnStop.lc-arrow { background: linear-gradient(180deg, #f0a8b6, #e08fa1); }
 body:not(.has-text) #btnSend.lc-arrow { display: none; }
+#btnStop.hide, #btnSend.hide { display: none; }
 .lc-mic {
   flex: 0 0 auto; height: 46px; min-width: 86px;
   border: 1px solid rgba(170, 205, 240, .9);
