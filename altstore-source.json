@@ -21,6 +21,15 @@
       "category": "education",
       "versions": [
         {
+          "version": "1.2.5",
+          "buildVersion": "17",
+          "date": "2026-11-29T09:35:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.5-ios/LumiWords-1.2.5-unsigned.ipa",
+          "size": 25718965,
+          "minOSVersion": "16.0",
+          "localizedDescription": "修复启动层无限转圈（迁移预检死循环）；5 秒无首帧时提供“打开线上界面”按钮。"
+        },
+        {
           "version": "1.2.4",
           "buildVersion": "16",
           "date": "2026-11-29T09:20:00+08:00",
