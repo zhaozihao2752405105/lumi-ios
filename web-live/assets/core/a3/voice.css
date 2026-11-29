@@ -1,0 +1,23 @@
+﻿.ui-v2 .a3-page { max-width: 700px; }
+.a3-actions,.a3-caption-head,.a3-language { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.a3-caption-head { justify-content:space-between; }
+.a3-caption-head h2 { margin:0; font-size:1rem; }
+.a3-page button,.a3-page select { min-height:44px; }
+.a3-page button:focus-visible,.a3-page select:focus-visible { outline:2px solid #5d4390; outline-offset:3px; }
+.a3-captions { overflow-wrap:anywhere; }
+#a3History:empty,#a3Draft:empty { display:none; }
+#a3Draft { font-style:italic; }
+.a3-wave { min-height:110px; display:flex; align-items:center; justify-content:center; gap:7px; color:#694ba2; background:#fff8; border:1px solid #fff; border-radius:24px; }
+.a3-wave[data-speaker="user"] { color:#275b80; }
+.a3-wave i { height:56px; width:8px; border-radius:8px; background:currentColor; transform:scaleY(var(--level,.13)); transition:transform 80ms linear; }
+@media(prefers-reduced-motion:reduce) {
+  .a3-wave i { transition:none; transform:scaleY(.36); }
+}
+
+/* ---------- A3 实时语音页：更大的主按钮（v52.6） ---------- */
+.a3-page .a3-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.a3-page .a3-actions #a3Start{
+  flex:1 1 100%;min-height:60px;font-size:19px;font-weight:650;letter-spacing:.02em;
+  border-radius:20px;box-shadow:0 10px 24px rgba(90,70,220,.24);
+}
+.a3-page .a3-actions #a3Pause,.a3-page .a3-actions #a3End{flex:1 1 0;min-height:46px}

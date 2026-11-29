@@ -1,0 +1,589 @@
+{
+ "v": "v52.99.36",
+ "files": {
+  "a3-voice.html": {
+   "sha": "53d61a9893712d9eeaa2559ac4c36adccd52154cb60a6c16f83b169879c6cb6a",
+   "size": 5027
+  },
+  "a4-voice.html": {
+   "sha": "c9cfcd454189c9508298c7acc3b84b5c4b4d9571525b579f2b07d701e405bac5",
+   "size": 4011
+  },
+  "article.html": {
+   "sha": "f3d08fcf04035ea1ea47fe54b9b5cb5a33cdb45cb304cd11804f78fc65b986aa",
+   "size": 4679
+  },
+  "assets/app.css": {
+   "sha": "536f8b936a096d2316af5cb6480776a746516f0f4eea856a8af932990eaa622d",
+   "size": 21747
+  },
+  "assets/app.js": {
+   "sha": "6120de5c1987827b7fad804ada24531a8c1e19e02fd25526c6804c3fc36ce5f4",
+   "size": 3839
+  },
+  "assets/article.js": {
+   "sha": "b441096e067c18c44e76ef241b07d8cfa8249f9e2c544fa16e2f87b0d70f3799",
+   "size": 42214
+  },
+  "assets/ask.js": {
+   "sha": "5838447679266a50d77e56d4566bfb8cd8f0521b19da515a1d4952870f7c435a",
+   "size": 16399
+  },
+  "assets/audio/listening-01.mp3": {
+   "sha": "d8639135a230337e392c7c361c11beaecdc38c22ef4833fe685e3c4af75ea77a",
+   "size": 215568
+  },
+  "assets/audio/listening-02.mp3": {
+   "sha": "eaf07c2b247f3ece1c7a6dc5228b17609cebfbea310d31e1006f43b77d0d87e9",
+   "size": 192096
+  },
+  "assets/audio/listening-03.mp3": {
+   "sha": "c0670947c11c84c5d6bc194b19bc57799fea0fd4ec108265c2e36f3787c03678",
+   "size": 213120
+  },
+  "assets/audio/listening-04.mp3": {
+   "sha": "f9f3a76c2879762b4b67102283ae24c2fc1870413c04d7d6a8808cf89442d9b2",
+   "size": 192816
+  },
+  "assets/audio/listening-05.mp3": {
+   "sha": "b17423e8f2f7cd532e2d648c3d0dc4c45fc2b9f66c57775d3f04b1cb21a123e6",
+   "size": 178560
+  },
+  "assets/audio/listening-06.mp3": {
+   "sha": "f373cf4b916088a6295da3d7daf4f329e1881f35dedc95d14d2c96a2e4954166",
+   "size": 201888
+  },
+  "assets/audio/listening-07.mp3": {
+   "sha": "c78e015fda58efb88d32ae9f1780777f14de8d650bdbd48ef076b4aa0309f20a",
+   "size": 213264
+  },
+  "assets/audio/listening-08.mp3": {
+   "sha": "9249083dd9bda103d4f7fc6d4c4e58b35addbcb47bf2cb695a90c4d621ae6202",
+   "size": 209808
+  },
+  "assets/audio/words/credits.html": {
+   "sha": "c86ba6df3b0ddfecb5a3c3855258d0ca96d560e83ff365d597566e79da0aeda9",
+   "size": 2467
+  },
+  "assets/audio/words/en-us/action.mp3": {
+   "sha": "d9f12125324abf69d92d78fed1a7b93fe6f12b1211c40e43a9105dc3c073a34b",
+   "size": 5268
+  },
+  "assets/audio/words/en-us/answer.mp3": {
+   "sha": "da2c4f9f2430cd2846b16cfdea91cf872bd29462ba12f98abca732b92c1274a1",
+   "size": 5268
+  },
+  "assets/audio/words/en-us/book.mp3": {
+   "sha": "99194f3ddd3f299318ef981265ba2685b8133d8ea22b8271857eb418c4585e34",
+   "size": 5059
+  },
+  "assets/audio/words/en-us/control.mp3": {
+   "sha": "121497aa2b88310fc98e12140643cfdc1bb613f6e1f21e2cc068e6d32130c821",
+   "size": 6522
+  },
+  "assets/audio/words/en-us/day.mp3": {
+   "sha": "159d0a93e56b72052c95a776c9cbcea3cb655c25c67d399f25af2d61272ee7a5",
+   "size": 5268
+  },
+  "assets/audio/words/en-us/english.mp3": {
+   "sha": "b8d59903c8609cc56c1e56dded444d293505229d6e2d0ab7860ca6cca40341b9",
+   "size": 7776
+  },
+  "assets/audio/words/en-us/example.mp3": {
+   "sha": "05763167fda497566658b1cfe8fa7026cd695fb7a8ab8f1645c805b324aa6e55",
+   "size": 5268
+  },
+  "assets/audio/words/en-us/friend.mp3": {
+   "sha": "f0b20cb7ce8b55b29898871ef516a5a9921c4c3857dc5cf9069a19fbc30e3214",
+   "size": 6104
+  },
+  "assets/audio/words/en-us/good.mp3": {
+   "sha": "fb52ea14bba0ffe19abd993cde8bb7127b0b063389954ebdf41fb4f7ae380f79",
+   "size": 4641
+  },
+  "assets/audio/words/en-us/home.mp3": {
+   "sha": "658cdfe4cb7e0a0619c0ca6dabdef141d663da0ce737c5e50afc23a627a63854",
+   "size": 6522
+  },
+  "assets/audio/words/en-us/listen.mp3": {
+   "sha": "020063c475c2df540d40b680d68fff69b44e346429e70b74683adfea9a1bda2a",
+   "size": 5895
+  },
+  "assets/books.js": {
+   "sha": "f230642d6114eac6e1cce2ceacac58f726747b5eb1dd131fd44adaa860a0dbc6",
+   "size": 22778
+  },
+  "assets/chat.js": {
+   "sha": "5968fb36d8860dbcfee80f5efb7507624c7dd290a840885885e18f2403319ae9",
+   "size": 41729
+  },
+  "assets/core/a3/call.js": {
+   "sha": "ac112b13fed8d9344005c51544b045985c7010bca94eeccf2ed757d183ebdaef",
+   "size": 18418
+  },
+  "assets/core/a3/entry.js": {
+   "sha": "7e5e14343fe3b8677c54aff62d051fe290590c75a56b6eae88177e63c5184544",
+   "size": 854
+  },
+  "assets/core/a3/ios-audio.js": {
+   "sha": "0128ede455c82f44c2c97974487c06172e41081868e428da51e048c426142c7c",
+   "size": 6270
+  },
+  "assets/core/a3/onset.js": {
+   "sha": "713d4495c6f5a91d2c28afef44ef3be053c34e114f0c9f7313f4fc1091ae6ad4",
+   "size": 1135
+  },
+  "assets/core/a3/pcm-capture-worklet.js": {
+   "sha": "95ea09baf23342427585994b27ccd5ef98c1a9eb2d57c455df04de1895ffa15d",
+   "size": 1655
+  },
+  "assets/core/a3/pcm-playback.js": {
+   "sha": "786e2be30739480a7f12e17fa8651a7fd2958342d5d17fab44add8b8ef00173f",
+   "size": 2601
+  },
+  "assets/core/a3/qwen-events.js": {
+   "sha": "7797cefc052429b4a38e4336e92a7f0eed4580aa5e42296284ad9a469ddec12b",
+   "size": 4619
+  },
+  "assets/core/a3/realtime-turns.js": {
+   "sha": "820131523788a68f5f5788b9ee10cd992d58b3ff0629f21925e0c16d2186575f",
+   "size": 4526
+  },
+  "assets/core/a3/ui.js": {
+   "sha": "b06eac6a240533532bab118d5232d58ff8b93ed5ff0639f5e3fb768753cb0853",
+   "size": 13838
+  },
+  "assets/core/a3/upload.js": {
+   "sha": "a94c6306bf411c2073bbe4d0fae65f938ae869514c5979e1c32734cd4041dff5",
+   "size": 2422
+  },
+  "assets/core/a3/voice.css": {
+   "sha": "76f700e3e6be3647f9eb6030f092ad9f006e8dcbd4d2c9f997b4695140479fd9",
+   "size": 1422
+  },
+  "assets/core/a4/orb.js": {
+   "sha": "a2fe73b501dcc35ecb14985c032182cdedac346f01c192eef9d6a4939054206c",
+   "size": 5289
+  },
+  "assets/core/a4/voice.js": {
+   "sha": "16cee11beed8aa754547db0531094f8087921daf0f0eb672f05498126ac08798",
+   "size": 41714
+  },
+  "assets/core/adaptive.js": {
+   "sha": "5caf9cd705f00cff92a49c240535339a12fa30f7d7d37ecdf93b1dec939b7dfa",
+   "size": 14458
+  },
+  "assets/core/ai.js": {
+   "sha": "bdf34a8e9999761c066a6513f5f06570cd78267df6b0f01b24d01f5e7f49f337",
+   "size": 5434
+  },
+  "assets/core/auth.js": {
+   "sha": "7564fc437cee37bc544000ce55681b9463b354b363aec6545b32302efa0b9cba",
+   "size": 5528
+  },
+  "assets/core/companion.js": {
+   "sha": "566bd6184268cea43d9ecef8a02e3b4920d5f142eb07a7b0ccd4ee4957165f48",
+   "size": 4113
+  },
+  "assets/core/config.js": {
+   "sha": "cdcb57bdcd94c5c66d0de61c3f7910725cea34ec4bb0cfde32231485b4b703e0",
+   "size": 2406
+  },
+  "assets/core/content-repair.js": {
+   "sha": "a1296b7db0740241448c0c46f9db87d6474fc0b808255113f3b84ee0c073716b",
+   "size": 3313
+  },
+  "assets/core/db.js": {
+   "sha": "50905a80d672e5879cc833afc43181dcce54b62ef871bfb3d1beadf6db513131",
+   "size": 25817
+  },
+  "assets/core/difficulty-placement.js": {
+   "sha": "3bb870ce264dcc035cd2965347fe41268f813289cbaf6eb456744efebf2e1084",
+   "size": 5769
+  },
+  "assets/core/difficulty-ui.js": {
+   "sha": "67e8879bba78080a57da60557ee43f5dd0983a30d903765dfcb104960849047f",
+   "size": 10516
+  },
+  "assets/core/difficulty.js": {
+   "sha": "a1b14218f63ceb3835bdae9bb5907b0d36eddf81814b2ea28a141d1cb7fda876",
+   "size": 8530
+  },
+  "assets/core/goals.js": {
+   "sha": "a0ce51953984a4bde794abded940a7a2a010d8bf3ab138617a689d5fbf76ef53",
+   "size": 4820
+  },
+  "assets/core/kb.js": {
+   "sha": "6b21526bb52c7c37a3f7e0a3975a31be22ba28dbd2816010ea8c6eaec7869cb2",
+   "size": 1549
+  },
+  "assets/core/keyboard.js": {
+   "sha": "5474f53a3c217c777838937f4b23d2aa4756390b25c7bc41b3b2c438adfd3097",
+   "size": 1649
+  },
+  "assets/core/launch.js": {
+   "sha": "510a22c9cf2fea18d6bddb61e9188ef5e71280a7a16539ae7bc097fbd4eec1a8",
+   "size": 3551
+  },
+  "assets/core/learning.js": {
+   "sha": "6b8f7c08ab0c0015f25ec62f5828a4143c3f48196e01279a4320e1b2f5c586aa",
+   "size": 39204
+  },
+  "assets/core/lesson.js": {
+   "sha": "39eefef25be110e12a5f1fdb2315651d507fec0f35bc440d3282277355e53c43",
+   "size": 19373
+  },
+  "assets/core/library.js": {
+   "sha": "b2b64e743a6a0402062d844d850f30b7c19b13c6f583107174374bddfc9b5511",
+   "size": 6523
+  },
+  "assets/core/md.js": {
+   "sha": "886753d8c65fa697b3b9b5aac1c99d67338eb03db11f31b3dce501c7bafe3ad4",
+   "size": 6313
+  },
+  "assets/core/migrate.js": {
+   "sha": "fe6d3684b46c50414fa654d2d6e74635d783af1b2499501257b56381fb37862a",
+   "size": 2338
+  },
+  "assets/core/mistake-review.js": {
+   "sha": "a08d3aee9a81e99231c92fb4167a9e4ef099850d916a30dc857e4eaf26773bce",
+   "size": 9650
+  },
+  "assets/core/motion.js": {
+   "sha": "b794805f91ba066ff6fb4edd136a86762f24fb1242b28b2bdf43be0b91a87ce6",
+   "size": 10311
+  },
+  "assets/core/offline-cache.js": {
+   "sha": "d99b30c18d5a0cc25e00d87d6e60fa6bc2c640506caf2476e1379ed7823830c6",
+   "size": 5261
+  },
+  "assets/core/plan.js": {
+   "sha": "9fa6208df7f713e49b2f96e020058346f5e5b6c8f1720e3922f1836e79914e84",
+   "size": 5855
+  },
+  "assets/core/pwa.js": {
+   "sha": "b111cfac145aa9abb86dbed097699c95ecbf36a6d1df6a37d409c433db80ceef",
+   "size": 5647
+  },
+  "assets/core/queue.js": {
+   "sha": "a1eb29de657186855a44acff82d1ff38a3ed8c74d7d39231e3851660e7eefbd7",
+   "size": 22015
+  },
+  "assets/core/realtime-voice.js": {
+   "sha": "e3db012a92f688e0d945b145ad2b9487abaabbcfca65421d9cc331b79b530300",
+   "size": 5782
+  },
+  "assets/core/review-due.js": {
+   "sha": "7d57cc329afb0f506fc3a8341c6d746b395d4bafbe512afea325c201d7864cb2",
+   "size": 2250
+  },
+  "assets/core/speech.js": {
+   "sha": "c44a90a94ef4e9df5147aab9570cd2e8ec766de7ee7a1233bb0cb4218312a4aa",
+   "size": 7202
+  },
+  "assets/core/voice.js": {
+   "sha": "472d7fcb87e0dcd339ae4f2ee436bfd8dbba76ae4f48898c1682cb6dc1111f85",
+   "size": 40617
+  },
+  "assets/difficulty.css": {
+   "sha": "beeb302fba1fda47e0451d65f6395353005cb0bade53be31ebb4282ec0e2ba84",
+   "size": 1057
+  },
+  "assets/drill.js": {
+   "sha": "50b064d33f7171f414c2c055147a9edfc9853a97d567d6c9b5537fd3f6f7235a",
+   "size": 12919
+  },
+  "assets/icons/apple-touch-icon.png": {
+   "sha": "adf4fe784849f94cd213235bfd68f6a40832a31fed7c7930a8e22d6fd9513c9e",
+   "size": 56290
+  },
+  "assets/icons/favicon-16.png": {
+   "sha": "0a065f81a80f54d96336f49be59c0bff6891b871a851778cdc42a49978de2e6a",
+   "size": 693
+  },
+  "assets/icons/favicon-32.png": {
+   "sha": "f3e3f0ec9d1fb32b8f279f5f40fb6d10d076515ba78d048dc06dab22770a8bcb",
+   "size": 2386
+  },
+  "assets/icons/icon-1024.png": {
+   "sha": "01337f199c9bc09981fe9554339ad882e166ebfcf27925a4ff5bf688980c938a",
+   "size": 1333359
+  },
+  "assets/icons/icon-192.png": {
+   "sha": "bc6e12bc17d7e289ec2a4d029610fd07c7fa82044290576d290e3234abe51367",
+   "size": 63285
+  },
+  "assets/icons/icon-512.png": {
+   "sha": "e44a10e66f17bacc9745b935875c06aa3093793330da70f3df6339ef11e2c504",
+   "size": 381792
+  },
+  "assets/icons/icon-maskable-512.png": {
+   "sha": "e44a10e66f17bacc9745b935875c06aa3093793330da70f3df6339ef11e2c504",
+   "size": 381792
+  },
+  "assets/icons/logo-96.png": {
+   "sha": "c17b593815da08a7901f7672239089de4807b21533db77c9127ee45b8ae60fff",
+   "size": 19737
+  },
+  "assets/icons/lumi-icon-final-1024.png": {
+   "sha": "b82744d3f78c62056361fce1c8d8fcec688cffc0310f6721e696003332625a43",
+   "size": 1642537
+  },
+  "assets/icons/lumi-icon-final-192.png": {
+   "sha": "d8724f6b0da75fcc03f9a6b5a535f946bf87cd7aaca6477b38f1b1793d2087b4",
+   "size": 81022
+  },
+  "assets/icons/lumi-icon-final-512.png": {
+   "sha": "8c5460fca547c8e4a123e94ddb1e9d18a5e7d4d006e7b8c280aa0983a713b959",
+   "size": 473888
+  },
+  "assets/icons/lumi-icon-final-apple-180.png": {
+   "sha": "0d79390ed337a8c0715de75a5b27c56447918889385990b9dba3204c2632edf6",
+   "size": 63960
+  },
+  "assets/icons/lumi-icon-final-favicon-16.png": {
+   "sha": "3d3340ec08d43d8a0840995330409174a33d1582a7ea9d311fd7b8bf55d35e4e",
+   "size": 891
+  },
+  "assets/icons/lumi-icon-final-favicon-32.png": {
+   "sha": "8d4dd53f5b7e420e6e2b4f2435de5ddaf570f0d262a89202e6e6e8d439c18752",
+   "size": 3046
+  },
+  "assets/icons/lumi-icon-final-logo-96.png": {
+   "sha": "c5075f5fde0e6d8b905250881462f81b87c139bc9e58d769d07b577f0c9bf925",
+   "size": 23197
+  },
+  "assets/icons/lumi-icon-final-maskable-512.png": {
+   "sha": "71e82d27e54415dae75658069d3ca4aace6e28b9ce93b10bfbf1620ec82cbcb6",
+   "size": 421636
+  },
+  "assets/knowledge.js": {
+   "sha": "e0e8b468b02ef942336459cb88e8e8214cfc9f87713887ce14277bbe0c61b53a",
+   "size": 7383
+  },
+  "assets/lesson.js": {
+   "sha": "f0ea45d27b537f8a606c73a38612d6fb189860fa2ccbb52d8c494ed2e74a737c",
+   "size": 47899
+  },
+  "assets/lumi-avatar/avatar.css": {
+   "sha": "8e50e57af3c4cb8a518c23a94e2dc26b617cd43b0ba48c47f7774fe471a5ac01",
+   "size": 2875
+  },
+  "assets/lumi-avatar/avatar.js": {
+   "sha": "e42abb88d1fd094dc5fc4eb068d2f487a260834f0ce021e31d77b1a94e7907cc",
+   "size": 15140
+  },
+  "assets/lumi-avatar/matte.js": {
+   "sha": "7cd364c803aadf4020a700fb69aa9b40c6fc29eb7db37bfe5549866b8b897af0",
+   "size": 4222
+  },
+  "assets/lumi-avatar/media/01_idle.matte.mp4": {
+   "sha": "69cfe2a755f2c7087a7a88141758cc5e42f8f34cf59fda72e165703285e18d17",
+   "size": 848091
+  },
+  "assets/lumi-avatar/media/02_shy.matte.mp4": {
+   "sha": "57e302a789c1016e88663276b2578cf52d103053acc0517a9c87cfba5d767ca9",
+   "size": 1277246
+  },
+  "assets/lumi-avatar/media/03_playful.matte.mp4": {
+   "sha": "776c9057d636d83c24bec878f2b36e75fe6c6f97681456986f106f8c0f9f9171",
+   "size": 1756589
+  },
+  "assets/lumi-avatar/media/04_happy.matte.mp4": {
+   "sha": "e98ec048d44f6b24175d1ab38b4ef4125f27c4ab80efab7a2e5f3bd44acb3566",
+   "size": 1781774
+  },
+  "assets/lumi-avatar/media/05_wink.matte.mp4": {
+   "sha": "b98a09ae1f840224659fac11412a8790cf4cd3534974d160e306687a46addebe",
+   "size": 1395933
+  },
+  "assets/lumi-avatar/media/06_pout.matte.mp4": {
+   "sha": "0e9464d546aeb9c7a2177d41cfbcad0843f856eca59a83a2dbe1e1686fd9b677",
+   "size": 1346094
+  },
+  "assets/lumi-avatar/media/07_surprised.matte.mp4": {
+   "sha": "e94cdfebcf359d7481b953dec9f1178fe62c2a280874032490d1a3504b571abb",
+   "size": 1153316
+  },
+  "assets/lumi-avatar/media/08_thinking.matte.mp4": {
+   "sha": "32239aad0165a92c619adc22e4cc097c7745ede56f4a55f0e9f78e6f50e9fab1",
+   "size": 1573039
+  },
+  "assets/lumi-avatar/media/09_listening.matte.mp4": {
+   "sha": "e4166965247eb1bb64372d41d33b759cf18695b5117a82645b1592ac047bdfff",
+   "size": 1482378
+  },
+  "assets/lumi-avatar/media/10_speaking.matte.mp4": {
+   "sha": "5d7f4c783fb4b277c879a9ad6a7827d9b3bf619293ff6e8d1ab4e2dce7207d6e",
+   "size": 1547924
+  },
+  "assets/lumi-avatar/media/11_tsundere.matte.mp4": {
+   "sha": "b5e5b9c71ca23182a5d86cb0217c6c8b346d368f5b89b819083bb64fed835625",
+   "size": 1651070
+  },
+  "assets/lumi-avatar/media/12_angry.matte.mp4": {
+   "sha": "5b35e9f84ecf59055a56f996eab5e467a351987ef38e6366167ab2e3427c47e8",
+   "size": 1516554
+  },
+  "assets/lumi-avatar/media/idle-mask.png": {
+   "sha": "6e0036bf96ea57a16f891dded8b2d28ff98bf76e478fea5f921b95a2e3523d01",
+   "size": 542249
+  },
+  "assets/memory.js": {
+   "sha": "2193bf97de81698a9645a5b26e23a3379d46cdc12e3c94b427431b912a34c4bf",
+   "size": 20630
+  },
+  "assets/mistakes.js": {
+   "sha": "12763b7eb9ad9eb00857ed1fd54b968c2dfcd4c7e5fa989f41f5ee1036c4eeef",
+   "size": 37741
+  },
+  "assets/my-words.js": {
+   "sha": "de15803d82d06cf240ee51efe0b2038c698b3a2e65d43ce44a8c0bd0e72abe04",
+   "size": 9357
+  },
+  "assets/practice.js": {
+   "sha": "797042f9ffc86634897520a5eb914890289ad9c63097de5193b82a7ff04eeb4d",
+   "size": 13528
+  },
+  "assets/settings.js": {
+   "sha": "c37f96bca1693f08e11cd645ee9cb453574aed1048af827151ae2a5b98aab5a2",
+   "size": 33511
+  },
+  "assets/sound.js": {
+   "sha": "8f6b675f4dd5b4ed36263753a8c0d50b62a0b533be01c1ca2d7ad1d23b660129",
+   "size": 27157
+  },
+  "assets/stats.js": {
+   "sha": "ebc0e3fbbb176a2499d2f90183e91285712790d65467d100c3157bc31cf10ab1",
+   "size": 25857
+  },
+  "assets/study.js": {
+   "sha": "2e17c95f8e453524b657d2e6a1813ef81e7588603a0d56cae7bcb643f418c504",
+   "size": 118031
+  },
+  "assets/test.js": {
+   "sha": "529a305e40c9b8ae613197fae85ae06cea027fb7fc1bbac5258412f3e9506876",
+   "size": 19056
+  },
+  "assets/ui-v2.css": {
+   "sha": "722a33dbb106e41d26fb71daf1e5021ae34526a91069823520a5abb4aec5c912",
+   "size": 192690
+  },
+  "assets/usage.js": {
+   "sha": "5dc29ca021921b149d8f954329a646c19eb06c9082f82984626de76925670547",
+   "size": 9910
+  },
+  "assets/vendor/supabase-js-2.js": {
+   "sha": "8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263",
+   "size": 221417
+  },
+  "assets/word-mistakes.js": {
+   "sha": "51db5d349890285d5e32007d6af93ce475ab62d9046a5725add19c621e0f855c",
+   "size": 18571
+  },
+  "assets/write.js": {
+   "sha": "6251d8143fbb4e0b551dc99bab554307113289cbb4476d7187f4247e7aab2aae",
+   "size": 24102
+  },
+  "books.html": {
+   "sha": "dc977d03fb27ae680a67eae2a9c041026a41a76f172be76f0fdd992ca2095910",
+   "size": 4469
+  },
+  "chat.html": {
+   "sha": "f1431214b7df56fe72ce61eba5cd45a83b8c231f71a40c111a5c74130f7574ce",
+   "size": 7421
+  },
+  "data/builtin-lessons.js": {
+   "sha": "12f1cbec78d396073af53ce93feed01bad970ec2fca0f425fda815dddbea7c86",
+   "size": 45701
+  },
+  "drill.html": {
+   "sha": "24e7a879150245040f85ae5496406c26f8a713ba06667324b4d943c8b5100085",
+   "size": 5078
+  },
+  "index.html": {
+   "sha": "64874a6ea24b6a37b9466ff9402e1f42d82efac8ec02c07924b5aaf9a148ac91",
+   "size": 853
+  },
+  "install.html": {
+   "sha": "0d1f6524e3a926ad26bab00e13b2aa3906a7bd98632cb4d9019241b8fb458db6",
+   "size": 5576
+  },
+  "knowledge.html": {
+   "sha": "44d7a85230295f0af333edc07d79bafe9ef426d6927597e057d89907ec4bb9e2",
+   "size": 4669
+  },
+  "lesson.html": {
+   "sha": "29bb8f40f04444624bf35e9063c456dc69135361a6390d2e26a1184e828505d6",
+   "size": 5321
+  },
+  "login.html": {
+   "sha": "bd40b6e9d65250bec3e8feba64a98244c197418bf42116a4807dec90af139708",
+   "size": 18547
+  },
+  "manifest.json": {
+   "sha": "3fff3f88c481f548d0c5c510c85a83702317456750c868cf3d71c7b282897870",
+   "size": 1316
+  },
+  "memory.html": {
+   "sha": "123f29cbd932f5029afdf9ed12cb466ce73150411d9f4633470ec31349e81ae6",
+   "size": 4499
+  },
+  "migrate.html": {
+   "sha": "8df37e3fb332ebfc01641e6c8dfd7661f0987e70c9db5d4ef095b14e1201cc6a",
+   "size": 3069
+  },
+  "mistakes.html": {
+   "sha": "5e00de98b5d233c937cc3dcd43db150d6d11770d54fe364c542fb875894d8134",
+   "size": 4739
+  },
+  "my-words.html": {
+   "sha": "5da8d9c58caed212cba6dddf4f9fc9bcf1957fddd5c85e5f30da4dafc186545e",
+   "size": 4741
+  },
+  "practice.html": {
+   "sha": "69b59a5c058e58154b7d39f6c7dfa8dd8bcec6dea69c23acb0aec9bddd14ca08",
+   "size": 4741
+  },
+  "review.html": {
+   "sha": "abe8da4c3b4766d7b4b3544ae74ac362c613c895bcba7c710e7a6ac2d3e1188f",
+   "size": 5753
+  },
+  "settings.html": {
+   "sha": "747f83ad9965d0a346b1954676cfda0616af78c539b312d0273aa5544844f609",
+   "size": 5213
+  },
+  "sound-lab.html": {
+   "sha": "26e115e08cd65dd0bd0cc2606dbdffa50f755102c67001b0218dfee852dab8c8",
+   "size": 10845
+  },
+  "stats.html": {
+   "sha": "67844023c8833f368d2a38db5321698766d3c217971297ad391d15b777e2b40c",
+   "size": 4808
+  },
+  "sw.js": {
+   "sha": "091fbcc9423002bf15058ebb083f76da3a6b455dad608ce8ae4cc8211436991b",
+   "size": 11245
+  },
+  "test.html": {
+   "sha": "94bf8b6ec192357f4a8b6831fb1ec218da6b4114fa02b00d361edb7c1bd37aac",
+   "size": 4660
+  },
+  "today.html": {
+   "sha": "d185a6ce10dc1b07821403fd0f81314ad390676de6e9ffaedff28a3c5079bfe6",
+   "size": 5217
+  },
+  "usage.html": {
+   "sha": "2e70f1a1f814229af214eb179eaf41cf3d82d6465fb35af7102645777beb514b",
+   "size": 4438
+  },
+  "word-mistakes.html": {
+   "sha": "cb3a1c01e0322199c8b5ce8567687fac4aa2bf80e788e6060ef5ad633c26715f",
+   "size": 4743
+  },
+  "write.html": {
+   "sha": "2160cb2339fb24e6ced1afc306940910193e80273947abdcc591ca849c2c8f96",
+   "size": 4692
+  }
+ }
+}

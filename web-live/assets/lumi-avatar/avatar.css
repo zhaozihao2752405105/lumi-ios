@@ -1,0 +1,75 @@
+.ui-v2 .a4-page {
+  --portrait-height: clamp(250px, 49vh, 480px);
+  --portrait-height: clamp(250px, 49svh, 480px);
+  gap: 10px;
+  padding-top: 8px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.a4-voice-title { margin: 0; font-size: 16px; font-weight: 700; }
+.a4-stage { position: relative; isolation: isolate; gap: 4px; padding: 4px 0 0; }
+.a4-status { min-height: 20px; font-size: 13px; line-height: 1.45; }
+.a4-status, .a4-note { max-width: 36rem; }
+.a4-note { font-size: 12px; line-height: 1.45; }
+.a4-actions { width: 100%; max-width: 540px; margin-inline: auto; gap: 9px; }
+.a4-actions .btn { min-height: 46px; padding: 8px 14px; font-size: 15px; }
+.a4-page .a4-captions {
+  width: 100%;
+  max-width: 640px;
+  max-height: 166px;
+  min-height: 61px;
+  margin: 0 auto;
+  padding: 8px 14px;
+  border-radius: 19px;
+}
+.a4-page .a4-caption-head { min-height: 36px; margin: 0 0 3px; }
+.a4-page .a4-caption-head .btn { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.a4-page .a4-captions #a4Draft { margin-top: 2px; min-height: 0; }
+.a4-page .a4-ver { margin: 4px auto 0; }
+.a4-avatar-field {
+  position: absolute;
+  z-index: -1;
+  inset: -44px calc(50% - min(48vw, 390px)) 10px;
+  background:
+    radial-gradient(ellipse 39% 54% at 49% 45%, #a9a9d288, #bcbce636 79%, transparent 99%),
+    radial-gradient(ellipse 65% 42% at 50% 76%, #b0c6e552, transparent 99%),
+    radial-gradient(ellipse 37% 23% at 54% 81%, #dbbfcc61, transparent 99%);
+  pointer-events: none;
+}
+.lumi-avatar {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, calc(var(--portrait-height) * .75));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  margin: 0 auto;
+}
+.lumi-avatar > img, .lumi-avatar > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 95%, transparent 100%);
+  mask-image: linear-gradient(#000 95%, transparent 100%);
+}
+.lumi-avatar > canvas,
+.lumi-avatar[data-video-ready] > img { visibility: hidden; }
+.lumi-avatar[data-video-ready] > canvas { visibility: visible; }
+/* Keep source-sized decoded textures for WebKit; only the transparent canvas is painted. */
+.lumi-avatar > video { position: absolute; top: 0; left: 0; width: 480px; height: auto; opacity: 0; pointer-events: none; }
+.lumi-avatar:not([data-poster-missing]) + .a4-orb { display: none; }
+.lumi-avatar[data-poster-missing]:not([data-video-ready]) { display: none; }
+.lumi-avatar[data-video-ready] + .a4-orb { display: none; }
+@media (max-height: 750px) {
+  .ui-v2 .a4-page { --portrait-height: clamp(222px, 45svh, 348px); }
+}
+@media (max-width: 430px) {
+  .ui-v2 .a4-page {
+    padding-top: 5px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .a4-page .a4-captions { max-height: 106px; }
+  .a4-status { padding-inline: 6px; }
+}

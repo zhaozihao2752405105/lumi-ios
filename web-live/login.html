@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/lumi-icon-final-favicon-16.png?v=20261129perf36">
+<link rel="icon" href="assets/icons/lumi-icon-final-favicon-32.png?v=20261129perf36" type="image/png" sizes="32x32">
+<meta name="theme-color" content="#F1EFF9">
+<link rel="manifest" href="manifest.json?v=20261129perf36">
+<link rel="apple-touch-icon" href="assets/icons/lumi-icon-final-apple-180.png?v=20261129perf36" sizes="180x180">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>登录 · Lumi Words</title>
+<link rel="stylesheet" href="assets/app.css?v=20261129perf36">
+<link rel="stylesheet" href="assets/ui-v2.css?v=20261129perf36">
+<style>
+  .login-shell { width: 100%; max-width: 1020px; margin: 0 auto; padding: 24px 18px 92px;
+    display: grid; gap: 24px; position: relative; z-index: 1; }
+  .login-hero { position: relative; padding: 4px 2px 0; }
+  .lumi-brand { display: flex; align-items: center; gap: 11px; }
+  .lumi-mark { width: 44px; height: 44px; border-radius: 12px; flex: 0 0 auto; display: block; box-shadow: 0 5px 14px rgba(91,63,214,.18); }
+  .lumi-word { font-size: 23px; font-weight: 800; letter-spacing: -.02em; color: #242234; line-height: 1.1; }
+  .lumi-word em { font-style: normal; font-size: 13px; font-weight: 600; color: #6A6780; margin-left: 6px; letter-spacing: .4px; }
+  .lumi-tag { font-size: 12px; color: #67657C; margin-top: 4px; letter-spacing: .2px; }
+  .login-headline { margin: 26px 0 0; font-size: 30px; line-height: 1.28; letter-spacing: -.04em;
+    font-weight: 800; color: #242234; }
+  .login-headline span { color: #5D4BC8; }
+  .login-sub { margin: 11px 0 0; max-width: 42ch; font-size: 13.5px; line-height: 1.7; color: #56556C; }
+  .login-goal-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+  .login-goal-chip { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,.88);
+    background: rgba(255,255,255,.54); color: #4E4A69; font-size: 11.5px; font-weight: 650;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9); }
+  .login-goal-chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%;
+    background: linear-gradient(135deg,#7A6AD8,#A9C5EA); }
+  .login-orb { display: none; }
+  .login-card { position: relative; padding: 24px 22px 20px; border-radius: 26px;
+    border: 1px solid rgba(255,255,255,.94);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(226,218,247,.62), transparent 58%),
+      linear-gradient(155deg, rgba(255,255,255,.82), rgba(249,248,254,.70) 58%, rgba(234,242,251,.62));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.97), 0 2px 6px rgba(48,43,78,.04), 0 26px 60px rgba(58,52,96,.12);
+    -webkit-backdrop-filter: blur(26px) saturate(155%); backdrop-filter: blur(26px) saturate(155%);
+  }
+  .login-card::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent); }
+  .login-eyebrow { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 750;
+    letter-spacing: .16em; color: #6C6396; text-transform: uppercase; }
+  .login-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: linear-gradient(135deg,#7A6AD8,#A9C5EA); box-shadow: 0 0 0 4px rgba(122,106,216,.10); }
+  .login-card h1 { font-size: 24px; line-height: 1.3; margin: 8px 0 0; letter-spacing: -.03em; color: #242234; }
+  .login-card p.hint { font-size: 12.5px; color: #66647B; margin: 7px 0 20px; line-height: 1.65; }
+  .login-card .field { margin-bottom: 14px; }
+  .login-card .field label { display: block; font-size: 12.5px; color: #56536E; margin-bottom: 7px; font-weight: 650; }
+  .login-card .field input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 13px 14px;
+    border: 1px solid rgba(76,68,112,.16); border-radius: 13px; background: rgba(255,255,255,.78);
+    color: #28263A; outline: none; -webkit-appearance: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+  .login-card .field input::placeholder { color: #A29CB2; }
+  .login-card .field input:focus { border-color: rgba(108,92,212,.62); background: #fff;
+    box-shadow: 0 0 0 4px rgba(108,92,212,.12); }
+  .login-card .btn-primary { width: 100%; box-sizing: border-box; min-height: 50px; padding: 13px 16px;
+    font-size: 15.5px; border: 1px solid rgba(255,255,255,.18); border-radius: 15px;
+    background: linear-gradient(135deg,#5D4BC8 0%,#6A58D9 55%,#7E6BE4 100%); color: #fff;
+    font-weight: 700; letter-spacing: .02em; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 11px 26px rgba(92,75,196,.30);
+    transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease; }
+  .login-card .btn-primary:hover { filter: brightness(1.04); box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 14px 30px rgba(92,75,196,.36); }
+  .login-card .btn-primary:active { transform: scale(.985); }
+  .login-card .btn-primary:disabled { opacity: .6; cursor: not-allowed; box-shadow: none; }
+  .login-card .btn-ghost { width: 100%; box-sizing: border-box; min-height: 44px; padding: 11px 14px;
+    font-size: 13.5px; border: 1px solid rgba(76,68,112,.12); border-radius: 13px;
+    background: rgba(255,255,255,.54); color: #514C72; margin-top: 10px; cursor: pointer; }
+  .login-card .switch { text-align: center; font-size: 12.5px; color: #6A6780; margin-top: 16px; line-height: 1.6; }
+  .login-card .switch a { color: #5548B8; text-decoration: none; font-weight: 700; }
+  .login-card .msg { font-size: 12.5px; line-height: 1.6; padding: 10px 12px; border-radius: 12px; margin-bottom: 14px; display: none; }
+  .login-card .msg.err { display: block; background: #FCEDF0; color: #A3352B; }
+  .login-card .msg.ok { display: block; background: #E9F7F1; color: #2C755E; }
+  .login-card .mode-tip { font-size: 12px; line-height: 1.6; color: #8A5A12; background: #FDF3E5; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+  .login-trust { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px;
+    font-size: 11px; color: #77738B; }
+  .login-trust::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #6FCFB1; box-shadow: 0 0 0 3px rgba(111,207,177,.16); }
+  .login-foot { text-align: center; font-size: 11.5px; color: #77738B; margin: 16px 4px 0; line-height: 1.6; }
+  @media (min-width: 860px) {
+    .login-shell { grid-template-columns: 1.08fr .92fr; align-items: center; gap: 42px; padding: 40px 32px 84px; min-height: calc(100vh - 20px); }
+    .login-hero { padding: 8px 4px 8px 10px; }
+    .login-orb { display: block; position: relative; width: 236px; height: 236px; margin: 30px 0 28px 8px; }
+    .login-orb::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(from 215deg, rgba(217,208,247,.95), rgba(198,220,243,.9), rgba(244,223,236,.9), rgba(217,208,247,.95));
+      box-shadow: inset 0 2px 8px rgba(255,255,255,.75), 0 24px 56px rgba(82,71,146,.20); }
+    .login-orb::after { content: ""; position: absolute; inset: 34px; border-radius: 50%;
+      background: radial-gradient(circle at 34% 22%, #fff, #F0EDF9 48%, #DCE7F5 78%, #CAD6EE);
+      box-shadow: inset 0 -8px 20px rgba(102,92,164,.14), inset 0 2px 4px rgba(255,255,255,.9); }
+    .login-orb-core { position:absolute; inset:24%; width:52%; height:52%; border-radius:24%; z-index:2; object-fit:contain; box-shadow:0 5px 14px #8178A740; }
+    .orb-chip { position: absolute; z-index: 3; padding: 7px 11px; border-radius: 999px;
+      background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.95);
+      color: #514B78; font-size: 11px; font-weight: 650; white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 8px 18px rgba(58,52,96,.12);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    .orb-chip--1 { left: -30px; top: 40px; animation: login-float 9s ease-in-out infinite alternate; }
+    .orb-chip--2 { right: -24px; top: 92px; animation: login-float 11s ease-in-out infinite alternate-reverse; }
+    .orb-chip--3 { left: 12px; bottom: 26px; animation: login-float 10s ease-in-out infinite alternate; }
+    .login-headline { font-size: 40px; margin-top: 8px; }
+    .login-sub { font-size: 14px; }
+    .login-card { padding: 30px 28px 24px; }
+    .login-card h1 { font-size: 27px; }
+    .login-foot { grid-column: 2; margin-top: -26px; }
+  }
+  @keyframes login-float { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+  @media (max-width: 430px) {
+    .login-shell { padding: 18px 14px 84px; gap: 20px; }
+    .login-headline { font-size: 27px; margin-top: 22px; }
+    .login-sub { font-size: 12.5px; }
+    .login-card { padding: 22px 18px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .orb-chip { animation: none !important; } .login-card { animation: none !important; } }
+  /* v52: a spatial, low-saturation login rather than a flat legacy form. */
+  .login-shell { max-width:1080px; gap:24px; }
+  .login-hero { position:relative; min-width:0; }
+  .login-card { border-radius:30px; padding:26px 24px; background:linear-gradient(150deg,#FFFFFFF5,#F8F7FDEB 65%,#EFF3FAEA); box-shadow:inset 0 1px 0 #fff,0 18px 48px #5B547521; }
+  .login-card .btn-primary { background:linear-gradient(125deg,#69619E,#837FB4 65%,#727FA7); box-shadow:inset 0 1px 0 #FFFFFF55,0 9px 24px #69619E38; }
+  .login-card .field input { border-radius:16px; background:#F6F5FA; border-color:#DCD9E8; }
+  .login-card .field input:focus { border-color:#8275B0; box-shadow:0 0 0 3px #8275B022; }
+  .login-card h1 { font-size:28px; }
+  .login-orb { display:block; position:relative; width:112px; height:112px; margin:22px auto 18px; isolation:isolate; }
+  .login-orb::before { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 210deg,#D9D3EE,#E0EDF8,#F9F8FD,#D9D3EE); box-shadow:inset 0 2px 4px #fff,0 14px 30px #8D83B830; }
+  .login-orb::after { content:""; position:absolute; inset:13%; border-radius:50%; background:radial-gradient(circle at 35% 20%,#fff,#EAE8F7 55%,#CBD9EE); box-shadow:inset 0 2px 4px #fff,inset 0 -5px 12px #A4A8CE55; }
+  .login-orb-core { position:absolute; inset:24%; width:52%; height:52%; border-radius:24%; z-index:2; object-fit:contain; box-shadow:0 5px 14px #8178A740; }
+  .orb-chip { display:none; }
+  .login-headline { margin:0; letter-spacing:-.05em; }
+  @media (min-width:860px) { .login-shell { gap:72px; } .login-orb { width:248px; height:248px; margin:30px 0 32px 18px; } .orb-chip { display:block; } .login-card { padding:36px 32px; } .login-headline { font-size:42px; } }
+  @media (max-width:430px) { .login-shell { gap:16px; padding-top:20px; } .login-card { padding:23px 19px; } .login-headline { font-size:29px; } .login-orb { width:92px;height:92px;margin:16px auto 12px; } }
+  @media (prefers-reduced-motion:reduce) { .login-orb,.orb-chip { animation:none; } }
+</style>
+</head>
+<body class="ui-v2" data-mode="login">
+<div class="v2-ambient" aria-hidden="true"><span class="v2-blob v2-blob--lav"></span><span class="v2-blob v2-blob--pink"></span><span class="v2-blob v2-blob--blue"></span></div>
+<main class="login-shell">
+  <section class="login-hero">
+    <div class="lumi-brand">
+      <img class="lumi-mark" src="assets/icons/lumi-icon-final-logo-96.png?v=20261129perf36" width="44" height="44" alt="">
+      <div>
+        <div class="lumi-word">Lumi<em>Words</em></div>
+        <div class="lumi-tag">你的 AI 英语学习伙伴</div>
+      </div>
+    </div>
+    <div class="login-orb" aria-hidden="true">
+      <img class="login-orb-core" src="assets/icons/lumi-icon-final-logo-96.png?v=20261129perf36" width="96" height="96" alt="">
+      <span class="orb-chip orb-chip--1">自在学习</span>
+      <span class="orb-chip orb-chip--2">Personalized</span>
+      <span class="orb-chip orb-chip--3">自然交流</span>
+    </div>
+    <h2 class="login-headline">按自己的节奏，<br>让英语自然<span>进步</span>。</h2>
+    <p class="login-sub">懂你的 AI 英语老师，为你提供个性化学习与自然交流体验。</p>
+  </section>
+
+  <section class="login-card" aria-labelledby="pageTitle">
+    <div class="login-eyebrow">LUMI · 学习空间</div>
+    <h1 id="pageTitle">欢迎回来</h1>
+    <p class="hint">登录你的专属学习空间，继续上次的进度。</p>
+
+    <div id="modeTip" class="mode-tip" hidden>
+      现在是<b>离线体验模式</b>：数据只存在这台设备的浏览器里，换设备会看不到。
+      配置好 Supabase 地址和 anon key 后自动切换成云端同步。
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <form id="loginForm" autocomplete="on">
+      <div class="field">
+        <label for="email">邮箱</label>
+        <input id="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="password">密码（至少 6 位）</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="至少 6 位" required>
+      </div>
+      <button id="submitBtn" class="btn-primary" type="submit">登录</button>
+    </form>
+
+    <div class="switch">
+      <span id="switchText">还没有账号？</span>
+      <a href="#" id="switchLink">注册一个</a>
+    </div>
+
+    <button id="offlineBtn" class="btn-ghost" type="button" hidden>本地开发模式：进入 Mock 数据（不联网）</button>
+    <div class="login-trust">学习记录随账号同步</div>
+  </section>
+  <div class="login-foot">Lumi Words · 自主学习，自由交流 · v52</div>
+</main>
+
+<script src="assets/core/config.js?v=20261129perf36"></script>
+<script src="assets/core/motion.js?v=20261129perf36"></script>
+<script src="assets/core/companion.js?v=20261129perf36"></script>
+<script src="assets/vendor/supabase-js-2.js?v=20261129perf36"></script>
+<script src="assets/core/db.js?v=20261129perf36"></script>
+<script src="assets/core/auth.js?v=20261129perf36"></script>
+<script>
+(function () {
+  var isRegister = false;
+  var msg = document.getElementById('msg');
+  var form = document.getElementById('loginForm');
+  var btn = document.getElementById('submitBtn');
+  var emailEl = document.getElementById('email');
+  var passEl = document.getElementById('password');
+  var requested = new URLSearchParams(location.search).get('next') || '';
+  // Return only to known Lumi pages. Keep their filters and conversation fragments.
+  var studyPage = /^(?:today|review|lesson|test|stats|settings|mistakes|chat|usage|books|memory|a3-voice)\.html(?:[?#][^\u0000-\u001f\u007f]*)?$/;
+  var next = studyPage.test(requested) ? requested : 'today.html';
+
+  // 离线体验不是产品功能（ChatGPT 第1步复核结论：第一阶段取消独立离线模式）。
+  // 只有本地开发时把 config.js 的地址清空（mode=mock）才会显示入口，云端构建一律隐藏。
+  if (window.DB.mode === 'mock') {
+    document.getElementById('modeTip').hidden = false;
+    document.getElementById('offlineBtn').hidden = false;
+  } else {
+    document.getElementById('offlineBtn').hidden = true;
+  }
+
+  function show(text, kind) {
+    msg.textContent = text;
+    msg.className = 'msg ' + (kind || 'err');
+  }
+  function clear() { msg.className = 'msg'; msg.textContent = ''; }
+
+  // 邀请制：关闭公开注册后隐藏注册入口（Supabase Auth 已 disable_signup = true）
+  var feat = window.FEATURES || (window.APP_CONFIG && window.APP_CONFIG.FEATURES) || {};
+  var allowRegister = feat.ALLOW_REGISTER !== false;
+  if (!allowRegister) {
+    var sw = document.querySelector('.switch');
+    if (sw) sw.innerHTML = '<span style="color:#8b849b">还没有账号？请让管理员为你开通。</span>';
+  }
+
+  var switchLinkEl = document.getElementById('switchLink');
+  if (switchLinkEl) switchLinkEl.addEventListener('click', function (e) {
+    e.preventDefault();
+    isRegister = !isRegister;
+    clear();
+    document.getElementById('pageTitle').textContent = isRegister ? '创建账号' : '欢迎回来';
+    btn.textContent = isRegister ? '注册并进入' : '登录';
+    document.getElementById('switchText').textContent = isRegister ? '已经有账号？' : '还没有账号？';
+    document.getElementById('switchLink').textContent = isRegister ? '直接登录' : '注册一个';
+    passEl.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+  });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    clear();
+    var email = emailEl.value.trim();
+    var pass = passEl.value;
+    if (!email || !pass) { show('邮箱和密码都要填'); return; }
+    btn.disabled = true;
+    var old = btn.textContent;
+    btn.textContent = '请稍等…';
+    try {
+      if (isRegister) {
+        await window.DB.auth.signUp(email, pass);
+        // Supabase 若开启了邮箱验证，signUp 后没有 session
+        var u = await window.DB.auth.getUser();
+        if (!u) {
+          show('注册成功，请去邮箱点确认链接后再登录。', 'ok');
+          btn.disabled = false; btn.textContent = old;
+          return;
+        }
+      } else {
+        await window.DB.auth.signIn(email, pass);
+      }
+      location.replace(next);
+    } catch (err) {
+      show(err && err.message ? err.message : '出错了，请再试一次');
+      btn.disabled = false; btn.textContent = old;
+    }
+  });
+
+  // 仅本地 Mock 构建存在该按钮（云端构建已被 hidden 且不进入此分支）
+  document.getElementById('offlineBtn').addEventListener('click', async function () {
+    if (window.DB.mode !== 'mock') return;
+    await window.DB.auth.signIn('offline@local', 'offline');
+    location.replace(next);
+  });
+})();
+</script>
+<script src="assets/core/pwa.js?v=20261129perf36"></script>
+<script src="assets/sound.js?v=20261129perf36"></script>
+</body>
+</html>

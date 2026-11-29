@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>正在同步旧入口的学习记录 · Lumi Words</title>
+<link rel="stylesheet" href="assets/ui-v2.css?v=20261129perf36">
+<style>
+  body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+       background:linear-gradient(160deg,#f6f4ff,#eef7ff 60%,#f4fbff);padding:24px}
+  .mig{max-width:420px;width:100%;background:rgba(255,255,255,.82);border:1px solid rgba(120,110,180,.18);
+       border-radius:22px;padding:22px;box-shadow:0 18px 40px rgba(90,80,150,.12)}
+  .mig h1{font-size:17px;margin:0 0 8px}
+  .mig p{font-size:13px;line-height:1.7;color:#5a5570;margin:6px 0}
+  .mig .row{display:flex;gap:10px;margin-top:14px}
+</style>
+</head>
+<body>
+<main class="mig">
+  <h1 id="mgTitle">正在同步旧入口的学习记录…</h1>
+  <p id="mgText">先把你之前在浏览器入口里还没交上的答题记录补交完，再切换到 App 内置版本。这个过程不会删除任何学习数据。</p>
+  <p id="mgStat" class="muted" style="font-size:12px"></p>
+  <div class="row"><button id="mgRetry" class="btn ghost" type="button" style="display:none">重试</button></div>
+</main>
+<script src="assets/core/config.js?v=20261129perf36"></script>
+<script src="assets/core/motion.js?v=20261129perf36"></script>
+<script src="assets/core/companion.js?v=20261129perf36"></script>
+<script src="assets/core/db.js?v=20261129perf36"></script>
+<script src="assets/core/queue.js?v=20261129perf36"></script>
+<script src="assets/core/learning.js?v=20261129perf36"></script>
+<script src="assets/core/migrate.js?v=20261129perf36"></script>
+<script>
+(function () {
+  var elT = document.getElementById('mgTitle');
+  var elX = document.getElementById('mgText');
+  var elS = document.getElementById('mgStat');
+  var elR = document.getElementById('mgRetry');
+  function run() {
+    elR.style.display = 'none';
+    elT.textContent = '正在同步旧入口的学习记录…';
+    elS.textContent = '';
+    window.LumiMigrate.run().then(function (r) {
+      if (r.ok) {
+        elT.textContent = '旧记录已全部补交完成';
+        elX.textContent = '这次补交 ' + r.sent + ' 条，服务器已受理。下一步会打开 App 内置的本地版本。';
+        elS.textContent = '本地剩余待补交：0 条';
+        return;
+      }
+      elT.textContent = r.error ? '暂时无法自动补交' : '还有记录没交上';
+      elX.textContent = r.error
+        ? r.error + '。学习数据仍保留在本机，联网或登录后重试即可。'
+        : '本地还有 ' + r.remaining + ' 条待补交记录，已保留；下次打开 App 会再试一次。';
+      elS.textContent = '已受理 ' + r.sent + ' 条 · 剩余 ' + r.remaining + ' 条' + (r.dead ? ' · 被拒 ' + r.dead + ' 条' : '');
+      elR.style.display = '';
+    });
+  }
+  elR.addEventListener('click', run);
+  run();
+})();
+</script>
+</body>
+</html>

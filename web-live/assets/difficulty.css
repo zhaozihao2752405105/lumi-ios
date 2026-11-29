@@ -1,0 +1,33 @@
+.ui-v2 .lumi-difficulty {
+  margin-block: 1rem;
+  min-inline-size: 0;
+  background: linear-gradient(145deg, #fff 25%, #f6f2ff 70%, #edf8ff);
+}
+.ui-v2 .lumi-difficulty h2 {
+  margin: 0 0 .7rem;
+  font-size: 1.08rem;
+}
+.ui-v2 .lumi-difficulty-field {
+  display: grid;
+  grid-template-columns: minmax(4rem, .6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: .35rem .65rem;
+  margin-block: .55rem;
+}
+.ui-v2 .lumi-difficulty-field select,
+.ui-v2 .lumi-listen-rate select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: .4rem .55rem;
+  border: 1px solid #d7cfee;
+  border-radius: .65rem;
+  color: #33274d;
+  background: #fff;
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+.ui-v2 .lumi-difficulty-field small { grid-column: 2; }
+.ui-v2 .lumi-difficulty .row { flex-wrap: wrap; gap: .45rem; }
+.ui-v2 .lumi-writing-input { inline-size: 100%; min-block-size: 9rem; resize: vertical; font: inherit; }
+.ui-v2 .lumi-listen-rate { display: inline-grid; grid-template-columns: auto minmax(5rem, 1fr); align-items: center; gap: .55rem; }

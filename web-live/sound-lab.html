@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/icons/lumi-icon-final-favicon-16.png?v=20261129perf36">
+<link rel="icon" href="assets/icons/lumi-icon-final-favicon-32.png?v=20261129perf36" type="image/png" sizes="32x32">
+<meta name="theme-color" content="#F3F1F7">
+<title>声音实验室 · Lumi Words</title>
+<link rel="stylesheet" href="assets/app.css?v=20261129perf36">
+<link rel="stylesheet" href="assets/ui-v2.css?v=20261129perf36">
+<style>
+  .snd-lab{padding-bottom:24px}
+  .snd-lab .lab-intro{margin:0 0 10px;font-size:12.5px;line-height:1.55;color:var(--v2-muted,#6D6880)}
+  .snd-lab .lab-style{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 0}
+  .snd-lab .lab-style button{appearance:none;border:1px solid rgba(110,100,160,.16);background:rgba(255,255,255,.72);border-radius:12px;padding:8px 4px;font:inherit;font-size:12px;color:#4B4560;min-height:44px}
+  .snd-lab .lab-style button.on{background:linear-gradient(150deg,#F4F0FF,#EAF4FF);border-color:rgba(120,100,220,.42);box-shadow:0 4px 14px rgba(90,70,180,.10);color:#4B3FA0;font-weight:600}
+  .snd-lab .lab-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(90,80,130,.08)}
+  .snd-lab .lab-row:first-child{border-top:0}
+  .snd-lab .lab-name{flex:1;min-width:0}
+  .snd-lab .lab-name b{display:block;font-size:13px;line-height:1.3}
+  .snd-lab .lab-name small{display:block;font-size:10.5px;color:#7C7690;line-height:1.35;margin-top:1px}
+  .snd-lab .lab-btn{appearance:none;border:1px solid rgba(110,100,160,.16);background:rgba(255,255,255,.8);border-radius:10px;min-height:36px;min-width:52px;padding:0 10px;font:inherit;font-size:11.5px;color:#4B4560}
+  .snd-lab .lab-btn.dl{min-width:44px;color:#6B6480}
+  .snd-lab .lab-now{font-size:11px;color:#6D6880;margin-top:6px;min-height:15px}
+  .snd-lab .lab-group{margin-top:14px}
+  .snd-lab .lab-group h2{font-size:13.5px;margin:0 0 4px}
+  .snd-lab .lab-note{font-size:11px;line-height:1.5;color:#7C7690;margin-top:10px}
+  .snd-lab .lab-vol{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .snd-lab .lab-vol input{flex:1}
+  .snd-lab .lab-vol output{font-size:11px;color:#6D6880;min-width:34px;text-align:right}
+</style>
+</head>
+<body class="ui-v2" data-mode="sound-lab">
+<div class="v2-ambient" aria-hidden="true"><span class="v2-blob v2-blob--lav"></span><span class="v2-blob v2-blob--pink"></span><span class="v2-blob v2-blob--blue"></span></div>
+<header class="v2-topbar">
+  <a class="brand" href="settings.html?v=20261129perf36" aria-label="返回设置">
+    <svg class="logo" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    Lumi 声音实验室
+  </a>
+  <div class="top-right"><a class="icon-btn" href="settings.html?v=20261129perf36" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></a></div>
+</header>
+
+<main id="view" class="app snd-lab">
+  <section class="card">
+    <h1 style="font-size:19px;margin:0 0 4px">Lumi 的声音</h1>
+    <p class="lab-intro">全部音效由 Web Audio 在本机实时合成，没有外部音频文件。正式界面、这个试听页和导出的 WAV 使用同一套参数。首次需点一下页面才能解锁声音。</p>
+    <div class="lab-style" role="radiogroup" aria-label="音色风格">
+      <button type="button" data-style="A" class="on" role="radio" aria-checked="true">A 苹果玻璃</button>
+      <button type="button" data-style="B" role="radio" aria-checked="false">B 冰晶未来</button>
+      <button type="button" data-style="C" role="radio" aria-checked="false">C 温暖治愈</button>
+    </div>
+    <div class="lab-vol"><span class="small muted" style="font-size:11px">音量</span><input id="labVol" type="range" min="0" max="100" step="1" aria-label="试听音量"><output id="labVolOut"></output></div>
+    <div class="lab-now" id="labNow" aria-live="polite">等待试听</div>
+  </section>
+
+  <section class="card lab-group" aria-labelledby="labEvents">
+    <h2 id="labEvents">12 个音效事件</h2>
+    <div id="labRows"></div>
+  </section>
+
+  <section class="card lab-group" aria-labelledby="labCompare">
+    <h2 id="labCompare">三套风格对比</h2>
+    <p class="lab-intro" style="margin-bottom:6px">同一事件在三种音色下的差异。选中上方风格后，应用内也会使用该风格。</p>
+    <div id="labCompareRows"></div>
+  </section>
+
+  <section class="card lab-group">
+    <h2>使用边界</h2>
+    <p class="lab-note">听力、单词发音和实时 AI 语音优先于交互音效。它们播放或麦克风采集时，除语音连接/结束提示外，其余交互音效自动让路。每日目标音效目前只供试听：当前每日目标是文字计划，没有可核验的数值目标与达成记录，应用内暂不自动触发，避免虚假成就。声音开关只影响界面反馈，不会关闭单词发音、听力或你主动使用的 AI 语音。</p>
+  </section>
+</main>
+
+<div class="v2-scrim" aria-hidden="true"></div>
+<div id="toast" class="toast"></div>
+
+<script src="assets/sound.js?v=20261129perf36"></script>
+<script>
+(function () {
+  var EVENTS = [
+    ['tap', '轻柔点击', '主要按钮、关键入口，30–80ms，音量很低'],
+    ['remember', '单词记住', '自评“认识”时的温暖双音，不是虚假掌握'],
+    ['switch', '切换', '单词切换、模式切换，60–150ms'],
+    ['correct', '答题正确', '明亮柔和上行双/三音，150–350ms'],
+    ['wrong', '答题错误', '低音轻柔下降，无惩罚感，100–250ms'],
+    ['combo3', '连对 3', '里程碑音，替代普通答对音'],
+    ['combo5', '连对 5', '音高与和声递进'],
+    ['combo10', '连对 10', '更完整的连击层次'],
+    ['complete', '完成一组', '温暖完成旋律，400–800ms'],
+    ['goal', '每日目标达成', '仪式感短旋律，待真实数值目标接入'],
+    ['mastery', '知识点真实掌握', '只在掌握规则确认进步时触发'],
+    ['connect', '语音连接成功', '柔和轻盈的连接提示'],
+    ['disconnect', '语音会话结束', '极轻的结束提示']
+  ];
+  var style = (window.Sound && Sound.style && Sound.style()) || 'A';
+  var rows = document.getElementById('labRows');
+  var cmp = document.getElementById('labCompareRows');
+  var now = document.getElementById('labNow');
+  var vol = document.getElementById('labVol');
+  var volOut = document.getElementById('labVolOut');
+
+  function label(name) {
+    if (name === 'combo3') return ['combo', 3];
+    if (name === 'combo5') return ['combo', 5];
+    if (name === 'combo10') return ['combo', 10];
+    return [name, 0];
+  }
+  function play(name, st) {
+    if (!window.Sound) return;
+    Sound.unlock();
+    var p = label(name);
+    var ok = Sound.play(p[0], { force: true, style: st || style, level: p[1] || undefined, haptic: true });
+    now.textContent = (ok ? '正在播放：' : '无法播放（检查静音开关或浏览器限制）：') + name + ' · ' + (st || style);
+    if (ok) setTimeout(function () { if (now.textContent.indexOf(name) > -1) now.textContent = '已播放：' + name + ' · ' + (st || style) + ' · ' + (Sound.debug().last.dur) + 'ms'; }, 80);
+  }
+  function row(name, title, desc, st) {
+    var wrap = document.createElement('div');
+    wrap.className = 'lab-row';
+    wrap.innerHTML = '<div class="lab-name"><b>' + title + '</b><small>' + desc + '</small></div>' +
+      '<button type="button" class="lab-btn" data-play="' + name + '" data-style="' + st + '">▶ 试听</button>' +
+      '<button type="button" class="lab-btn dl" data-wav="' + name + '" data-style="' + st + '" title="导出 WAV">WAV</button>';
+    return wrap;
+  }
+  EVENTS.forEach(function (e) { rows.appendChild(row(e[0], e[1], e[2], style)); });
+  [['A', '苹果玻璃'], ['B', '冰晶未来'], ['C', '温暖治愈']].forEach(function (s) {
+    var g = document.createElement('div');
+    g.className = 'lab-row';
+    g.innerHTML = '<div class="lab-name"><b>' + s[0] + ' · ' + s[1] + '</b><small>答对 / 连对 5 / 完成一组</small></div>' +
+      '<button type="button" class="lab-btn" data-play="correct" data-style="' + s[0] + '">答对</button>' +
+      '<button type="button" class="lab-btn" data-play="combo5" data-style="' + s[0] + '">连对</button>' +
+      '<button type="button" class="lab-btn" data-play="complete" data-style="' + s[0] + '">完成</button>';
+    cmp.appendChild(g);
+  });
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-play]');
+    if (b) { play(b.getAttribute('data-play'), b.getAttribute('data-style')); return; }
+    var w = ev.target.closest('[data-wav]');
+    if (w) {
+      if (!window.Sound || !Sound.wav) return;
+      var name = w.getAttribute('data-wav'), st = w.getAttribute('data-style');
+      var lv = name === 'combo3' ? 3 : name === 'combo5' ? 5 : name === 'combo10' ? 10 : 0;
+      Sound.wav(name.indexOf('combo') === 0 ? 'combo' : name, st, lv).then(function (blob) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'lumi-' + name + '-' + st + '.wav';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }).catch(function () { now.textContent = 'WAV 导出失败'; });
+      return;
+    }
+    var s = ev.target.closest('[data-style]');
+    if (s && s.parentNode && s.parentNode.classList.contains('lab-style')) {
+      style = s.getAttribute('data-style');
+      Sound.setStyle(style);
+      [].forEach.call(document.querySelectorAll('.lab-style button'), function (x) {
+        var on = x === s; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      rows.innerHTML = ''; EVENTS.forEach(function (e) { rows.appendChild(row(e[0], e[1], e[2], style)); });
+      now.textContent = '已切换到 ' + style + ' 风格';
+    }
+  });
+
+  if (window.Sound) {
+    var p = Sound.prefs();
+    vol.value = Math.round((p.volume || 0.42) * 100);
+    volOut.textContent = vol.value + '%';
+    vol.addEventListener('input', function () {
+      Sound.setVolume ? Sound.setVolume(vol.value / 100) : null;
+      volOut.textContent = vol.value + '%';
+    });
+  }
+})();
+</script>
+</body>
+</html>
