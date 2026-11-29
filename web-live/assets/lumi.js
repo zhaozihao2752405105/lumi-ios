@@ -195,7 +195,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf52';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf54';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -213,7 +213,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf52';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf54';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -579,12 +579,24 @@
     if (b) b.addEventListener('click', function () { setFace(!faceOn); });
   }
 
+  // 第一次碰屏幕就把朗读用的音频元素解锁好：之后自动朗读（非手势回调里的 play()）
+  // 才不会被浏览器当成「没有用户交互」拦下来。
+  function primeOnce() {
+    try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+    document.removeEventListener('pointerdown', primeOnce, true);
+    document.removeEventListener('touchstart', primeOnce, true);
+    document.removeEventListener('keydown', primeOnce, true);
+  }
+
   function init() {
     bindPrefs();
     bindFace();
     bindVoice();
     bindComposer();
     watchList();
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, primeOnce, true);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

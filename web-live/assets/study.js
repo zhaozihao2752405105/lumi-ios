@@ -240,13 +240,17 @@ window.StudyUI = (function () {
     return '<p class="v2-today-line">今天：' + parts.join(' · ') + '</p>';
   }
 
+  function entryTile(href, title, sub) {
+    return '<a class="v2-entry-card" href="' + href + '"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></a>';
+  }
+
   function renderQuickLinks(aiOn) {
     var h = '<div class="v2-quicklist">';
     // AI 英语老师入口由底部 dock 的「Lumi」承担，这里不再重复
     h += '<a class="card aicoach v2-quick v2-voice" href="chat.html?mode=voice&v=20261129perf8"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></span><span class="aicoach-txt"><b>实时对话</b><i>开口说英语 · 可以随时打断</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf52"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf52"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf52"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
+    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf54"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf54"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf54"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
     return h;
   }
 
@@ -680,8 +684,18 @@ window.StudyUI = (function () {
     html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions"><button class="btn block" data-act="' + (canStart ? 'start' : 'reload') + '">' + (canStart ? (p.done + p.skipped > 0 ? '继续复习' : '开始复习') : '刷新任务') + '</button></div></section>';
     html += todayLine({ done: newDone, total: newAll.length }, p.done, p.total);
-    // 复习类入口（错题本/专项练习/自测）统一在「复习」页，学习页只保留新内容与今日学习
-    html += renderQuickLinks(aiOn) + '</div>';
+    // 复习入口：四个纸片入口（不合并，各自独立），一屏放得下
+    html += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
+    html += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
+    html += entryTile('knowledge.html', '待复查知识点', '到期需要回看');
+    html += entryTile('drill.html', '专项练习', '按弱点集中练');
+    html += entryTile('test.html', '自测与周测', '整组检验');
+    html += '</nav>';
+    if (newAll.length) {
+      var leftNew = newAll.length - newDone;
+      html += '<p class="v2-rev-foot"><a href="today.html">今日新词 ' + newDone + ' / ' + newAll.length + ' 个' + (leftNew > 0 ? ' · 还剩 ' + leftNew + ' 个' : ' · 已完成') + ' ›</a></p>';
+    }
+    html += '</div>';
     renderShell(html, 'home');
   }
 
@@ -1164,9 +1178,42 @@ window.StudyUI = (function () {
     view.innerHTML = html + '<section id="lumi-home-difficulty"></section>';
   }
 
+  // 复习页收尾页：和首页同一套骨架（日期条 → 主卡 → 入口格 → 去新词）
+  function renderReviewDone(p) {
+    var newAll = ((S.task && S.task.items) || []).filter(function (i) { return i.task_type === 'new'; });
+    var newDone = newAll.filter(function (i) { return i.status === 'completed'; }).length;
+    var none = !p.total;
+    var html = '<div class="v2-home v2-review-home v2-review-done' + (S.offlineView ? ' v2-review-offline' : '') + '">';
+    html += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(S.task && S.task.study_date)) + '</span><a class="v2-dayline-link" href="stats.html">学习统计 ›</a></section>';
+    html += '<section class="card v2-hero v2-rev-hero"><div class="v2-hero-head"><div class="hero-txt">';
+    html += '<div class="v2-hero-kicker"><span></span> 复习计划</div>';
+    html += '<h2 class="hero-title">' + (none ? '暂无到期单词' : '今日复习已完成') + '</h2>';
+    html += '<div class="hero-sub">' + (none
+      ? '按间隔重复安排，下一批到期时会提醒你。'
+      : '本轮 ' + p.total + ' 个词，已完成 <b>' + p.done + '</b> 个' + (p.skipped ? ' · 跳过 ' + p.skipped + ' 个' : '') + ' · 用时 ' + fmt(S.elapsed)) + '</div>';
+    html += '</div><div class="v2-progress-orb"><div class="ring" style="--p:' + (none ? 0 : p.pct) + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
+    html += '<div class="v2-hero-actions">';
+    if (!none) html += '<button class="btn ghost sm" data-act="home">回到任务列表</button>';
+    if (newAll.length) html += '<a class="btn ghost sm" href="today.html">去今日新词</a>';
+    else html += '<a class="btn ghost sm" href="lesson.html">学习其他课程</a>';
+    html += '</div></section>';
+    html += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
+    html += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
+    html += entryTile('knowledge.html', '待复查知识点', '到期需要回看');
+    html += entryTile('drill.html', '专项练习', '按弱点集中练');
+    html += entryTile('test.html', '自测与周测', '整组检验');
+    html += '</nav>';
+    if (newAll.length) {
+      html += '<p class="v2-rev-foot"><a href="today.html">今日新词 ' + newDone + ' / ' + newAll.length + ' 个 ›</a></p>';
+    }
+    html += '</div>';
+    renderShell(html, 'done');
+  }
+
   function renderDone() {
     soundOnceInit();
     var p = progress();
+    if (MODE === 'review') return renderReviewDone(p);
     var html = '<div class="card center">';
     var label = MODE === 'review' ? '复习' : '新词学习';
     var heading = !p.total ? (MODE === 'review' ? '暂无到期单词' : '暂无待学新词') :

@@ -108,7 +108,7 @@
       var v = pickVoice(voicesNow(), wantZh);
       if (v) { u.voice = v; u.lang = v.lang; }
     }
-    u.rate = item.rate || (wantZh ? 0.98 : 0.92);
+    u.rate = item.rate || (wantZh ? 0.92 : 0.86);
     u.pitch = 1;
     u.onstart = function () { if (token === P.token) emit('start', { index: P.i, total: P.queue.length }); };
     u.onend = function () { next(token); };
@@ -329,10 +329,31 @@
     return el;
   }
 
+  // 语速：服务端 TTS 没有 speed 参数，靠播放器倍速放慢（浏览器默认保持音高）。
+  // 用户嫌快就调 localStorage.lumi_tts_rate（0.6–1.0）。
+  var RATE_MIN = 0.6, RATE_MAX = 1.0;
+  function speakRate() {
+    var v = NaN;
+    try { v = parseFloat(localStorage.getItem('lumi_tts_rate')); } catch (e) {}
+    if (!(v > 0)) v = 0.85;
+    if (v < RATE_MIN) v = RATE_MIN;
+    if (v > RATE_MAX) v = RATE_MAX;
+    return v;
+  }
+  function setPlaybackRate(el) {
+    try {
+      el.preservesPitch = true;
+      el.mozPreservesPitch = true;
+      el.webkitPreservesPitch = true;
+    } catch (e) {}
+    try { el.playbackRate = speakRate(); } catch (e) {}
+  }
+
   function playChunk(url, token) {
     var el = unlockAudio();
     if (!el) return;
     A.el = el;
+    setPlaybackRate(el);
     el.preload = 'auto';
     el.onended = function () {
       if (token !== A.token) return;
@@ -350,11 +371,55 @@
     if (pr && pr.catch) {
       pr.catch(function (err) {
         if (token !== A.token) return;
+        var blocked = err && err.name === 'NotAllowedError';
         A.el = null;
-        // iOS/Safari 在非手势回调里 play() 会被拦：交给调用方决定是否改用本机音色
-        emitA('error', { code: (err && err.name === 'NotAllowedError') ? 'blocked' : 'play_failed' });
+        if (blocked) {
+          // 浏览器/WebView 在非手势回调里会拦自动播放。把这一块挂成「待续播」，
+          // 用户下一次点屏幕任意位置就接着播，不用再找按钮。
+          armResume(url, token);
+          emitA('error', { code: 'blocked' });
+          return;
+        }
+        emitA('error', { code: 'play_failed' });
       });
     }
+  }
+
+  // 自动播放被拦：任意一次点击/触摸就恢复播放（只生效一次）
+  var PENDING = null;
+  function armResume(url, token) {
+    PENDING = { url: url, token: token };
+    if (armResume.bound) return;
+    armResume.bound = true;
+    var kick = function () {
+      var pend = PENDING;
+      PENDING = null;
+      if (!pend || pend.token !== A.token) return;
+      var el = unlockAudio();
+      if (!el) return;
+      A.el = el;
+      setPlaybackRate(el);
+      el.preload = 'auto';
+      el.onended = function () {
+        if (pend.token !== A.token) return;
+        A.el = null; A.i++;
+        nextChunk(pend.token);
+      };
+      el.onerror = function () {
+        if (pend.token !== A.token) return;
+        A.el = null;
+        emitA('error', { code: 'audio_error' });
+      };
+      el.src = pend.url;
+      try {
+        var p2 = el.play();
+        if (p2 && p2.catch) p2.catch(function () { emitA('error', { code: 'play_failed' }); });
+      } catch (e) { emitA('error', { code: 'play_failed' }); return; }
+      emitA('start', { index: A.i + 1, total: A.q.length, resumed: true });
+    };
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, kick, true);
+    });
   }
 
   function nextChunk(token) {
@@ -976,6 +1041,7 @@
     speaking: speaking,
     listen: listen,
     unlockAudio: unlockAudio,
+    speakRate: speakRate,
     serverTTSReady: serverTTSReady,
     serverASRReady: serverASRReady,
     initServerAccess: initServerAccess,

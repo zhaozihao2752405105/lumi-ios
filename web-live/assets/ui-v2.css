@@ -3410,3 +3410,37 @@ body.v2-tight2[data-mode="review"] .v2-adapt{display:none}
 body.v2-tight2[data-mode="today"] .v2-home-next,
 body.v2-tight2[data-mode="review"] .v2-review-home{gap:7px}
 body.v2-tight2[data-mode="today"] .v2-today-line{font-size:11.5px}
+
+/* 学习页「到期复习」按钮：hero 里是白字，落到浅色 ghost 底上就看不清了 */
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn.ghost{
+  color:#3d4463;
+  background:rgba(255,255,255,.92);
+  border-color:rgba(120,140,190,.45);
+  font-weight:600;
+}
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn.ghost b{color:#54479b}
+body.ui-v2[data-mode="review"] .v2-hero-actions .btn.ghost b{color:#54479b}
+
+/* 我的页：学习难度 / 水平测试 两块与主列对齐，去掉 #view 的 92px 底衬留白与整宽错位 */
+body.ui-v2[data-mode="settings"] #view.app{padding-bottom:0}
+body.ui-v2[data-mode="settings"] #difficultySettings.app,
+body.ui-v2[data-mode="settings"] #difficultyPlacement.app{
+  margin:12px 14px 0;padding:14px 16px;max-width:none;width:auto;box-sizing:border-box;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings.app{padding-bottom:14px}
+body.ui-v2[data-mode="settings"] #difficultyPlacement.app{
+  padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  margin-bottom:0;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings h2,
+body.ui-v2[data-mode="settings"] #difficultyPlacement h2{
+  font-size:15px;letter-spacing:0;color:#33384d;margin:0 0 10px;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field{min-height:40px}
+
+/* 复习页：入口格子里的副标题、底部去新词一行 */
+.ui-v2 .v2-entry-card small{font-size:11.5px;color:#74738c;line-height:1.35}
+.ui-v2 .v2-rev-grid{margin:2px 0 8px}
+.ui-v2 .v2-rev-foot{margin:2px 2px 0;font-size:12.5px;text-align:center}
+.ui-v2 .v2-rev-foot a{color:#5a5390;text-decoration:none}
