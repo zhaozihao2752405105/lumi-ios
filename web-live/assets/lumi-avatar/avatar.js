@@ -34,7 +34,7 @@
     video.preload = 'auto';
     video.muted = true;
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261129perf45';
+    video.src = media + clips[name] + '.matte.mp4?v=20261129perf46';
     video.load();
   }
 
@@ -225,9 +225,41 @@
     play(wanted);
   });
   var still = stage.querySelector('img');
-  function posterMissing() { stage.dataset.posterMissing = 'true'; }
+  var stillSrc = still.getAttribute('src');
+  var posterTries = 0;
+  // iOS 挂后台回来常把解码后的图丢掉，<img> 会抛 error。以前这里直接标 posterMissing 就再也不清了，
+  // 结果人物永久退成球体。现在改成重试几次，装回来的图立刻恢复。
+  function posterMissing() {
+    if (document.hidden) return;
+    if (posterTries >= 3) { stage.dataset.posterMissing = 'true'; return; }
+    posterTries++;
+    setTimeout(function () {
+      if (document.hidden || stage.dataset.posterMissing) return;
+      still.src = stillSrc + (stillSrc.indexOf('?') < 0 ? '?' : '&') + 'r=' + posterTries + Date.now();
+    }, 260 * posterTries);
+  }
+  function posterLoaded() {
+    posterTries = 0;
+    delete stage.dataset.posterMissing;
+  }
   still.addEventListener('error', posterMissing);
+  still.addEventListener('load', posterLoaded);
   if (still.complete && !still.naturalWidth) posterMissing();
+
+  // 回到前台：WebGL 上下文可能已经被系统回收，_rerenderer 为空就会一直只有静态图。
+  function wake() {
+    if (!renderer) setupRenderer();
+    if (stage.dataset.posterMissing) {
+      posterTries = 0;
+      delete stage.dataset.posterMissing;
+      still.src = stillSrc + (stillSrc.indexOf('?') < 0 ? '?' : '&') + 'w=' + Date.now();
+    }
+    parked = false;
+    if (!document.hidden && !motion.matches) play(wanted);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('focus', wake);
 
   function reaction(name) {
     var now = Date.now();

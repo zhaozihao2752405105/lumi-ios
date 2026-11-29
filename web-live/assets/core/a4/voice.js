@@ -172,8 +172,8 @@
     ensureJump();
   }
 
-  function appendLine(who, text) {
-    if (!text) return;
+  function appendLine(who, text, before) {
+    if (!text) return null;
     RECALL.push((who === 'me' ? 'Learner: ' : 'Lumi: ') + String(text).slice(0, 160));
     if (who === 'me') S.said.push(String(text).slice(0, 400));
     else S.heard.push(String(text).slice(0, 400));
@@ -182,14 +182,79 @@
     var prev = historyEl.querySelectorAll('.a4-line.is-last');
     for (var i = 0; i < prev.length; i++) prev[i].classList.remove('is-last');
     var li = document.createElement('li');
-    li.className = 'a4-line is-last' + (who === 'me' ? ' is-me' : ' is-lumi');
+    li.className = 'a4-line' + (who === 'me' ? ' is-me' : ' is-lumi');
     var tag = document.createElement('b');
     tag.textContent = who === 'me' ? '我' : 'Lumi';
     li.appendChild(tag);
     li.appendChild(document.createTextNode(text));
-    historyEl.appendChild(li);
+    if (before && before.parentNode === historyEl) historyEl.insertBefore(li, before);
+    else historyEl.appendChild(li);
+    // 高亮永远给 DOM 里最后一行：补字幕时新行插在中间，不能让中间行冒充「最新」。
+    var all = historyEl.querySelectorAll('.a4-line');
+    for (var k = 0; k < all.length; k++) {
+      if (k === all.length - 1) all[k].classList.add('is-last');
+      else all[k].classList.remove('is-last');
+    }
     watchCaps();
     scrollCaps(true);
+    return li;
+  }
+
+  // 实时接口不一定回 input_audio_transcription（我们的 session.update 没开这一项），
+  // 那样「我」这一侧就永远是空的。这里本地录一段，只在服务端 900ms 内没给字幕时
+  // 走一次 ASR 补上，既保住记录又能正确显示中文。
+  var CAP = { rec: null, chunks: [], seq: 0, serverSaid: {}, localLi: {}, lastLumiLi: null };
+  function capMime() {
+    try {
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+      var list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+      for (var i = 0; i < list.length; i++) if (MediaRecorder.isTypeSupported(list[i])) return list[i];
+    } catch (e) {}
+    return '';
+  }
+  function capStart() {
+    if (!S.mic || !window.MediaRecorder || CAP.rec) return;
+    try {
+      var m = capMime();
+      CAP.rec = m ? new MediaRecorder(S.mic, { mimeType: m }) : new MediaRecorder(S.mic);
+      CAP.chunks = [];
+      CAP.seq++;
+      var seq = CAP.seq;
+      CAP.rec.ondataavailable = function (e) { if (e.data && e.data.size) CAP.chunks.push(e.data); };
+      CAP.rec.onstop = function () { capFinish(seq); };
+      CAP.rec.start();
+    } catch (e) { CAP.rec = null; }
+  }
+  function capStop() {
+    try { if (CAP.rec && CAP.rec.state !== 'inactive') CAP.rec.stop(); } catch (e) {}
+  }
+  function capFinish(seq) {
+    var rec = CAP.rec;
+    CAP.rec = null;
+    var chunks = CAP.chunks;
+    CAP.chunks = [];
+    var mime = (rec && rec.mimeType) || 'audio/mp4';
+    var blob = new Blob(chunks, { type: mime });
+    if (!blob.size || blob.size > 1800 * 1024) return;
+    setTimeout(function () { capTranscribe(seq, blob, mime); }, 900);
+  }
+  function capTranscribe(seq, blob, mime) {
+    if (CAP.serverSaid[seq]) return;
+    if (!window.DB || typeof DB.aiInvoke !== 'function') return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var b64 = String(fr.result || '').split(',')[1] || '';
+      if (!b64) return;
+      var fmt = /mp4/.test(mime) ? 'mp4' : (/webm/.test(mime) ? 'webm' : (/ogg/.test(mime) ? 'ogg' : 'wav'));
+      DB.aiInvoke('asr', { audio: b64, format: fmt, sample_rate: '16000' }).then(function (r) {
+        var t = (r && r.body && r.body.data && r.body.data.text) || '';
+        if (!t || CAP.serverSaid[seq]) return;
+        CAP.serverSaid[seq] = true;
+        var before = (CAP.lastLumiLi && CAP.lastLumiLi.parentNode === historyEl) ? CAP.lastLumiLi : null;
+        CAP.localLi[seq] = appendLine('me', t, before);
+      }).catch(function () {});
+    };
+    try { fr.readAsDataURL(blob); } catch (e) {}
   }
 
 
@@ -355,8 +420,12 @@
         modalities: ['text', 'audio'],
         voice: 'Tina',
         turn_detection: { type: 'server_vad', silence_duration_ms: 700 },
-        instructions: 'You are Lumi, a warm English conversation tutor for a Chinese learner. ' +
-          'Answer in short spoken English (1-2 sentences), then add one very short Chinese hint in brackets only when the learner seems stuck. ' +
+        instructions: 'You are Lumi, a warm bilingual conversation partner for a Chinese learner of English. ' +
+          'Always match the learner\'s language: if the learner speaks or writes Chinese, answer in natural spoken Chinese ' +
+          '(1-2 short sentences) and add the English expression for the key phrase in brackets; ' +
+          'if the learner speaks English, answer in short spoken English (1-2 sentences) and add one very short Chinese hint ' +
+          'in brackets only when the learner seems stuck. ' +
+          'Never insist on English-only, never say you cannot speak Chinese, and never answer a Chinese question in English only. ' +
           'Keep the conversation going with one simple question.' + (guide ? ' ' + guide : '') + (focusLine ? ' ' + focusLine : '') + recall
       }
     });
@@ -367,15 +436,25 @@
     var type = e.type;
     if (type === 'session.created') { S.sessionReady = true; sendUpdate(); return; }
     if (type === 'session.updated') { setStatus('可以开始说了。', 'live'); return; }
-    if (type === 'input_audio_buffer.speech_started') { mark('speechStart'); setOrb('listening'); draftEl.textContent = ''; return; }
-    if (type === 'input_audio_buffer.speech_stopped') { setOrb('thinking'); return; }
+    if (type === 'input_audio_buffer.speech_started') { mark('speechStart'); setOrb('listening'); draftEl.textContent = ''; capStart(); return; }
+    if (type === 'input_audio_buffer.speech_stopped') { setOrb('thinking'); capStop(); return; }
     if (type === 'conversation.item.input_audio_transcription.delta') {
       if (typeof scrollCaps === 'function') setTimeout(function () { scrollCaps(); }, 0);
       draftEl.textContent = (draftEl.textContent || '') + (e.delta || '');
       return;
     }
     if (type === 'conversation.item.input_audio_transcription.completed') {
-      appendLine('me', e.transcript || draftEl.textContent || '');
+      var seq = CAP.seq;
+      var said = e.transcript || draftEl.textContent || '';
+      CAP.serverSaid[seq] = true;
+      var localLi = CAP.localLi[seq];
+      if (localLi && localLi.parentNode && said) {
+        // 本地 ASR 先出来的话，用服务端版本覆盖，别出现两句
+        var nodes = localLi.childNodes;
+        if (nodes && nodes.length) nodes[nodes.length - 1].nodeValue = said;
+      } else {
+        appendLine('me', said);
+      }
       draftEl.textContent = '';
       return;
     }
@@ -396,7 +475,7 @@
       return;
     }
     if (type === 'response.audio_transcript.done') {
-      appendLine('lumi', e.transcript || draftEl.textContent || '');
+      CAP.lastLumiLi = appendLine('lumi', e.transcript || draftEl.textContent || '') || CAP.lastLumiLi;
       draftEl.textContent = '';
       return;
     }
@@ -1003,6 +1082,10 @@
   function stop(silent) {
     notifyAvatar('reset');
     iosAudioKeepAlive(false);
+    capStop();
+    CAP.serverSaid = {};
+    CAP.localLi = {};
+    CAP.lastLumiLi = null;
     if (S.dialogMode) {
       S.dialogMode = false;
       try { if (DLG && DLG.stop) DLG.stop('turn'); } catch (e) {}
@@ -1090,7 +1173,20 @@
     start();
   });
   endBtn.addEventListener('click', function () { stop(false); });
-  clearBtn.addEventListener('click', function () { historyEl.innerHTML = ''; draftEl.textContent = ''; });
+  // 调试钩子：只在 ?a4debug=1 时挂上，用来在测试里驱动「我」这一侧的字幕补齐。
+  if (/[?&]a4debug=1/.test(location.search)) {
+    window.__a4dbg = {
+      cap: CAP,
+      startWith: function (stream) { S.mic = stream; capStart(); },
+      stopCap: capStop,
+      setServerSaid: function (seq) { CAP.serverSaid[seq] = true; }
+    };
+  }
+
+  clearBtn.addEventListener('click', function () {
+    historyEl.innerHTML = ''; draftEl.textContent = '';
+    CAP.serverSaid = {}; CAP.localLi = {}; CAP.lastLumiLi = null;
+  });
 
   // 启动自检：登录 + 灰度名单
   (async function boot() {

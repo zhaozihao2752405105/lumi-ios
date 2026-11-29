@@ -222,6 +222,21 @@ window.A4Dialog = (function () {
 
   // 文本回复：优先流式出口（App 内由桥改发 stream:false，一次回整段），
   // 万一网关拒绝这个 kind，退回 chat_text 一次性调用。
+  function withLangHint(messages) {
+    // 网关的 tutor 人设默认偏英文；在最后一条 user 消息后面挂一句要求，
+    // 这样我说中文会用中文回，不至于一直只讲英文（人设本身不改）。
+    var out = messages.map(function (m) { return { role: m.role, content: m.content }; });
+    for (var i = out.length - 1; i >= 0; i--) {
+      if (out[i].role === 'user') {
+        out[i].content = String(out[i].content) +
+          '\n\n[要求：如果我说的是中文，就用自然中文回我（1-2 句），并把关键说法用英文给出来；' +
+          '如果我说英文，就用英文回我，必要时加一句很短的中文提示。不要只用英文回答中文问题。]';
+        break;
+      }
+    }
+    return out;
+  }
+
   function askText(messages) {
     return new Promise(function (resolve, reject) {
       var got = '', finished = false;
@@ -230,7 +245,7 @@ window.A4Dialog = (function () {
         handle = window.DB.chatStream({
           mode: 'tutor',
           level: D.level,
-          messages: messages,
+          messages: withLangHint(messages),
           requestId: 'a4d-' + Date.now().toString(36),
           onDelta: function (d) { if (!finished) got += String(d || ''); },
           onDone: function () {
@@ -297,7 +312,7 @@ window.A4Dialog = (function () {
 
   async function turn() {
     orb('listening');
-    status('轮到你了，直接说英语。', 'live');
+    status('轮到你了，英语中文都行。', 'live');
     var clip;
     try {
       clip = await recordOnce(D.maxMs || 15000);
