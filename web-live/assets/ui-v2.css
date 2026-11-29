@@ -3217,3 +3217,196 @@ html.native-app.fit-screen .ui-v2{overflow:hidden}
 .ui-v2 #difficultySettings{margin:0;padding:0}
 .ui-v2 #difficultySettings h2{margin:0 0 10px;font-size:15px}
 .ui-v2 #difficultySettings .v2-set-row:last-child{border-bottom:0}
+
+/* ---- 四页面改版：日期条 + 今日进度一行（原欢迎大卡 / 今日概览卡的替代） ---- */
+.ui-v2 .v2-dayline{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:2px 2px 0;color:#54546e;
+}
+.ui-v2 .v2-dayline-date{font-size:12.5px;font-weight:600;letter-spacing:.03em}
+.ui-v2 .v2-dayline-link{
+  font-size:12.5px;font-weight:600;color:var(--accent,#6C5CE7);
+  text-decoration:none;white-space:nowrap;
+}
+.ui-v2 .v2-today-line{
+  margin:0;padding:0 2px;font-size:12.5px;line-height:1.6;color:#6b6a83;text-align:center;
+}
+.ui-v2 .v2-today-line b{color:#2f2d45;font-weight:700;font-variant-numeric:tabular-nums}
+.ui-v2 .v2-hero-actions{display:flex;flex-direction:column;gap:8px}
+.ui-v2 .v2-hero-actions .btn.ghost{min-height:40px;font-size:13.5px}
+
+/* ---- 我的：顶部 2×2 入口宫格（原来埋在设置行里的四个「查看/管理」） ---- */
+.ui-v2 .v2-entry-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:2px 0 12px;
+}
+.ui-v2 .v2-entry-card{
+  display:flex;flex-direction:column;gap:3px;padding:13px 14px;
+  border-radius:18px;border:1px solid #fff;text-decoration:none;
+  background:linear-gradient(140deg,#fffdfd,#f1eff9 78%,#eaf1fb);
+  box-shadow:inset 0 1px 1px #fff,0 8px 20px #64638b14;
+}
+.ui-v2 .v2-entry-card b{font-size:14px;color:#2f2d45;letter-spacing:-.01em}
+.ui-v2 .v2-entry-card i{font-style:normal;font-size:11.5px;color:#74738c}
+.ui-v2 .v2-entry-card:active{transform:scale(.985)}
+
+/* ---- 锁视口：只有「我的」能上下滑，学习/复习/Lumi 三页固定在视口内 ---- */
+html:has(body.ui-v2[data-mode="today"]),
+html:has(body.ui-v2[data-mode="review"]),
+html:has(body.ui-v2[data-mode="chat"]){height:100%;overflow:hidden;overscroll-behavior:none}
+body.ui-v2[data-mode="today"],
+body.ui-v2[data-mode="review"],
+body.ui-v2[data-mode="chat"]{
+  height:100dvh;max-height:100dvh;overflow:hidden;overscroll-behavior:none;
+  display:flex;flex-direction:column;
+}
+body.ui-v2[data-mode="today"] .app,
+body.ui-v2[data-mode="review"] .app,
+body.ui-v2[data-mode="chat"] .app{
+  flex:0 0 auto;overflow:hidden;
+  display:flex;flex-direction:column;gap:10px;
+  padding:10px 16px calc(88px + env(safe-area-inset-bottom,0px));
+}
+body.ui-v2[data-mode="today"] main.app,
+body.ui-v2[data-mode="review"] main.app{flex:1 1 auto;min-height:0}
+body.ui-v2[data-mode="today"] .v2-home-next,
+body.ui-v2[data-mode="review"] .v2-review-home{
+  flex:1 1 auto;min-height:0;gap:10px;justify-content:flex-start;
+}
+/* 复习页：标题块与 study.js 自己的 hero 重复，去掉；入口条压成一行小格 */
+body.ui-v2[data-mode="review"] .v2-review-head{display:none}
+body.ui-v2[data-mode="review"] .v2-review-hub{padding-top:0}
+body.ui-v2[data-mode="review"] .v2-review-hub .v2-section-head{display:none}
+body.ui-v2[data-mode="review"] .v2-review-hub .v2-module small{display:none}
+body.ui-v2[data-mode="review"] .v2-review-hub .v2-module{padding:9px 2px 8px}
+body.ui-v2[data-mode="review"] .v2-review-main .card.center{padding:18px 16px}
+body.ui-v2[data-mode="review"] .v2-review-main .card.center .btn{min-height:42px}
+/* 内容压缩：把省下来的高度换成「不用滑」 */
+body.ui-v2[data-mode="today"] .v2-hero,
+body.ui-v2[data-mode="review"] .v2-hero{padding:14px 16px}
+body.ui-v2[data-mode="today"] .v2-hero-ring{width:96px;height:96px}
+body.ui-v2[data-mode="today"] .v2-quicklist{grid-template-columns:1fr 1fr;gap:8px}
+body.ui-v2[data-mode="today"] .v2-quick{padding:11px 12px;gap:8px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-ico,
+body.ui-v2[data-mode="today"] .v2-quick .v2-coach-orb{width:30px;height:30px;flex:0 0 30px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt b{font-size:13px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{font-size:10.5px;line-height:1.35}
+body.ui-v2[data-mode="today"] .v2-module-grid{gap:6px}
+body.ui-v2[data-mode="today"] .v2-module{padding:8px 2px 7px;border-radius:15px}
+body.ui-v2[data-mode="today"] .v2-module b{font-size:12px}
+body.ui-v2[data-mode="today"] .v2-module small{font-size:10px}
+
+/* 锁视口后的横向收口：卡片里长文案不撑破列宽 */
+body.ui-v2[data-mode="today"] .v2-quick,
+body.ui-v2[data-mode="today"] .v2-module,
+body.ui-v2[data-mode="today"] .v2-hero,
+body.ui-v2[data-mode="review"] .v2-hero{min-width:0;overflow:hidden}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt,
+body.ui-v2[data-mode="today"] .v2-hero .hero-txt,
+body.ui-v2[data-mode="today"] .v2-hero-head{min-width:0}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt b,
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
+}
+body.ui-v2[data-mode="today"] .v2-hero-head{gap:8px}
+body.ui-v2[data-mode="today"] .v2-hero .hero-title{font-size:19px;line-height:1.25}
+body.ui-v2[data-mode="today"] .v2-progress-orb small{font-size:10.5px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-go{flex:0 0 auto}
+/* 学习卡：标题与说明竖排并单行省略，避免把两列网格撑破 */
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt{display:block;min-width:0;overflow:hidden}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt b,
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{display:block;width:100%}
+body.ui-v2[data-mode="today"] .v2-hero-head{flex-wrap:nowrap;overflow:hidden}
+body.ui-v2[data-mode="today"] .v2-hero .hero-txt{flex:1 1 auto;min-width:0;overflow:hidden}
+body.ui-v2[data-mode="today"] .v2-progress-orb{flex:0 0 auto}
+body.ui-v2[data-mode="today"] .v2-hero .hero-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 关键修复：.v2-home-next 是定高 flex 列，子卡片默认会被压缩导致内容被裁 */
+body.ui-v2[data-mode="today"] .v2-home-next > *,
+body.ui-v2[data-mode="review"] .v2-review-home > *{flex:0 0 auto}
+/* 底部留白按 dock 实际高度给，不再预留 196px */
+body.ui-v2[data-mode="today"] .app,
+body.ui-v2[data-mode="review"] .app{padding:8px 16px calc(92px + env(safe-area-inset-bottom,0px))}
+body.ui-v2[data-mode="today"] .v2-home-next,
+body.ui-v2[data-mode="review"] .v2-review-home{gap:9px}
+/* 学习页一张屏收口：hero 按钮并排、卡片再压一档，目标是 390×844 零滚动 */
+body.ui-v2[data-mode="today"] .v2-hero{padding:12px 14px}
+body.ui-v2[data-mode="today"] .v2-hero-actions{flex-direction:row;gap:8px;margin-top:12px}
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn{flex:1 1 0;min-width:0;min-height:36px;font-size:12.5px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-v2[data-mode="today"] .v2-hero .hero-title{font-size:18px}
+body.ui-v2[data-mode="today"] .v2-hero .hero-date{font-size:11px}
+body.ui-v2[data-mode="today"] .v2-hero-head{gap:6px}
+body.ui-v2[data-mode="today"] .v2-progress-orb{width:78px;height:78px}
+body.ui-v2[data-mode="today"] .v2-adapt{padding:11px 13px}
+body.ui-v2[data-mode="today"] .v2-adapt .v2-adapt-row{gap:8px}
+body.ui-v2[data-mode="today"] .v2-quick{padding:9px 10px;gap:7px;border-radius:16px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-ico,
+body.ui-v2[data-mode="today"] .v2-quick .v2-coach-orb{width:26px;height:26px;flex:0 0 26px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt b{font-size:12.5px;line-height:1.25}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{font-size:10px;line-height:1.3}
+body.ui-v2[data-mode="today"] .v2-quicklist{gap:7px}
+body.ui-v2[data-mode="today"] .v2-module{padding:7px 2px 6px}
+body.ui-v2[data-mode="today"] .v2-dayline{padding:0 2px 2px}
+body.v2-tight[data-mode="today"] .v2-plan-card{display:none}
+
+/* 自适应收口：内容真的超过一屏时给 .v2-tight（study.js 里量完再加），仍留可滚兜底 */
+body.ui-v2[data-mode="today"] .v2-home-next,
+body.ui-v2[data-mode="review"] .v2-review-home{
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+body.ui-v2[data-mode="today"] .v2-home-next::-webkit-scrollbar,
+body.ui-v2[data-mode="review"] .v2-review-home::-webkit-scrollbar{display:none}
+body.v2-tight[data-mode="today"] .v2-quicklist,
+body.v2-tight[data-mode="review"] .v2-quicklist{gap:6px}
+body.v2-tight[data-mode="today"] .v2-hero{padding:10px 13px}
+body.v2-tight[data-mode="today"] .v2-module{padding:6px 2px 5px}
+body.v2-tight[data-mode="today"] .v2-hero-actions .btn{min-height:34px}
+body.v2-tight[data-mode="today"] .v2-home-next,
+body.v2-tight[data-mode="review"] .v2-review-home{gap:8px}
+/* 有富余时把压缩还回去一点，别让屏幕下半截空着 */
+body.ui-v2[data-mode="today"] .v2-hero{padding:16px 16px}
+body.ui-v2[data-mode="today"] .v2-hero-actions{margin-top:14px}
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn{min-height:40px;font-size:13px}
+body.ui-v2[data-mode="today"] .v2-hero .hero-title{font-size:21px}
+body.ui-v2[data-mode="today"] .v2-progress-orb{width:88px;height:88px}
+body.ui-v2[data-mode="today"] .v2-quick{padding:12px 12px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-ico,
+body.ui-v2[data-mode="today"] .v2-quick .v2-coach-orb{width:30px;height:30px;flex:0 0 30px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt b{font-size:13px}
+body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{font-size:10.5px}
+body.ui-v2[data-mode="today"] .v2-module{padding:9px 2px 8px}
+body.ui-v2[data-mode="today"] .v2-home-next,
+body.ui-v2[data-mode="review"] .v2-review-home{gap:11px}
+body.ui-v2[data-mode="today"] .v2-adapt{padding:13px 14px}
+body.v2-tight[data-mode="today"] .v2-hero{padding:12px 14px}
+
+body.v2-tight[data-mode="today"] .v2-quick{padding:9px 10px}
+body.v2-tight[data-mode="today"] .v2-module{padding:7px 2px 6px}
+body.v2-tight[data-mode="today"] .v2-hero-actions{margin-top:10px}
+body.v2-tight[data-mode="today"] .v2-hero-actions .btn{min-height:36px;font-size:12.5px}
+body.v2-tight[data-mode="today"] .v2-adapt{padding:10px 12px}
+body.v2-tight[data-mode="today"] .v2-home-next,
+body.v2-tight[data-mode="review"] .v2-review-home{gap:8px}
+/* 小屏（<=860 高）tight 再压一档 */
+body.v2-tight[data-mode="today"] .v2-hero{padding:9px 12px}
+body.v2-tight[data-mode="today"] .v2-hero .hero-title{font-size:19px}
+body.v2-tight[data-mode="today"] .v2-progress-orb{width:74px;height:74px}
+body.v2-tight[data-mode="today"] .v2-hero-head{gap:6px}
+body.v2-tight[data-mode="today"] .v2-hero-actions{margin-top:8px}
+body.v2-tight[data-mode="today"] .v2-adapt{padding:8px 11px}
+body.v2-tight[data-mode="today"] .v2-adapt small{font-size:10px;line-height:1.3}
+body.v2-tight[data-mode="today"] .v2-quick{padding:7px 9px;gap:6px}
+body.v2-tight[data-mode="today"] .v2-quick .aicoach-ico,
+body.v2-tight[data-mode="today"] .v2-quick .v2-coach-orb{width:24px;height:24px;flex:0 0 24px}
+body.v2-tight[data-mode="today"] .v2-quick .aicoach-txt b{font-size:12px}
+body.v2-tight[data-mode="today"] .v2-quick .aicoach-txt i{font-size:9.5px}
+body.v2-tight[data-mode="today"] .v2-quicklist{gap:6px}
+body.v2-tight[data-mode="today"] .v2-module{padding:6px 2px 5px;border-radius:13px}
+body.v2-tight[data-mode="today"] .v2-module-icon svg{width:20px;height:20px}
+body.v2-tight[data-mode="today"] .v2-module b{font-size:11.5px}
+body.v2-tight[data-mode="today"] .v2-module small{font-size:9.5px}
+
+/* 极矮屏（如 iPhone 13 mini / SE）：第二档，先把「接下来这样练」整卡收掉 */
+body.v2-tight2[data-mode="today"] .v2-adapt,
+body.v2-tight2[data-mode="review"] .v2-adapt{display:none}
+body.v2-tight2[data-mode="today"] .v2-home-next,
+body.v2-tight2[data-mode="review"] .v2-review-home{gap:7px}
+body.v2-tight2[data-mode="today"] .v2-today-line{font-size:11.5px}

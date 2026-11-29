@@ -34,7 +34,7 @@
     video.preload = 'auto';
     video.muted = true;
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261129perf46';
+    video.src = media + clips[name] + '.matte.mp4?v=20261129perf47';
     video.load();
   }
 

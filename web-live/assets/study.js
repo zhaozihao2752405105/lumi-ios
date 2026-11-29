@@ -146,6 +146,30 @@ window.StudyUI = (function () {
     if (feedback) view.setAttribute('data-feedback', feedback); else view.removeAttribute('data-feedback');
     view.innerHTML = inner;
     fillPhrases();
+    fitHome();
+  }
+
+  // 一张屏收口：内容超出一屏就加 .v2-tight 再压一档（CSS 里定义），仍然超就允许内部滚动。
+  function fitHome() {
+    var home = document.querySelector('.v2-home-next, .v2-review-home');
+    document.body.classList.remove('v2-tight');
+    if (!home) return;
+    var check = function () {
+      if (!document.body.contains(home)) return;
+      document.body.classList.remove('v2-tight', 'v2-tight2');
+      if (home.scrollHeight - home.clientHeight > 2) {
+        document.body.classList.add('v2-tight');
+        if (home.scrollHeight - home.clientHeight > 2) document.body.classList.add('v2-tight2');
+      }
+    };
+    check();
+    setTimeout(check, 320);
+    setTimeout(check, 1200);
+    if (window.ResizeObserver) {
+      if (home.__fitRO) home.__fitRO.disconnect();
+      home.__fitRO = new ResizeObserver(function () { check(); });
+      Array.prototype.forEach.call(home.children, function (c) { if (c) home.__fitRO.observe(c); });
+    }
   }
 
   function targetLabel() {
@@ -208,15 +232,21 @@ window.StudyUI = (function () {
 
   // ---------- 渲染：首页（Lavender Future 展示层，2026-11-26） ----------
   // 今日页与复习页共享材质、进度和操作组件。
+  // 今日进度一行（原「今日概览」卡：指标保留，卡片与重复按钮去掉）
+  function todayLine(newP, revDone, revTotal) {
+    var parts = ['新词 <b>' + newP.done + ' / ' + newP.total + '</b>'];
+    parts.push('到期复习 <b>' + revDone + ' / ' + revTotal + '</b>');
+    if (S.pending) parts.push('待补交 <b id="pendingCount">' + S.pending + ' 条</b>');
+    return '<p class="v2-today-line">今天：' + parts.join(' · ') + '</p>';
+  }
+
   function renderQuickLinks(aiOn) {
     var h = '<div class="v2-quicklist">';
-    if (aiOn) {
-      h += '<a class="card aicoach v2-quick v2-coach" href="chat.html?v=20261129perf46"><span class="v2-coach-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 10v4m4-7v10m6-12v14m4-9v4"/></svg></span><span class="aicoach-txt"><b>AI 英语老师</b><i>自由提问 · 双语文字交流</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    }
+    // AI 英语老师入口由底部 dock 的「Lumi」承担，这里不再重复
     h += '<a class="card aicoach v2-quick v2-voice" href="chat.html?mode=voice&v=20261129perf8"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></span><span class="aicoach-txt"><b>实时对话</b><i>开口说英语 · 可以随时打断</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf46"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf46"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf46"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
+    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf47"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf47"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf47"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
     return h;
   }
 
@@ -602,7 +632,7 @@ window.StudyUI = (function () {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + iconPaths[key] + '</svg>';
     }
     var h = '<div class="v2-home v2-home-next' + (S.offlineView ? ' v2-home-offline' : '') + '">';
-    h += '<section class="v2-welcome v2-welcome-new"><div class="v2-welcome-copy"><div class="v2-welcome-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</div><h1>欢迎回来。</h1><p>今天想学什么？按自己的节奏开始。</p>' + (aiOn ? '<a class="v2-welcome-cta" href="chat.html">和 AI 老师聊聊 <span aria-hidden="true">›</span></a>' : '<a class="v2-welcome-cta" href="books.html">选择学习内容 <span aria-hidden="true">›</span></a>') + '</div><div class="v2-welcome-orb" aria-hidden="true"><span>L</span></div></section>';
+    h += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</span><a class="v2-dayline-link" href="stats.html">学习统计 ›</a></section>';
     if (S.offlineView) {
       var stale = S.cacheDate && S.cacheDate !== todayStr();
       h += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + (stale ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。') + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
@@ -613,6 +643,7 @@ window.StudyUI = (function () {
     h += '<div class="v2-hero-actions">';
     if (canStart) h += '<button type="button" class="btn block" data-act="start">' + (p.done + p.skipped > 0 ? '继续学习' : '开始学习') + '<span aria-hidden="true">›</span></button>';
     else h += '<a class="btn block" href="lesson.html">继续其他课程<span aria-hidden="true">›</span></a><button type="button" class="btn ghost sm v2-refresh" data-act="reload">刷新任务</button>';
+    if (rev.length) h += '<a class="btn ghost sm" href="review.html">到期复习 <b>' + rev.length + '</b> 个<span aria-hidden="true">›</span></a>';
     h += '</div></section>';
     h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
@@ -623,9 +654,7 @@ window.StudyUI = (function () {
     h += '</div></section>';
     h += renderQuickLinks(aiOn);
     h += '<section class="card v2-plan-card" id="planCard" aria-live="polite" hidden></section>';
-    h += '<section class="card v2-overview" aria-labelledby="v2-overview-title"><div class="v2-section-head"><h2 id="v2-overview-title">今日概览</h2><a href="stats.html">学习统计 ›</a></div><div class="v2-metrics">';
-    h += '<div class="v2-metric"><b>' + p.done + ' / ' + p.total + '</b><span>新词</span></div><div class="v2-metric"><b>' + revDone + ' / ' + rev.length + '</b><span>到期复习</span></div><div class="v2-metric"><b id="pendingCount">' + S.pending + ' 条</b><span>待补交</span></div></div>';
-    h += '<div class="v2-actions"><button type="button" class="btn ghost sm" data-act="flush">补交本机记录</button><a class="btn ghost sm" href="review.html">去到期复习</a></div></section>';
+    h += todayLine(p, revDone, rev.length);
     h += levelCardHtml();
     h += '</div>';
     renderShell(h, 'home');
@@ -642,7 +671,7 @@ window.StudyUI = (function () {
     var newAll = ((S.task && S.task.items) || []).filter(function (i) { return i.task_type === 'new'; });
     var newDone = newAll.filter(function (i) { return i.status === 'completed'; }).length;
     var html = '<div class="v2-home v2-review-home' + (S.offlineView ? ' v2-review-offline' : '') + '">';
-    html += '<section class="v2-welcome"><div class="v2-welcome-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</div><h1>温故，知新。</h1><p>复习已经学过的单词，让记忆更牢固。</p></section>';
+    html += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</span><a class="v2-dayline-link" href="stats.html">学习统计 ›</a></section>';
     if (S.offlineView) {
       var staleTip = S.cacheDate && S.cacheDate !== todayStr() ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。';
       html += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + staleTip + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
@@ -650,7 +679,7 @@ window.StudyUI = (function () {
     html += '<section class="card v2-hero" aria-labelledby="v2-review-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 复习计划</div><h2 class="hero-title" id="v2-review-title">到期单词</h2><div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 跳过 ' + p.skipped + ' 个' : '') + '</div></div>';
     html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions"><button class="btn block" data-act="' + (canStart ? 'start' : 'reload') + '">' + (canStart ? (p.done + p.skipped > 0 ? '继续复习' : '开始复习') : '刷新任务') + '</button></div></section>';
-    html += '<section class="card v2-overview"><div class="v2-section-head"><h2>今日概览</h2><a href="stats.html">学习统计 ›</a></div><div class="v2-metrics"><div class="v2-metric"><b>' + newDone + ' / ' + newAll.length + '</b><span>新词</span></div><div class="v2-metric"><b>' + p.done + ' / ' + p.total + '</b><span>到期复习</span></div><div class="v2-metric"><b id="pendingCount">' + S.pending + ' 条</b><span>待补交</span></div></div><div class="v2-actions"><button class="btn ghost sm" data-act="flush">补交本机记录</button><a class="btn ghost sm" href="today.html">去今日新词</a></div></section>';
+    html += todayLine({ done: newDone, total: newAll.length }, p.done, p.total);
     // 复习类入口（错题本/专项练习/自测）统一在「复习」页，学习页只保留新内容与今日学习
     html += renderQuickLinks(aiOn) + '</div>';
     renderShell(html, 'home');

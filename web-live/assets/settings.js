@@ -143,6 +143,9 @@
     return '<details class="v2-set-details" open><summary>今日目标</summary>' + html + '</details>';
   }
 
+  function entryCard(href, title, sub) {
+    return '<a class="v2-entry-card" href="' + href + '"><b>' + title + '</b><i>' + sub + '</i></a>';
+  }
   function srow(label, value, sub) {
     return '<div class="v2-set-row"><div class="v2-set-label">' + label +
       (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="v2-set-value">' + value + '</div></div>';
@@ -166,6 +169,12 @@
       '<div class="v2-profile-main"><b>' + esc(user.email || 'Lumi Words 学习者') + '</b>' +
       '<span>' + esc((prof && prof.plan ? prof.plan : 'free') + ' 套餐' + (prof && prof.created_at ? ' · ' + String(prof.created_at).slice(0, 10) + ' 加入' : '')) + '</span></div>' +
       '<span class="v2-profile-state">' + (prof && prof.memory_enabled !== false ? '记忆开启' : '记忆关闭') + '</span></div>');
+    h.push('<nav class="v2-entry-grid" aria-label="学习入口">' +
+      entryCard('stats.html', '学习统计', '时长 · 掌握度 · 趋势') +
+      entryCard('memory.html', '学习档案', (prof && prof.memory_enabled !== false) ? '记忆开启' : '记忆关闭') +
+      entryCard('usage.html', 'AI 用量', budget && budget.limit_cny ? ('本月 ' + (Number(budget.spent_cny || 0) + Number(budget.reserved_cny || 0)).toFixed(2) + ' / ' + Number(budget.limit_cny).toFixed(0) + ' 元') : '本月无记录') +
+      entryCard('books.html', '词书中心', '换书不重置进度') +
+      '</nav>');
 
     /* 学习与发音 */
     var learn = '';
@@ -193,9 +202,7 @@
 
     /* AI 与记忆 */
     var ai = '';
-    if (f.AI_CHAT === true) {
-      ai += srow('AI 英语老师', '<a class="btn ghost sm" href="chat.html">打开</a>', '解释、语法、陪聊，按实际用量计费');
-    }
+    // AI 英语老师入口由 dock 的「Lumi」承担，这里不再重复
     var memOn = !!(prof && prof.memory_enabled !== false);
     var feat = '';
     Object.keys(labels).forEach(function (k) {
@@ -234,9 +241,8 @@
     data += '<details class="v2-set-details"><summary>导出与恢复说明</summary><p class="v2-kv-note">导出：词进度、学习会话、答题事件、四模块内容与成绩、错题、周测、AI 用量；不含密码和密钥。恢复只补当前账号缺的错题、周测和模块进度，已存在或较新的跳过；词进度与答题记录不恢复，避免复习安排错乱。</p></details>';
     /* 学习资源 */
     var res = '';
-    res += srow('词书中心', '<a class="btn ghost sm" href="books.html">管理</a>', '换书不重置已学词与复习安排');
-    res += srow('学习档案与教学记忆', '<a class="btn ghost sm" href="memory.html">管理</a>', (prof && prof.memory_enabled !== false) ? '开启 · AI 会参考你的学习记录' : '关闭 · AI 不读取学习记录');
-    res += srow('AI 用量明细', '<a class="btn ghost sm" href="usage.html">查看</a>', '按功能看每月调用与花费');
+    res += srow('待复查知识点', '<a class="btn ghost sm" href="knowledge.html">查看</a>', '语法 · 拼写 · 搭配的状态与证据');
+    res += srow('错题本', '<a class="btn ghost sm" href="mistake-book.html">查看</a>', '按词归类，可专项重练');
 
     /* 关于 */
 
@@ -248,9 +254,9 @@
     about += '<details class="v2-set-details"><summary>账号信息</summary>' +
       kv('用户 ID', user.id) + (prof ? kv('角色', prof.role || 'owner') + kv('注册时间', prof.created_at ? String(prof.created_at).slice(0, 10) : '—') : '') + '</details>';
     /* 我的：五个分组，iPhone 设置式层级 */
+    h.push(sgroup('学习设置', learn));
     h.push(sgroup('学习记录', data));
     h.push(sgroup('学习资源', res));
-    h.push(sgroup('学习设置', learn));
     h.push(sgroup('体验', soundHtml + rem));
     h.push(sgroup('账号与高级', ai + about));
 
