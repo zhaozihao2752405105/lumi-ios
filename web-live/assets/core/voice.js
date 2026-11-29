@@ -385,6 +385,8 @@
     opts = opts || {};
     var chunks = chunksForSpeech(text);
     stop();
+    stopServerAudio();     // 上一次服务端朗读还在播时先掐掉，避免两路音频叠加成杂音
+    stopStreamAudio();     // 流式朗读同理
     A.t0 = Date.now();
     if (!chunks.length) return null;
     var token = ++A.token;
@@ -709,6 +711,8 @@
     opts = opts || {};
     if (!serverTTSReady()) return null;
     stop();
+    stopServerAudio();     // 同一时间只允许一路音频输出
+    stopStreamAudio();
     ST.pcm = pcmReady();
     if (ST.pcm) {
       try { getAudioCtx(); } catch (e) { ST.pcm = false; }

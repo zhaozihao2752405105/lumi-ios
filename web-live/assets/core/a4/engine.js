@@ -198,6 +198,17 @@
     };
   }
 
+  // 半双工防回声：Lumi 出声时先把自己的上行麦克风闭掉，说完再开
+  // （外放时麦克风会把 Lumi 的声音再收进去，混音后就是「杂音/回音」，还会让它自问自答）
+  var MUTED = false;
+  function micGate(off) {
+    if (!S.mic) return;
+    if (off && window.VoiceLoop && window.VoiceLoop.enabled && window.VoiceLoop.enabled()) return; // 开了免提打断就不闭麦
+    if (MUTED === !!off) return;
+    MUTED = !!off;
+    try { S.mic.getAudioTracks().forEach(function (t) { t.enabled = !off; }); } catch (e) {}
+  }
+
   function onEvent(e) {
     var type = e.type;
     if (type === 'session.created') { S.sessionReady = true; sendUpdate(); return; }
@@ -216,6 +227,7 @@
       return;
     }
     if (type === 'response.created') { hook('onStatus', 'Lumi 在说…', 'speaking'); return; }
+    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') { micGate(true); return; }
     if (type === 'response.audio_transcript.delta') {
       S.draft = (S.draft || '') + (e.delta || '');
       hook('onDraft', S.draft);
@@ -227,7 +239,8 @@
       if (said2) hook('onCaption', 'lumi', said2);
       return;
     }
-    if (type === 'response.done') { hook('onStatus', '可以开始说了。', 'live'); return; }
+    if (type === 'response.output_audio.done' || type === 'response.audio.done') { micGate(false); return; }
+    if (type === 'response.done') { micGate(false); hook('onStatus', '可以开始说了。', 'live'); return; }
     if (type === 'error') {
       var msg = (e.error && e.error.message) || '';
       var code = (e.error && e.error.code) || '';
@@ -299,6 +312,7 @@
   function teardown(keepAudio) {
     stopRenew();
     try { if (S.pc) S.pc.close(); } catch (e) {}
+    MUTED = false;
     try { if (S.mic) S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     try { if (S.audioEl && !keepAudio) S.audioEl.srcObject = null; } catch (e) {}
     S.pc = null; S.dc = null; S.mic = null; S.sender = null;

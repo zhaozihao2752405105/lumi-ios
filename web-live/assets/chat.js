@@ -851,7 +851,10 @@
     btnMode = el('btnMode'); btnHist = el('btnHist'); histPanel = el('histPanel'); histList = el('histList');
     btnNew = el('btnNew');
     btnMic = el('btnMic'); btnAuto = el('btnAuto');
-    try { S.autoRead = localStorage.getItem('lumi_autoread') === '1'; } catch (e) {}
+    try {
+      var _ar = localStorage.getItem('lumi_autoread');
+      S.autoRead = (_ar === null) ? true : (_ar === '1');   // 默认开：文字回复同时出声，可用偏好面板关掉
+    } catch (e) { S.autoRead = true; }
     try { S.cont = localStorage.getItem('lumi_cont_voice') === '1'; } catch (e) {}
     updateAutoBtn();
     start().catch(function (e) {

@@ -163,7 +163,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf48';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf49';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -181,7 +181,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf48';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf49';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
