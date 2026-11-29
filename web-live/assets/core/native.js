@@ -13,11 +13,22 @@
   root.classList.add('native-app');
 
   function fitsOneScreen() {
-    // 留 2px 容差，避免亚像素导致误判
-    return root.scrollHeight <= window.innerHeight + 2;
+    // 容差 8px：安全区/亚像素会多出几像素，容差太小会导致「本该一屏却仍能滑」
+    return root.scrollHeight <= window.innerHeight + 8;
   }
   function apply() {
-    try { root.classList.toggle('fit-screen', fitsOneScreen()); } catch (e) { /* 忽略 */ }
+    try {
+      var fit = fitsOneScreen();
+      root.classList.toggle('fit-screen', fit);
+      // 一屏时把滚动容器也锁住（部分页面滚动发生在 body 或 .ui-v2 上）
+      if (fit) {
+        document.body.style.overflow = 'hidden';
+        document.body.style.overscrollBehaviorY = 'none';
+      } else {
+        document.body.style.overflow = '';
+        document.body.style.overscrollBehaviorY = '';
+      }
+    } catch (e) { /* 忽略 */ }
   }
 
   window.addEventListener('load', apply);

@@ -3200,3 +3200,20 @@ html.native-app.fit-screen body{height:100%;overflow:hidden;overscroll-behavior:
 html.native-app.fit-screen .v2-scroll,
 html.native-app.fit-screen #view{overflow:hidden}
 html.native-app .v2-dock{padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px))}
+
+
+/* §31 真机反馈第二批（2026-11-29）：练卡文案间距、目标输入、一屏锁定兜底 */
+.ui-v2 .v2-adapt-body{gap:6px}
+.ui-v2 .v2-adapt-body i{margin-top:1px;line-height:1.45;font-size:12.5px}
+.ui-v2 .v2-adapt-body b{line-height:1.4}
+.ui-v2 .v2-set-row .v2-set-value .v2-goal-input{margin-left:auto}
+.ui-v2 .v2-set-details .v2-kv-note{margin-top:10px}
+html.native-app.fit-screen,
+html.native-app.fit-screen body{overflow:hidden !important;overscroll-behavior:none}
+html.native-app.fit-screen .ui-v2{overflow:hidden}
+
+
+/* §32 真机反馈第二批：我的页「学习难度」区块与外层卡片对齐，去掉双重留白 */
+.ui-v2 #difficultySettings{margin:0;padding:0}
+.ui-v2 #difficultySettings h2{margin:0 0 10px;font-size:15px}
+.ui-v2 #difficultySettings .v2-set-row:last-child{border-bottom:0}

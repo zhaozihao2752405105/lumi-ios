@@ -128,12 +128,7 @@
     var keys = ['newWords', 'review', 'listening', 'reading', 'minutes'];
     var html = '';
     keys.forEach(function (k) {
-      var opts = window.LumiGoals.CHOICES[k].map(function (v) {
-        var on = Number(g[k]) === Number(v);
-        return '<button type="button" class="v2-goal-opt' + (on ? ' is-on' : '') +
-          '" data-act="goalSet" data-k="' + k + '" data-v="' + v + '">' +
-          window.LumiGoals.label(k, v) + '</button>';
-      }).join('');
+      // 只保留输入框：快捷档位按钮已按用户要求移除
       var range = window.LumiGoals.RANGE[k];
       var unit = k === 'newWords' ? '个新词' : k === 'review' ? '个复习' : k === 'minutes' ? '分钟'
         : k === 'listening' ? '篇听力' : '篇阅读';
@@ -141,8 +136,7 @@
         '<small>' + (k === 'minutes' ? '0 表示不按时间、只按任务量' : '0 表示今天不安排') + '</small></div>' +
         '<div class="v2-set-value"><input class="v2-goal-input" type="number" inputmode="numeric" min="' + range[0] +
         '" max="' + range[1] + '" step="1" value="' + Number(g[k]) + '" data-k="' + k + '" aria-label="' +
-        window.LumiGoals.LABELS[k] + '（' + unit + '）"><span class="v2-goal-unit">' + unit + '</span></div></div>' +
-        '<div class="v2-goal-opts">' + opts + '</div>';
+        window.LumiGoals.LABELS[k] + '（' + unit + '）"><span class="v2-goal-unit">' + unit + '</span></div></div>';
     });
     html += '<p class="v2-kv-note">目标只影响今日计划与进度环的显示，不会删掉已安排的任务；跨日按 ' +
       window.LumiGoals.tzLabel() + ' 结算，同一天不会重复扣减。</p>';

@@ -731,6 +731,8 @@
           if (!acc) node.bubble.textContent = '（这次没有生成成功）';
           if (code === 'not_authenticated') {
             node.meta.innerHTML += ' <a href="login.html">去登录</a>';
+          } else if (code === 'network' || code === 'stream_broken' || code === 'timeout') {
+            node.meta.textContent = (ERR[code] || '连不上 AI 服务') + '（再点一次发送即可重试）';
           }
         }
       });
