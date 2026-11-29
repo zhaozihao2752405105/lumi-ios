@@ -1,0 +1,108 @@
+name: sim-shots
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios-src.zip"
+      - ".github/workflows/sim-shots.yml"
+
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack sources
+        run: |
+          mkdir -p src && ditto -x -k ios-src.zip src
+          ls -la src
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate and build for simulator
+        run: |
+          cd src && xcodegen generate
+          xcodebuild -project LumiWords.xcodeproj -scheme LumiWords \
+            -sdk iphonesimulator -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../build CODE_SIGNING_ALLOWED=NO build | tail -40
+
+      - name: Seed web session for screenshots
+        run: |
+          APP=$(find build -name "LumiWords.app" -maxdepth 5 | head -1)
+          echo "APP=$APP" >> $GITHUB_ENV
+          python3 - "$APP" <<'PY'
+          import sys, pathlib
+          app = pathlib.Path(sys.argv[1]); web = app / "web"
+          seed = """<script>(function(){try{
+            var k='sb-ajyvmcqrttcalhliagnr-auth-token';
+            if(!localStorage.getItem(k)){localStorage.setItem(k, JSON.stringify({access_token:'sim',refresh_token:'sim',expires_at:Math.floor(Date.now()/1000)+86400,user:{id:'00000000-0000-0000-0000-000000000000',email:'sim@local'}}));}
+            Object.defineProperty(navigator,'onLine',{get:function(){return false;}});
+          }catch(e){}})();</script>"""
+          n = 0
+          for f in web.glob("*.html"):
+              t = f.read_text(encoding="utf-8")
+              if "</head>" in t and "_sim_seed" not in t:
+                  t = t.replace("</head>", seed.replace("<script>", "<script id=\"_sim_seed\">") + "</head>", 1)
+                  f.write_text(t, encoding="utf-8"); n += 1
+          print("seeded pages:", n)
+          PY
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl list devices available | head -30
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "DEV=$DEV" >> $GITHUB_ENV
+          xcrun simctl boot "$DEV" || true
+          open -a Simulator
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          echo "installed"
+
+      - name: Shot 01 launch
+        run: |
+          xcrun simctl launch --terminate-running-process "$DEV" com.lumiwords.app
+          sleep 8
+          mkdir -p shots
+          xcrun simctl io "$DEV" screenshot shots/01-launch.png
+
+      - name: Shot 02 home one-screen
+        run: |
+          xcrun simctl terminate "$DEV" com.lumiwords.app || true
+          SIMCTL_CHILD_LUMI_SIM_PAGE=today.html xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 7
+          xcrun simctl io "$DEV" screenshot shots/02-home.png
+
+      - name: Shot 03 review
+        run: |
+          xcrun simctl terminate "$DEV" com.lumiwords.app || true
+          SIMCTL_CHILD_LUMI_SIM_PAGE=review.html xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 7
+          xcrun simctl io "$DEV" screenshot shots/03-review.png
+
+      - name: Shot 04 offline dialog + close
+        run: |
+          xcrun simctl terminate "$DEV" com.lumiwords.app || true
+          SIMCTL_CHILD_LUMI_SIM_OFFLINE=1 xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 9
+          xcrun simctl io "$DEV" screenshot shots/04-dialog.png
+
+      - name: Record launch video
+        run: |
+          xcrun simctl terminate "$DEV" com.lumiwords.app || true
+          xcrun simctl io "$DEV" recordVideo --codec=h264 --force shots/05-launch.mp4 &
+          REC=$!
+          sleep 2
+          xcrun simctl launch "$DEV" com.lumiwords.app
+          sleep 10
+          kill -INT $REC || true
+          sleep 2
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim-shots
+          path: shots
+          if-no-files-found: error
