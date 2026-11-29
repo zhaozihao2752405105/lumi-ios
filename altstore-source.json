@@ -1,0 +1,44 @@
+{
+  "name": "Lumi Words 测试源",
+  "identifier": "com.lumiwords.altstore.source",
+  "subtitle": "Lumi Words 未签名测试包（自签安装）",
+  "description": "Lumi Words 安装版测试包。免费 Apple ID 自签，7 天有效，需 AltStore/SideStore + AltServer 续签。",
+  "iconURL": "https://raw.githubusercontent.com/zhaozihao2752405105/lumi-ios/main/docs/icon/icon-1024.png",
+  "website": "https://zhaozihao2752405105.github.io/",
+  "tintColor": "#5B7CFA",
+  "featuredApps": [
+    "com.lumiwords.app"
+  ],
+  "apps": [
+    {
+      "name": "Lumi Words",
+      "bundleIdentifier": "com.lumiwords.app",
+      "developerName": "Lumi",
+      "subtitle": "背单词与 AI 口语陪伴",
+      "localizedDescription": "Lumi Words 安装版。内置离线词库与包内网页资源，联网自动同步；界面更新通过网页层热更新下发。",
+      "iconURL": "https://raw.githubusercontent.com/zhaozihao2752405105/lumi-ios/main/docs/icon/icon-1024.png",
+      "tintColor": "#5B7CFA",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.2.2",
+          "buildVersion": "14",
+          "date": "2026-11-29T08:47:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.2-ios/LumiWords-1.2.2-unsigned.ipa",
+          "size": 25708659,
+          "minOSVersion": "16.0",
+          "localizedDescription": "网页层热更新：UI/业务改动自动下发；修复启动 404。"
+        },
+        {
+          "version": "1.2.1",
+          "buildVersion": "13",
+          "date": "2026-11-29T08:42:00+08:00",
+          "downloadURL": "https://github.com/zhaozihao2752405105/lumi-ios/releases/download/v1.2.1-ios/LumiWords-1.2.1-unsigned.ipa",
+          "size": 25691240,
+          "minOSVersion": "16.0",
+          "localizedDescription": "修复启动卡在 GitHub Pages 404。"
+        }
+      ]
+    }
+  ]
+}
