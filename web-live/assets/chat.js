@@ -638,7 +638,10 @@
     var profile = null;
     try { profile = await getLearnerProfile(); } catch (e) { profile = null; }
     var reqId = newId();
-    if (wantSpeech && window.Voice && Voice.streamSpeak) {
+    // PCM 流式朗读在 iOS 上会出现一段段咔哒/毛刺（字节边界不对齐 + 抖动），
+    // 聊天回复默认走 mp3 分句朗读（serverSpeak），需要低延迟时把 USE_PCM_STREAM 打开即可。
+    var USE_PCM_STREAM = false;
+    if (wantSpeech && USE_PCM_STREAM && window.Voice && Voice.streamSpeak) {
       try {
         speakStream = Voice.streamSpeak({
           onState: function (st, p) {

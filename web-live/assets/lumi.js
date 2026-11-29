@@ -191,7 +191,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf50';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf51';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -209,7 +209,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf50';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261129perf51';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -443,6 +443,13 @@
               var b = n.querySelector('.bubble');
               var text = b ? (b.textContent || '') : '';
               if (text) setTimeout(function () { polish(text, n); }, 900);
+            }
+            // 展开形象时聊天列表是收起的，所以把聊天内容也镜像到画面里的字幕卡
+            if (faceOn && !n.dataset.mirrored) {
+              n.dataset.mirrored = '1';
+              var mb = n.querySelector('.bubble');
+              var mt = mb ? (mb.textContent || '').trim() : '';
+              if (mt) logLine(n.classList.contains('me') ? 'me' : 'lumi', mt);
             }
           }
           if (n.classList.contains('chat-welcome')) shapeWelcome(n);

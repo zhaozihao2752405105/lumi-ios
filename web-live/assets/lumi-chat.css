@@ -27,7 +27,7 @@ body.lumi-page .lumi-shell {
   padding-bottom: calc(var(--dock-h) + 62px + env(safe-area-inset-bottom, 0px));
 }
 /* 形象模式：输入栏收走，把空间让给人物，按钮压到最下面 */
-body.face-on .lumi-shell { padding-bottom: calc(var(--dock-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+body.face-on .lumi-shell { padding-bottom: calc(var(--dock-h) + 62px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- 页头 ---------- */
 .lumi-head {
@@ -170,7 +170,7 @@ body.face-on .lumi-body { display: none; }   /* 展开形象时整块让给人�
 .lumi-face.hide { display: none; }
 /* 展开形象：直接换成旧版（a4-voice.html）那套 .lumi-avatar 组件，人物按旧版比例放大到占满页面 */
 .lf-stage {
-  --portrait-height: clamp(280px, 62svh, 580px);
+  --portrait-height: clamp(240px, 47svh, 470px);
   position: relative; isolation: isolate;
   flex: 1 1 auto; min-height: 0;
   display: flex; align-items: center; justify-content: center;
@@ -214,7 +214,11 @@ body.face-on .lumi-body { display: none; }   /* 展开形象时整块让给人�
   z-index: 40;
   display: flex; align-items: flex-end; gap: 8px;
 }
-body.face-on .lumi-composer { display: none; }
+/* 展开形象时输入栏保留：还能打字、还能点语音 */
+body.face-on .lumi-composer { display: flex; }
+/* 人物已经在画面里了，页头不再重复小头像和名字 */
+body.face-on .lh-face, body.face-on .lh-name { display: none; }
+body.face-on .lumi-head { gap: 0; }
 .lc-input {
   flex: 1 1 auto; min-width: 0;
   display: flex; align-items: flex-end; gap: 6px;

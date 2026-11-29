@@ -428,12 +428,27 @@
       return ctx;
     } catch (e) { return null; }
   }
+  // 网关按 TCP 帧切 PCM，边界不一定落在 16bit 采样上；攒到 ~0.1s 再排期，
+  // 奇数字节留到下一块，避免每块开头一个错位采样（听起来就是连续咔哒声）。
   function schedulePcm(bytes, rate) {
     var ctx = ST.actx;
-    if (!ctx || !bytes || bytes.length < 2) return;
+    if (!ctx || !bytes) return;
+    var hz = Number(rate) > 4000 ? Number(rate) : 24000;
+    ST.rate = hz;
+    var pend = ST.pend;
+    if (pend && pend.length) {
+      var merged = new Uint8Array(pend.length + bytes.length);
+      merged.set(pend, 0); merged.set(bytes, pend.length);
+      bytes = merged;
+    }
+    var need = Math.round(hz * 0.1) * 2;            // 0.1 秒
+    if (bytes.length % 2) { ST.pend = bytes.slice(bytes.length - 1); bytes = bytes.subarray(0, bytes.length - 1); }
+    else ST.pend = null;
+    if (!bytes.length) return;
+    if (bytes.length < need && !ST.forceFlush) { ST.pend = bytes; return; }
     var n = Math.floor(bytes.length / 2);
     if (!n) return;
-    var hz = Number(rate) > 4000 ? Number(rate) : 24000;
+    ST.pend = null;
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     var buf = ctx.createBuffer(1, n, hz);
     var ch = buf.getChannelData(0);
@@ -451,6 +466,13 @@
     if (!ST.firstAudioAt) { ST.firstAudioAt = Date.now(); A.stats.ttsMs = ST.firstAudioAt - ST.t0; }
   }
 
+  function flushPcm() {
+    if (!ST.pend || !ST.pend.length) { ST.pend = null; return; }
+    var rest = ST.pend; ST.pend = null;
+    ST.forceFlush = true;
+    try { schedulePcm(rest, ST.rate); } catch (e) {} finally { ST.forceFlush = false; }
+  }
+
   function emitStream(state, payload) {
     if (typeof ST.onState === 'function') { try { ST.onState(state, payload); } catch (e) { } }
   }
@@ -459,7 +481,7 @@
     for (var i = 0; i < ST.timers.length; i++) { try { clearTimeout(ST.timers[i]); } catch (e) { } }
     ST.timers = [];
     for (var j = 0; j < ST.sources.length; j++) { try { ST.sources[j].stop(); } catch (e) { } }
-    ST.sources = []; ST.nextAt = 0; ST.firstAudioAt = 0;
+    ST.sources = []; ST.nextAt = 0; ST.firstAudioAt = 0; ST.pend = null; ST.forceFlush = false;
     if (ST.el) {
       try { ST.el.onended = null; ST.el.onerror = null; ST.el.pause(); } catch (e) { }
       try { ST.el.src = ''; } catch (e) { }
@@ -613,6 +635,7 @@
           },
           onDone: function (m) {
             it.done = true;
+            flushPcm();
             it.bytes = (m && m.bytes) || 0;
             if (!it.ready) { it.err = 'tts_empty'; finish(); return; }
             schedulePcmEnd(it, token);
