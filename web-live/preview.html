@@ -84,8 +84,8 @@
     <button type="button" data-w="375" data-h="730" aria-pressed="false">375 小屏</button>
   </div>
   <div class="pv-seg pv-seg--sm" id="pvSkin">
-    <button type="button" data-skin="new" aria-pressed="true">液态玻璃</button>
-    <button type="button" data-skin="old" aria-pressed="false">旧样式对比</button>
+    <button type="button" data-skin="old" aria-pressed="true">现在的样式</button>
+    <button type="button" data-skin="new" aria-pressed="false">液态玻璃（实验）</button>
   </div>
   <button class="pv-ghost" type="button" id="pvReload">刷新预览</button>
 </div>
@@ -124,7 +124,7 @@
   'use strict';
   var frame = document.getElementById('pvFrame');
   var ver = document.getElementById('pvVer');
-  var cur = { page: 'today.html', w: 390, h: 800, skin: 'new' };
+  var cur = { page: 'today.html', w: 390, h: 800, skin: 'old' };
 
   // 演示数据：只在 localStorage，跨页面同源共享
   var seed = {
@@ -174,20 +174,40 @@
     } catch (e) {}
   }
 
+  function glassSheets(doc) {
+    var out = [];
+    for (var i = 0; i < doc.styleSheets.length; i++) {
+      var href = doc.styleSheets[i].href || '';
+      if (href.indexOf('liquid.css') > -1) out.push(doc.styleSheets[i]);
+    }
+    return out;
+  }
+
+  // 现在线上用的是原样式；「液态玻璃」是实验层，只在预览里临时注入
+  function ensureGlass(doc) {
+    if (doc.querySelector('link[data-pv-glass]')) return;
+    var l = doc.createElement('link');
+    l.rel = 'stylesheet'; l.href = 'assets/liquid.css';
+    l.setAttribute('data-pv-glass', '1');
+    doc.head.appendChild(l);
+    var j = doc.createElement('script');
+    j.src = 'assets/liquid.js'; j.setAttribute('data-pv-glass', '1');
+    doc.head.appendChild(j);
+  }
+
   function applySkin() {
     var doc;
     try { doc = frame.contentDocument; } catch (e) { return; }
     if (!doc) return;
-    var sheets = doc.styleSheets;
-    for (var i = 0; i < sheets.length; i++) {
-      var href = sheets[i].href || '';
-      if (href.indexOf('liquid.css') === -1) continue;
-      try { sheets[i].disabled = (cur.skin === 'old'); } catch (e) {}
-    }
-    if (cur.skin === 'old' && doc.body) {
+    var want = (cur.skin === 'new');
+    if (want) ensureGlass(doc);
+    glassSheets(doc).forEach(function (sh) {
+      try { sh.disabled = !want; } catch (e) {}
+    });
+    if (!want && doc.body) {
       var hi = doc.querySelectorAll('[data-lg-hi]');
       for (var j = 0; j < hi.length; j++) hi[j].removeAttribute('data-lg-hi');
-    } else if (doc.body && doc.defaultView && doc.defaultView.LumiGlass) {
+    } else if (want && doc.defaultView && doc.defaultView.LumiGlass) {
       doc.defaultView.LumiGlass.refresh();
     }
   }
