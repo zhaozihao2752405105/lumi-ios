@@ -170,7 +170,11 @@
       b.textContent = faceOn ? '收起形象' : '动态形象';
       b.setAttribute('aria-pressed', faceOn ? 'true' : 'false');
     }
-    if (faceOn) { ensureAvatarEngine(); try { if (window.LumiAvatar) window.LumiAvatar.arm(); } catch (e) {} }
+    if (faceOn) {
+      // 首次展开时引擎是懒加载的，必须等它就位再 arm()，否则动态形象会停在静图
+      var arm = function () { try { if (window.LumiAvatar) window.LumiAvatar.arm(); } catch (e) {} };
+      try { ensureAvatarEngine().then(arm, function () {}); } catch (e) { arm(); }
+    }
     try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
     if (faceOn) {
       paintTalk();
@@ -195,7 +199,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf6';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf7';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -213,7 +217,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf6';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf7';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }

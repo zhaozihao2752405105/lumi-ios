@@ -3748,3 +3748,17 @@ body.v2-tight[data-mode="today"] .v2-home-next{gap:7px}
 body.v2-tight[data-mode="today"] .v2-module{min-height:82px;padding:8px 2px 7px}
 body.v2-tight[data-mode="today"] .v2-linkrow{min-height:44px}
 
+/* 单词学习屏：左上角返回 + 位置计数 */
+body.ui-v2 .v2-study-head{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+body.ui-v2 .v2-study-back{width:34px;height:34px;min-width:34px;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:12px;border:1px solid rgba(120,140,190,.28);background:rgba(255,255,255,.85);color:#3d4463;padding:0}
+body.ui-v2 .v2-study-back svg{width:18px;height:18px}
+body.ui-v2 .v2-study-title{font-size:14px;font-weight:650;color:#3d4463}
+body.ui-v2 .v2-study-count{margin-left:auto;font-size:12px;color:#8b93a8}
+
+/* 固定搭配：一行一条，左边英文、右边中文 */
+body.ui-v2 .v2-study-card .phr-chip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px;
+  padding:5px 9px;border-radius:10px;background:rgba(255,255,255,.9);border:1px solid rgba(120,140,190,.18);overflow:hidden}
+body.ui-v2 .v2-study-card .phr-chip b{font-size:12.5px;font-weight:600;color:#3d4463;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body.ui-v2 .v2-study-card .phr-chip i{font-style:normal;font-size:11.5px;color:#8b93a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%}
+

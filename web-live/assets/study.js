@@ -281,10 +281,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf6">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf7">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf6">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf7">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -857,7 +857,9 @@ window.StudyUI = (function () {
       var p = list[i] || {};
       var ph = p.phrase ? String(p.phrase) : '';
       if (!ph) continue;
-      out.push('<span class="phr-chip" title="' + esc(ph + (p.meaning ? ' · ' + p.meaning : '')) + '">' + esc(ph) + '</span>');
+      var zh = p.meaning ? String(p.meaning) : '';
+      out.push('<span class="phr-chip" title="' + esc(ph + (zh ? ' · ' + zh : '')) + '">' +
+        '<b>' + esc(ph) + '</b>' + (zh ? '<i>' + esc(zh) + '</i>' : '') + '</span>');
     }
     if (!out.length) return '';
     return '<div class="word-phr-line"><span class="wd-k">搭配</span><span class="phr-wrap">' + out.join('') + '</span></div>';
@@ -984,6 +986,14 @@ window.StudyUI = (function () {
     box.innerHTML = followHtml(item.word).replace(/^<div class="fw-word" id="fwWord"[^>]*>/, '').replace(/<\/div>$/, '');
   }
 
+  function studyBackBar() {
+    // 学习屏左上角返回：退出本轮学习回到今日首页（已答的进度走本机快照，不会丢）
+    return '<div class="v2-study-head"><button type="button" class="v2-study-back" data-act="studyBack" aria-label="返回今日">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>' +
+      '</button><span class="v2-study-title">' + (MODE === 'review' ? '复习' : '单词') + '</span>' +
+      '<span class="v2-study-count">' + (S.idx + 1) + ' / ' + (S.queue.length || 0) + '</span></div>';
+  }
+
   function renderStudy() {
     scheduleSnapshot();
     var item = (S.phase === 'gspell' || S.phase === 'gspell_fb') ? groupSpellItem() : currentItem();
@@ -1003,6 +1013,7 @@ window.StudyUI = (function () {
       var startAct = S.mode === 'read' ? 'toquiz' : 'totype';
       var startLabel = S.mode === 'read' ? '开始答题' : '开始' + modeName(S.mode);
       html += '<div class="card tight v2-study-card">';
+      html += studyBackBar();
       html += '<div class="v2-sc-top">' + esc(domainLabel(item.domain)) + (item.difficulty ? ' · 难度 ' + esc(item.difficulty) : '') + '</div>';
       var wLen = String(item.word || '').length;
       var wCls = wLen > 15 ? ' wf3' : (wLen > 11 ? ' wf2' : '');
@@ -1728,6 +1739,14 @@ window.StudyUI = (function () {
   }
 
   var ACT = {
+    studyBack: function () {
+      // 退出本轮学习回今日首页：已答的进度已经写本机快照，回来还能继续
+      try { mark('home'); } catch (e) {}
+      S.status = 'home';
+      S.phase = 'card';
+      if (S.localTimer) { clearInterval(S.localTimer); S.localTimer = null; }
+      renderHome();
+    },
     adapt: function (el) {
       var i = Number(el.getAttribute('data-i') || 0);
       var item = ADAPT && ADAPT.items && ADAPT.items[i];

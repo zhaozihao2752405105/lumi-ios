@@ -334,3 +334,10 @@ body.face-on .lf-stage { flex: 1 1 auto; min-height: 0; }
 body.lumi-page .lumi-msgs .msg { flex-direction: row; align-items: flex-end; }
 body.lumi-page .lumi-msgs .msg.me { flex-direction: row-reverse; }
 body.lumi-page .lumi-msgs .msg .bubble { min-width: 0; }
+
+/* Lumi 头像固定在气泡左上角（原来 align-items:flex-end 会贴到底部） */
+body.lumi-page .lumi-msgs .msg.ai{align-items:flex-start}
+body.lumi-page .lumi-msgs .msg.me{align-items:flex-end}
+body.lumi-page .lumi-msgs .msg .av{margin-top:2px;margin-bottom:0;align-self:flex-start}
+body.lumi-page .lumi-msgs .msg.me .av{align-self:flex-end}
+

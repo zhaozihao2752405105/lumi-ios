@@ -12,7 +12,7 @@
  *   var r = await AI.invoke('word', { count: 15, level: 1, domain: 'gen' });
  *   if (r.ok) use(r.data, r.meta, r.usage); else show(r.code, r.message);
  * ============================================================ */
-window.Lumi = (function () {
+window.AI = (function () {
   var MAX_ATTEMPTS = 3;
   var BACKOFF_MS = [700, 1400];
   var budgetBlock = null;
@@ -134,3 +134,8 @@ window.Lumi = (function () {
     MAX_ATTEMPTS: MAX_ATTEMPTS
   };
 })();
+
+// 统一全局名：核心实现挂在 window.AI（全站 15 处调用点、以及各页的可用性判断都读它）；
+// window.Lumi 保留为别名，兼容历史写法。
+window.Lumi = window.AI;
+

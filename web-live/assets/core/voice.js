@@ -108,7 +108,7 @@
       var v = pickVoice(voicesNow(), wantZh);
       if (v) { u.voice = v; u.lang = v.lang; }
     }
-    u.rate = item.rate || (wantZh ? 0.92 : 0.86);
+    u.rate = item.rate || (wantZh ? 0.82 : 0.76);
     u.pitch = 1;
     u.onstart = function () { if (token === P.token) emit('start', { index: P.i, total: P.queue.length }); };
     u.onend = function () { next(token); };
@@ -331,11 +331,11 @@
 
   // 语速：服务端 TTS 没有 speed 参数，靠播放器倍速放慢（浏览器默认保持音高）。
   // 用户嫌快就调 localStorage.lumi_tts_rate（0.6–1.0）。
-  var RATE_MIN = 0.6, RATE_MAX = 1.0;
+  var RATE_MIN = 0.55, RATE_MAX = 1.0;
   function speakRate() {
     var v = NaN;
     try { v = parseFloat(localStorage.getItem('lumi_tts_rate')); } catch (e) {}
-    if (!(v > 0)) v = 0.85;
+    if (!(v > 0)) v = 0.72;
     if (v < RATE_MIN) v = RATE_MIN;
     if (v > RATE_MAX) v = RATE_MAX;
     return v;

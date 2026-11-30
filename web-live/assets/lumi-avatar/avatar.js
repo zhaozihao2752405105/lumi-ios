@@ -33,8 +33,12 @@
     if (video.dataset.clip === name && !video.error) return;
     video.preload = 'auto';
     video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261130perf6';
+    video.src = media + clips[name] + '.matte.mp4?v=20261130perf7';
     video.load();
   }
 
@@ -57,14 +61,22 @@
     renderedVideo = video;
     var lastTime = -1;
     function update() {
-      if (renderedVideo !== video || document.hidden || motion.matches || !renderer) return;
+      if (renderedVideo !== video || document.hidden || !renderer) return;
       if (video.currentTime !== lastTime && video.readyState >= 2) {
         if (!renderer.draw(video)) { poster(); return; }
         lastTime = video.currentTime;
       }
       renderFrame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(update) : requestAnimationFrame(update);
     }
-    renderFrame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(update) : requestAnimationFrame(update);
+    var pumped = false;
+    function pump() { if (renderedVideo !== video) return; update(); }
+    renderFrame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(function () { pumped = true; update(); }) : requestAnimationFrame(update);
+    // 看门狗：rVFC 注册了却一直不回调（旧 WebKit / 后台恢复）时，改用 rAF 驱动
+    setTimeout(function () {
+      if (pumped || renderedVideo !== video || !video.requestVideoFrameCallback) return;
+      if (renderFrame && video.cancelVideoFrameCallback) { try { video.cancelVideoFrameCallback(renderFrame); } catch (e) {} }
+      renderFrame = requestAnimationFrame(pump);
+    }, 1200);
   }
 
   function poster() {
@@ -82,7 +94,7 @@
     if (!clips[name]) return;
     wanted = name;
     clearTimeout(warmTimer);
-    if (!renderer || parked || document.hidden || motion.matches) return;
+    if (!renderer || parked || document.hidden) return;
     if (pending && pending.name === name) return;
     cancelPending();
     if (active && active.dataset.clip === name && !active.ended && !active.error) {
@@ -188,8 +200,6 @@
       clearTimeout(listeningTimer);
       stopDrawing();
       if (active) active.pause();
-    } else if (motion.matches) {
-      poster();
     } else {
       play(wanted);
       if (voice === 'listening' && wanted === 'idle') scheduleListening();
@@ -255,7 +265,7 @@
       still.src = stillSrc + (stillSrc.indexOf('?') < 0 ? '?' : '&') + 'w=' + Date.now();
     }
     parked = false;
-    if (!document.hidden && !motion.matches) play(wanted);
+    if (!document.hidden) play(wanted);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
   window.addEventListener('pageshow', wake);
@@ -288,6 +298,22 @@
   var waiting;
   var reactionAfterVoice;
   var betweenGestures = false;
+
+  // 空闲轮播：没有语音事件时，在几个温和表情之间慢慢换，别让形象看起来是张静止图
+  var IDLE_ROTATE = ['idle', 'happy', 'playful', 'wink', 'shy'];
+  var idleIdx = 0;
+  var idleTimer = null;
+  function scheduleIdleVariety() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (document.hidden || parked || voice === 'listening' || voice === 'speaking') return scheduleIdleVariety();
+      if (wanted !== 'idle') return scheduleIdleVariety();
+      idleIdx = (idleIdx + 1) % IDLE_ROTATE.length;
+      var name = IDLE_ROTATE[idleIdx];
+      play(name);
+      setTimeout(function () { if (!document.hidden && !parked && wanted === name) play('idle'); scheduleIdleVariety(); }, 4200);
+    }, 6000);
+  }
 
   function scheduleListening() {
     clearTimeout(listeningTimer);
@@ -347,6 +373,7 @@
   }
 
   function arm() {
+    scheduleIdleVariety();
     var Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try {
@@ -430,6 +457,8 @@
   }
 
   function reset() {
+    clearTimeout(idleTimer);
+    idleIdx = 0;
     clearInterval(sampleTimer);
     clearTimeout(waitingTimer);
     if (input) input.disconnect();
@@ -454,5 +483,13 @@
   loudSamples = 0;
   interrupted = false;
   phase('idle');
-  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset };
+  function debug() {
+    return {
+      wanted: wanted, voice: voice, parked: parked, hidden: document.hidden, idleIdx: idleIdx,
+      active: active ? active.dataset.clip : null, pending: pending ? pending.name : null,
+      renderer: !!renderer, ready: stage.dataset.videoReady || null
+    };
+  }
+  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, debug: debug };
 }());
+
