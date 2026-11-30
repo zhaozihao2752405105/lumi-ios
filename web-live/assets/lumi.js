@@ -199,7 +199,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf7';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf8';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -217,7 +217,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf7';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf8';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -309,7 +309,8 @@
     if (callState !== 'idle') return;
     if (!window.LumiVoice) { setHint('语音引擎没加载成功，刷新页面再试。', true); return; }
     if (!LumiVoice.supported()) {
-      setHint('这个浏览器拿不到麦克风接口（需要 HTTPS 或本机地址）。', true);
+      var sp = LumiVoice.support ? LumiVoice.support() : {};
+      setHint('这个环境拿不到麦克风：协议 ' + (sp.proto || '?') + ' · 安全上下文 ' + (sp.secure ? '是' : '不是') + ' · mediaDevices ' + (sp.md ? '有' : '没有') + (sp.md ? '' : '（iOS 应用内页面要用 https 才给麦克风）'), true);
       return;
     }
     callState = 'connecting';

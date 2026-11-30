@@ -33,14 +33,61 @@
     if (video.dataset.clip === name && !video.error) return;
     video.preload = 'auto';
     video.muted = true;
+    video.loop = true;
     video.defaultMuted = true;
     video.playsInline = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('autoplay', '');
+    video.setAttribute('loop', '');
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261130perf7';
+    video.src = media + clips[name] + '.matte.mp4?v=20261130perf8';
     video.load();
   }
+
+  // iOS 低电量模式/后台恢复时常把 play() 拦下，视频就停在第一帧 —— 这里重试并在必要时给 CSS 兜底动画
+  var playRetry = 0;
+  function safePlay(video) {
+    var pr;
+    try { pr = video.play(); } catch (e) { pr = null; }
+    if (!pr || !pr.then) { stage.removeAttribute('data-stalled'); return; }
+    pr.then(function () {
+      playRetry = 0;
+      stage.removeAttribute('data-stalled');
+      if (renderedVideo === video) drawContinuously(video);
+    }).catch(function () {
+      if (document.hidden) return;
+      stage.setAttribute('data-stalled', '1');
+      if (playRetry < 6) {
+        playRetry += 1;
+        setTimeout(function () { if (renderedVideo === video || active === video) safePlay(video); }, 300 * playRetry);
+      } else {
+        poster();
+      }
+    });
+  }
+  // 每 2 秒确认视频真的在走；暂停了就再拉一把（静音视频允许程序化播放）
+  setInterval(function () {
+    if (document.hidden || parked) return;
+    var v = active;
+    if (!v || !renderer) return;
+    if (v.paused) { safePlay(v); return; }
+    if (v.readyState >= 2 && v.currentTime === v._lastT) {
+      // 卡在同一帧超过一轮：重新 seek 一下，常见于 iOS 休眠恢复
+      v._stuck = (v._stuck || 0) + 1;
+      if (v._stuck >= 2) { v._stuck = 0; try { v.currentTime = 0; } catch (e) {} safePlay(v); }
+    } else {
+      v._stuck = 0;
+    }
+    v._lastT = v.currentTime;
+  }, 2000);
+  // 首次触摸/点击时再补一次（有些浏览器要求手势后才放行）
+  ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (active && active.paused && !document.hidden) safePlay(active);
+    }, { capture: true, passive: true });
+  });
 
   function cancelPending() {
     if (!pending) return;
@@ -99,7 +146,7 @@
     cancelPending();
     if (active && active.dataset.clip === name && !active.ended && !active.error) {
       var current = active;
-      current.play().catch(function () { if (active === current && !pending) poster(); });
+      safePlay(current);
       drawContinuously(current);
       return;
     }

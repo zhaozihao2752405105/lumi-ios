@@ -73,3 +73,18 @@
   .a4-page .a4-captions { max-height: 106px; }
   .a4-status { padding-inline: 6px; }
 }
+
+/* 视频被拦下（低电量模式 / 后台恢复）时的兜底：至少让形象在呼吸，不是一张死图 */
+@keyframes lumiBreathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.012); }
+}
+.lumi-avatar[data-stalled] > canvas,
+.lumi-avatar[data-stalled] > img {
+  animation: lumiBreathe 3.6s ease-in-out infinite;
+  transform-origin: 50% 92%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumi-avatar[data-stalled] > canvas,
+  .lumi-avatar[data-stalled] > img { animation-duration: 6s; }
+}

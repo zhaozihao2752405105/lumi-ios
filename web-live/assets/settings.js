@@ -250,7 +250,7 @@
     about += srow('版本', esc((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '未知'));
     about += srow('数据模式', window.DB.mode === 'mock' ? '本地 Mock' : '云端（Supabase）');
     about += srow('安装', '<a class="btn ghost sm" href="install.html">安装到手机</a>');
-    about += srow('账号', '<button class="btn ghost sm" data-act="logout">退出登录</button>', esc(user.id));
+    about += srow('账号', esc(user.id), '退出登录在页面最下方');
     about += '<details class="v2-set-details"><summary>账号信息</summary>' +
       kv('用户 ID', user.id) + (prof ? kv('角色', prof.role || 'owner') + kv('注册时间', prof.created_at ? String(prof.created_at).slice(0, 10) : '—') : '') + '</details>';
     /* 我的：五个分组，iPhone 设置式层级 */

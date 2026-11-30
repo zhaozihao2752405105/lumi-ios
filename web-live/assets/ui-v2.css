@@ -3762,3 +3762,39 @@ body.ui-v2 .v2-study-card .phr-chip{display:grid;grid-template-columns:minmax(0,
 body.ui-v2 .v2-study-card .phr-chip b{font-size:12.5px;font-weight:600;color:#3d4463;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 body.ui-v2 .v2-study-card .phr-chip i{font-style:normal;font-size:11.5px;color:#8b93a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%}
 
+
+/* ===== 2026-11-30 perf8: 去掉顶部 Lumi Words 条 + 返回键浮到左上角统一位置 ===== */
+body.ui-v2 .v2-topbar { display: none !important; }
+
+body.ui-v2.v2-has-back .app,
+body.ui-v2.v2-has-back #view.app { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+
+body.ui-v2 .v2-back-float {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  z-index: 60;
+  width: 38px; height: 38px; min-width: 38px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; margin: 0;
+  border-radius: 13px;
+  color: #3d4463;
+  background: rgba(255, 255, 255, .88);
+  border: 1px solid rgba(120, 140, 190, .28);
+  box-shadow: 0 4px 14px rgba(70, 84, 130, .14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-tap-highlight-color: transparent;
+}
+body.ui-v2 .v2-back-float svg { width: 20px; height: 20px; }
+body.ui-v2 .v2-back-float:active { transform: scale(.94); filter: brightness(.96); }
+
+/* 我的页面最下方的退出登录 */
+body.ui-v2 .v2-logout-sec { margin-top: 22px; padding: 0 2px 6px; }
+body.ui-v2 .v2-logout-sec .btn {
+  width: 100%; min-height: 46px; font-size: 14px;
+  color: #b45a7a;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid rgba(226, 150, 170, .42);
+}
+body.ui-v2 .v2-logout-sec .muted { margin: 8px 0 0; text-align: center; font-size: 12px; }

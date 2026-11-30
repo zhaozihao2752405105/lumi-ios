@@ -89,6 +89,27 @@
     if (!err) return '未知错误';
     return ((err.name || 'Error') + ': ' + (err.message || String(err))).slice(0, 160);
   }
+  function getGum() {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      return function (c) { return navigator.mediaDevices.getUserMedia(c); };
+    }
+    var legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+    if (legacy) {
+      return function (c) { return new Promise(function (res, rej) { legacy.call(navigator, c, res, rej); }); };
+    }
+    return null;
+  }
+  function support() {
+    return {
+      ok: !!(SUPABASE && window.RTCPeerConnection && getGum()),
+      md: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+      rtc: !!window.RTCPeerConnection,
+      secure: !!window.isSecureContext,
+      proto: (location.protocol || '').replace(':', '') || '?',
+      origin: location.origin
+    };
+  }
+
   async function token() {
     var t = await window.DB.auth.getAccessToken();
     if (!t) throw new Error('login_required');
@@ -334,13 +355,17 @@
     if (!SUPABASE) throw new Error('no_supabase');
     S.starting = true; S.closing = false; S.reconnects = 0; NET.last = '';
     hook('onStatus', '正在连接…', 'connecting');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    var gum = getGum();
+    if (!gum) {
       S.starting = false;
-      throw new Error('no_mediadevices');
+      var why = support();
+      var err = new Error('no_mediadevices');
+      err.detail = 'secure=' + (why.secure ? 1 : 0) + ' proto=' + why.proto + ' mediaDevices=' + (why.md ? 1 : 0);
+      throw err;
     }
     var jwtP = token();
     var micP = Promise.race([
-      navigator.mediaDevices.getUserMedia({
+      gum({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
       }),
       new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 10000); })
@@ -435,7 +460,8 @@
   }
 
   window.LumiVoice = {
-    supported: function () { return !!(SUPABASE && window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+    supported: function () { return support().ok; },
+    support: support,
     start: start,
     stop: stop,
     running: function () { return !!(S.pc && (S.starting || S.connected)); },
