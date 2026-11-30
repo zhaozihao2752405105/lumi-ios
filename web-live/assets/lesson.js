@@ -388,8 +388,7 @@
         if (t && window.Lesson) {
           var c4 = (S.row && S.row.content) || {};
           var tgt = String(c4.sample_answer || ((c4.patterns || [])[0] || {}).en || '');
-          var sc2 = speechScore(t, null, tgt, c4.patterns || []);
-          if (sc2) paintSpeakScore(sc2);
+          aiJudgeSpeaking(t, tgt, c4);
         }
         if (!box) return;
         box.textContent = t
@@ -430,7 +429,7 @@
     h += '<button class="btn" data-act="speakstart">▶ 开始说</button>';
     h += '<button class="btn ghost" data-act="speakstop">说完了</button>';
     h += '</div>';
-    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。说完点「试着说一遍」，会按转写覆盖度和语速给一个自评（录音不上传保存）。</p>';
+    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。说完点「试着说一遍」，录音会先转成文字，再交给 AI 阅卷给分和指点（录音不上传保存）。</p>';
     h += '</section>';
     h += '<section id="speakScoreHost"></section>';
     h += '<section class="card v2-course-checklist">';
@@ -493,8 +492,9 @@
       extra.checklist = 5;
       extra.seconds_spoken = S.speak.used;
       if (S.speak.score) {
-        extra.speech_self_score = S.speak.score.total;
-        extra.speech_self_dims = (S.speak.score.dims || []).map(function (x) { return { k: x.k, v: Math.round((x.v || 0) * 100) }; });
+        extra.speech_ai_score = S.speak.score.score;
+        extra.speech_ai_dims = (S.speak.score.dims || []).map(function (x) { return { k: x.k, why: x.why_zh || '' }; });
+        if (S.speak.transcript) extra.speech_transcript = String(S.speak.transcript).slice(0, 600);
       }
     }
     if (module === 'writing') {
@@ -685,6 +685,108 @@
     if (!host) return;
     host.innerHTML = speakScoreHtml(sc);
     if (sc && S.speak) S.speak.score = sc;
+  }
+
+  // ---------- 口语：语音输入 → AI 阅卷评分 + 指点（不再本地自评） ----------
+  var GRADE_BUSY = false, GRADE_LAST = null;
+
+  function pickJsonObject(text) {
+    var t = String(text || '');
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+  }
+
+  // 自测钩子：口语 AI 阅卷（只读入口，不改状态机）
+  function __exposeJudge() { if (typeof window !== 'undefined') window.__aiJudgeSpeaking = aiJudgeSpeaking; }
+
+  function speakGradeHtml(g, transcript, errText) {
+    if (!g) {
+      var h0 = '<section class="card v2-course-score"><div class="rowline"><b>AI 阅卷没连上</b>' +
+        '<span class="muted small">' + esc(errText || '稍后重试') + '</span></div>';
+      h0 += '<p class="small muted mt8">这句话已经识别成文字：' + esc(transcript || '（空）') + '</p>';
+      h0 += '<div class="row mt8"><button type="button" class="btn ghost sm" data-act="regrade">重新阅卷</button></div></section>';
+      return h0;
+    }
+    var h = '<section class="card v2-course-score"><div class="rowline"><b>AI 阅卷 ' + esc(String(g.score)) + ' 分</b>' +
+      '<span class="muted small">按识别到的内容评分，不是音素级</span></div>';
+    (g.dims || []).forEach(function (x) {
+      h += '<div class="w-score"><span class="w-score-k">' + esc(x.k || '') + '</span>' +
+        '<span class="w-score-bar"><i class="s3" style="width:100%"></i></span>' +
+        '<span class="w-score-v"></span><div class="w-score-why">' + esc(x.why_zh || '') + '</div></div>';
+    });
+    if (g.fixed) h += '<p class="small mt8"><b>更自然的一版：</b>' + esc(String(g.fixed)) + '</p>';
+    if (g.tips && g.tips.length) {
+      h += '<ul class="plainlist" style="margin-top:8px">';
+      g.tips.forEach(function (t) { h += '<li>' + esc(String(t)) + '</li>'; });
+      h += '</ul>';
+    }
+    h += '<p class="small muted mt8">这次听到的：' + esc(transcript || '（空）') + '</p></section>';
+    return h;
+  }
+
+  function paintSpeakGrade(g, transcript, errText) {
+    var host = document.getElementById('speakScoreHost');
+    if (!host) return;
+    host.innerHTML = speakGradeHtml(g, transcript, errText);
+    if (g) {
+      if (!S.speak) S.speak = {};
+      S.speak.score = g;
+      S.speak.transcript = transcript;
+      try { if (window.Sound) window.Sound.complete(); } catch (e) {}
+    }
+  }
+
+  function aiJudgeSpeaking(transcript, target, row) {
+    var host = document.getElementById('speakScoreHost');
+    if (!host) return;
+    var text = String(transcript || '').trim();
+    GRADE_LAST = { text: text, target: String(target || ''), row: row || null };
+    if (!text) { paintSpeakGrade(null, '', '没有识别到内容，先说一句完整的英文。'); return; }
+    if (GRADE_BUSY) return;
+    GRADE_BUSY = true;
+    host.innerHTML = '<section class="card v2-course-score"><div class="rowline"><b>AI 正在阅卷…</b>' +
+      '<span class="muted small">' + esc(text.slice(0, 60)) + '</span></div>' +
+      '<p class="small muted mt8">按「内容切题 / 语法准确 / 词汇丰富 / 连贯自然」四项点评，再给一版更自然的说法。</p></section>';
+    var sys = 'You are a strict but encouraging speaking examiner for a Chinese learner of English. '
+      + 'You can only read the transcript (you cannot hear the audio), so never comment on pronunciation or accent. '
+      + 'Reply with ONE JSON object and nothing else, no markdown fences: '
+      + '{"score": <integer 0-100>, "dims": [{"k": "内容切题", "why_zh": "<=20 Chinese chars"}, '
+      + '{"k": "语法准确", "why_zh": "..."}, {"k": "词汇丰富", "why_zh": "..."}, {"k": "连贯自然", "why_zh": "..."}], '
+      + '"fixed": "<the learner sentence rewritten the way a native speaker would say it>", '
+      + '"tips": ["<=20 Chinese chars", "...", "..."]} '
+      + 'All why_zh and tips must be Simplified Chinese. If the learner wrote Chinese instead of English, score below 30 '
+      + 'and tell them to say it in English in the first tip.';
+    var usr = '目标句（参考答案）：' + (target || '（无）') + '\n学习者说的：' + text;
+    var got = '', finished = false;
+    function fail(why) {
+      if (finished) return;
+      finished = true; GRADE_BUSY = false;
+      paintSpeakGrade(null, text, why || 'AI 服务没有响应');
+    }
+    try {
+      window.DB.chatStream({
+        mode: 'tutor',
+        level: (row && row.level) || undefined,
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }],
+        ask: 'speak_grade',
+        requestId: 'spk-' + Date.now().toString(36),
+        onDelta: function (d) { if (!finished) got += String(d || ''); },
+        onDone: function () {
+          if (finished) return;
+          var g = pickJsonObject(got);
+          if (!g || typeof g.score === 'undefined') { fail('阅卷结果看不懂，稍后再试'); return; }
+          finished = true; GRADE_BUSY = false;
+          paintSpeakGrade(g, text, '');
+        },
+        onError: function (code, message) {
+          var why = /login_required|not_authenticated|UNAUTHORIZED|invalid_jwt/i.test(String(code || '') + ' ' + String(message || ''))
+            ? '登录已过期，重新登录后再练' : ('阅卷失败：' + (code || 'network'));
+          fail(why);
+        }
+      });
+    } catch (e) { fail('阅卷请求发不出去'); return; }
+    setTimeout(function () { if (!finished) fail('阅卷超时，稍后再试'); }, 45000);
   }
 
   function stopListening() {
@@ -923,10 +1025,8 @@
           SpeakRec.active = false; SpeakRec.h = null;
           if (!box) return;
           if (!text) { box.textContent = '这次没有识别到内容，可以再说一次。'; return; }
-          var line = '识别到：' + text;
-          var sc = speechScore(text, meta, target, c3.patterns || []);
-          if (sc) { line += ' · 自评 ' + sc.total + ' 分'; paintSpeakScore(sc); }
-          box.textContent = line;
+          box.textContent = '识别到：' + text + ' · 正在交给 AI 阅卷…';
+          aiJudgeSpeaking(text, target, c3);
         },
         onError: function (code, message) {
           SpeakRec.active = false; SpeakRec.h = null;
@@ -938,6 +1038,10 @@
         }
       });
       if (!SpeakRec.h) SpeakRec.active = false;
+      return;
+    }
+    if (act === 'regrade') {
+      if (GRADE_LAST) aiJudgeSpeaking(GRADE_LAST.text, GRADE_LAST.target, GRADE_LAST.row);
       return;
     }
     if (act === 'speakstart') return startSpeakTimer();
@@ -997,6 +1101,7 @@
 
   // 启动
   (async function boot() {
+    try { __exposeJudge(); } catch (e) {}
     try {
       var u = await window.AppAuth.requireLogin();
       if (!u) return;

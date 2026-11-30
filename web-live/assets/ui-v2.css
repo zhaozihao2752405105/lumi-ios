@@ -3529,3 +3529,105 @@ body.ui-v2 .v2-course-score .w-score-bar { height: 6px; border-radius: 999px; ba
 body.ui-v2 .v2-course-score .w-score-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8fd3ff, #b9a9ff); }
 body.ui-v2 .v2-course-score .w-score-v { font-size: 12px; text-align: right; color: #2f3550; font-variant-numeric: tabular-nums; }
 body.ui-v2 .v2-course-score .w-score-why { grid-column: 1 / -1; font-size: 11.5px; color: #8b93a8; }
+
+/* ===== v52.99.57：学习页留白 / 进度环文字 / 细横条入口 / 卡片按钮宽度 ===== */
+/* 1) 进度环下面的标签不再写死高度，避免「新词进度 · 目标 10 词」折行被裁 */
+body.ui-v2[data-mode="today"] .v2-progress-orb,
+body.ui-v2[data-mode="review"] .v2-progress-orb{width:auto;height:auto;min-width:76px}
+body.ui-v2[data-mode="today"] .v2-progress-orb small,
+body.ui-v2[data-mode="review"] .v2-progress-orb small{font-size:10.5px;line-height:1.3;margin-top:2px;white-space:nowrap;color:#6f6a92;font-weight:600}
+/* 2) 按钮宽度回到正常：一行一个、整宽、统一高度 */
+body.ui-v2[data-mode="today"] .v2-hero-actions,
+body.ui-v2[data-mode="review"] .v2-hero-actions{flex-direction:column;align-items:stretch;gap:8px;margin-top:14px}
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn,
+body.ui-v2[data-mode="review"] .v2-hero-actions .btn{flex:0 0 auto;width:100%;min-width:0;min-height:42px;font-size:14px;padding:0 14px}
+body.ui-v2[data-mode="today"] .v2-hero-actions .btn.ghost,
+body.ui-v2[data-mode="review"] .v2-hero-actions .btn.ghost{min-height:40px;font-size:13.5px}
+/* 3) 学习页留白收口：区块间距与卡片高度一起撑满，不留大片空白 */
+body.ui-v2[data-mode="today"] .v2-home-next{gap:14px}
+body.ui-v2[data-mode="today"] .v2-hero{padding:18px 18px 14px}
+body.ui-v2[data-mode="today"] .v2-module-grid{gap:10px}
+body.ui-v2[data-mode="today"] .v2-module{min-height:80px;padding:12px 6px;gap:6px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+body.ui-v2[data-mode="today"] .v2-module .v2-module-icon{width:34px;height:34px}
+body.ui-v2[data-mode="today"] .v2-module b{font-size:13.5px}
+body.ui-v2[data-mode="today"] .v2-today-line{background:rgba(255,255,255,.72);border:1px solid rgba(120,140,190,.16);border-radius:14px;padding:11px 14px;font-size:12.5px;color:#4b5470;margin:0}
+/* 4) 细横条入口（词书中心 / 知识点掌握） */
+body.ui-v2 .v2-linkrows{display:grid;gap:9px}
+body.ui-v2 .v2-linkrow{display:flex;align-items:center;gap:10px;min-height:47px;padding:0 14px;border-radius:14px;
+  background:rgba(255,255,255,.82);border:1px solid rgba(120,140,190,.2);box-shadow:0 1px 2px rgba(50,45,80,.04);
+  text-decoration:none;color:inherit;transition:transform 90ms ease,background 120ms ease}
+body.ui-v2 .v2-linkrow:active{transform:scale(.99);background:#fff}
+body.ui-v2 .v2-linkrow .v2-lr-ico{flex:0 0 auto;width:18px;height:18px;color:#6b74a8;display:flex;align-items:center;justify-content:center}
+body.ui-v2 .v2-linkrow .v2-lr-ico svg{width:18px;height:18px;display:block}
+body.ui-v2 .v2-linkrow b{flex:0 0 auto;font-size:14px;font-weight:650;color:#2a2e42;white-space:nowrap}
+body.ui-v2 .v2-linkrow small{flex:1 1 auto;min-width:0;font-size:11.5px;color:#8b93a8;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-v2 .v2-linkrow small.v2-lr-kp{flex:0 0 auto;color:#54479b;font-weight:700;background:rgba(122,108,222,.12);border-radius:999px;padding:2px 7px}
+body.ui-v2 .v2-linkrow small.v2-lr-kp[hidden]{display:none}
+body.ui-v2 .v2-linkrow .v2-lr-go{flex:0 0 auto;color:#b6bdd2;font-size:16px;line-height:1;font-style:normal}
+/* 5) 背单词卡片：长词不折行（按长度降字号）+ 主按钮整行、掌握放下一行 */
+body.ui-v2 .v2-study-card .v2-sc-word .word-en{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
+body.ui-v2[data-screen="study"] .v2-study-card .word-en.wf2{font-size:23px}
+body.ui-v2[data-screen="study"] .v2-study-card .word-en.wf3{font-size:19px}
+body.ui-v2 .v2-study-card .v2-sc-acts{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:12px}
+body.ui-v2 .v2-study-card .v2-sc-acts .btn{flex:0 0 auto;width:100%;min-height:44px;font-size:15px;line-height:1}
+body.ui-v2 .v2-study-card .v2-sc-acts .btn.ghost{min-width:0;min-height:38px;font-size:13.5px;background:rgba(255,255,255,.7)}
+body.ui-v2 .v2-study-card .v2-sc-acts + .v2-sc-acts{margin-top:8px}
+
+/* 关键修复：body 改成 flex 列后，.app 的左右 margin:auto 会让它按内容收缩（390 屏只有 312 宽），
+   按钮、横条全都跟着变窄 —— 这里显式拉满整宽。 */
+body.ui-v2[data-mode="today"] > .app,
+body.ui-v2[data-mode="review"] > .app,
+body.ui-v2[data-mode="today"] > main.app,
+body.ui-v2[data-mode="review"] > main.app,
+body.ui-v2[data-mode="today"] .v2-home,
+body.ui-v2[data-mode="review"] .v2-review-home{width:100%;margin-left:0;margin-right:0;box-sizing:border-box}
+body.ui-v2[data-mode="today"] .v2-home,
+body.ui-v2[data-mode="review"] .v2-review-home{align-self:stretch}
+
+/* hero 底部四项统计：填掉卡片空当，也给一眼可读的进度 */
+body.ui-v2 .v2-hero-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(120,140,190,.16)}
+body.ui-v2 .v2-hero-stats > div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+body.ui-v2 .v2-hero-stats b{font-size:19px;line-height:1.1;font-weight:750;color:#2b3050;font-variant-numeric:tabular-nums}
+body.ui-v2 .v2-hero-stats small{font-size:11px;color:#7b83a0;white-space:nowrap}
+/* 学习页再撑一撑，别留一大片空白 */
+body.ui-v2[data-mode="today"] .v2-home-next{gap:16px}
+body.ui-v2[data-mode="today"] .v2-module{min-height:88px}
+body.ui-v2[data-mode="today"] .v2-linkrow{min-height:50px}
+body.ui-v2[data-mode="today"] .v2-today-line{padding:13px 15px;font-size:12.5px;line-height:1.6}
+
+/* ===== v52.99.57 续：100% 不压圈 / 长页面禁上拉刷新 ===== */
+/* 3 位数字（100%）收字号，别压到圆环上 */
+body.ui-v2 .v2-hero .ring span.ring-sm{font-size:15px;letter-spacing:-.05em}
+body.ui-v2 .v2-hero .v2-progress-orb .ring span.ring-sm{font-size:13px}
+body.ui-v2 .ring{overflow:hidden;display:flex;align-items:center;justify-content:center}
+body.ui-v2 .ring span{white-space:nowrap;max-width:100%}
+
+/* 语法/听力/阅读/写作/口语/知识点等长页面：去掉上拉刷新，只保留正常向下滚动 */
+html{overscroll-behavior-y:none}
+body.ui-v2{overscroll-behavior-y:none;-webkit-overflow-scrolling:touch}
+body.ui-v2[data-mode="lesson"],
+body.ui-v2[data-mode="knowledge"],
+body.ui-v2[data-mode="drill"],
+body.ui-v2[data-mode="write"],
+body.ui-v2[data-mode="test"],
+body.ui-v2[data-mode="stats"],
+body.ui-v2[data-mode="books"],
+body.ui-v2[data-mode="practice"],
+body.ui-v2[data-mode="memory"],
+body.ui-v2[data-mode="usage"],
+body.ui-v2[data-mode="mistake-book"],
+body.ui-v2[data-mode="word-mistakes"],
+body.ui-v2[data-mode="article"],
+body.ui-v2[data-mode="my-words"],
+body.ui-v2[data-mode="mistakes"],
+body.ui-v2[data-mode="sound-lab"],
+body.ui-v2[data-mode="settings"]{overscroll-behavior-y:none}
+body.ui-v2[data-mode="lesson"] .app,
+body.ui-v2[data-mode="knowledge"] .app,
+body.ui-v2[data-mode="drill"] .app,
+body.ui-v2[data-mode="write"] .app,
+body.ui-v2[data-mode="test"] .app{overscroll-behavior-y:contain}
+/* 触屏：禁止下拉刷新手势，纵向仍然可以正常滑动 */
+@supports (overscroll-behavior-y: none){
+  html, body{overscroll-behavior-y:none}
+}

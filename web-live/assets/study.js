@@ -192,6 +192,13 @@ window.StudyUI = (function () {
       return ' · 目标 ' + g.newWords + ' 词';
     } catch (e) { return ''; }
   }
+  // 进度环下面的短标签：只留「目标 N 词」，避免在 74px 宽度里折行被裁
+  function targetShort() {
+    try {
+      if (!window.LumiGoals) return '';
+      return '目标 ' + window.LumiGoals.get().newWords + ' 词';
+    } catch (e) { return ''; }
+  }
   function progress() {
     var total = S.allItems.length;
     var done = S.doneInitial + S.done;
@@ -213,7 +220,7 @@ window.StudyUI = (function () {
     var ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
     var h = '<div class="v2-home v2-home-next v2-home-loading" aria-busy="true">';
     h += '<section class="v2-welcome v2-welcome-new"><div class="v2-welcome-copy"><div class="v2-welcome-date">' + esc(cnDate(todayStr())) + ' · 正在同步</div><h1>欢迎回来。</h1><p>今天想学什么？内容马上就到。</p></div><div class="v2-welcome-orb" aria-hidden="true"><span>L</span></div></section>';
-    h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>新词进度' + targetLabel() + '</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
+    h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>' + (targetShort() || '新词进度') + '</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     h += '<span class="v2-module v2-module--word"><span class="v2-module-icon">' + ic + '<path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><b>单词</b><small>同步中</small></span>';
     [['grammar','语法','规则','<path d="M4 5h16M4 10h10M4 15h7M4 20h6"/><path d="m14 17 3 3 4-6"/>'],
@@ -258,11 +265,15 @@ window.StudyUI = (function () {
   }
 
   function renderQuickLinks(aiOn) {
-    var h = '<div class="v2-quicklist">';
-    // AI 英语老师入口由底部 dock 的「Lumi」承担，这里不再重复
-    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261130perf1"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261130perf1"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261130perf1"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
+    // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
+    var h = '<div class="v2-linkrows">';
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf2">'
+      + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
+      + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf2">'
+      + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
+      + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
+    h += '</div>';
     return h;
   }
 
@@ -654,13 +665,21 @@ window.StudyUI = (function () {
       h += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + (stale ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。') + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
     }
     h += '<section class="card v2-hero" id="today-word" aria-labelledby="v2-word-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title" id="v2-word-title">' + (canStart ? '今日新词' : (p.total === 0 ? '暂无待学新词' : (p.skipped === p.total ? '本轮新词已跳过' : (p.skipped ? '本轮新词学习结束' : '今日新词已完成')))) + '</h2>';
-    h += '<div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 跳过 ' + p.skipped + ' 个' : '') + '</div></div>';
-    h += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="新词完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>新词进度' + targetLabel() + '</small></div></div>';
+    h += '<div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + '</div></div>';
+    h += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="新词完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>' + (targetShort() || '新词进度') + '</small></div></div>';
     h += '<div class="v2-hero-actions">';
     if (canStart) h += '<button type="button" class="btn block" data-act="start">' + (p.done + p.skipped > 0 ? '继续学习' : '开始学习') + '<span aria-hidden="true">›</span></button>';
     else h += '<a class="btn block" href="lesson.html">继续其他课程<span aria-hidden="true">›</span></a><button type="button" class="btn ghost sm v2-refresh" data-act="reload">刷新任务</button>';
     if (rev.length) h += '<a class="btn ghost sm" href="review.html">到期复习 <b>' + rev.length + '</b> 个<span aria-hidden="true">›</span></a>';
-    h += '</div></section>';
+    h += '</div>';
+    // 三/四项小统计：把 hero 的空当填成有用信息（已完成 / 剩余 / 已掌握 / 到期复习）
+    h += '<div class="v2-hero-stats">'
+      + '<div><b>' + p.done + '</b><small>已完成</small></div>'
+      + '<div><b>' + (canStart ? S.queue.length : 0) + '</b><small>剩余</small></div>'
+      + '<div><b>' + p.skipped + '</b><small>已掌握</small></div>'
+      + '<div><b>' + rev.length + '</b><small>到期复习</small></div>'
+      + '</div>';
+    h += '</section>';
     h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     h += (canStart ? '<button type="button" class="v2-module v2-module--word" data-act="start">' : '<a class="v2-module v2-module--word" href="#today-word">') + '<span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>词汇</small>' + (canStart ? '</button>' : '</a>');
@@ -692,8 +711,8 @@ window.StudyUI = (function () {
       var staleTip = S.cacheDate && S.cacheDate !== todayStr() ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。';
       html += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + staleTip + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
     }
-    html += '<section class="card v2-hero" aria-labelledby="v2-review-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 复习计划</div><h2 class="hero-title" id="v2-review-title">到期单词</h2><div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 跳过 ' + p.skipped + ' 个' : '') + '</div></div>';
-    html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
+    html += '<section class="card v2-hero" aria-labelledby="v2-review-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 复习计划</div><h2 class="hero-title" id="v2-review-title">到期单词</h2><div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + '</div></div>';
+    html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions"><button class="btn block" data-act="' + (canStart ? 'start' : 'reload') + '">' + (canStart ? (p.done + p.skipped > 0 ? '继续复习' : '开始复习') : '刷新任务') + '</button></div></section>';
     html += todayLine({ done: newDone, total: newAll.length }, p.done, p.total);
     // 复习入口：四个纸片入口（不合并，各自独立），一屏放得下
@@ -967,14 +986,17 @@ window.StudyUI = (function () {
       var startLabel = S.mode === 'read' ? '开始答题' : '开始' + modeName(S.mode);
       html += '<div class="card tight v2-study-card">';
       html += '<div class="v2-sc-top">' + esc(domainLabel(item.domain)) + (item.difficulty ? ' · 难度 ' + esc(item.difficulty) : '') + '</div>';
-      html += '<div class="v2-sc-word"><span class="word-en">' + esc(item.word) + '</span>' + sayBtn(item.word, 'word') + '</div>';
+      var wLen = String(item.word || '').length;
+      var wCls = wLen > 15 ? ' wf3' : (wLen > 11 ? ' wf2' : '');
+      html += '<div class="v2-sc-word"><span class="word-en' + wCls + '">' + esc(item.word) + '</span>' + sayBtn(item.word, 'word') + '</div>';
       if (item.ipa) html += '<div class="v2-sc-ipa">' + esc(item.ipa) + '</div>';
       html += '<div class="word-cn">' + esc(item.meaning || '') + '</div>';
       if (item.word_id) html += '<div class="word-phr" data-phr="' + esc(item.word_id) + '"></div>';
       if (item.example_en) html += '<div class="v2-sc-ex">' + esc(item.example_en) + '</div>';
       html += modeChipsHtml();
       html += '<div class="v2-sc-acts"><button class="btn" data-act="' + startAct + '"' + (S.busy ? ' disabled' : '') + '>' + startLabel + '</button>';
-      html += '<button class="btn ghost" data-act="skip"' + (S.busy ? ' disabled' : '') + '>跳过</button></div>';
+      html += '</div>';
+      html += '<div class="v2-sc-acts v2-sc-acts-2"><button class="btn ghost" data-act="skip"' + (S.busy ? ' disabled' : '') + '>掌握</button></div>';
       html += '<p class="v2-sc-tip">' + esc((MODES[S.mode] || MODES.read).tip) + '</p>';
       html += '</div>';
     } else if (S.phase === 'type') {
@@ -1207,8 +1229,8 @@ window.StudyUI = (function () {
     html += '<h2 class="hero-title">' + (none ? '暂无到期单词' : '今日复习已完成') + '</h2>';
     html += '<div class="hero-sub">' + (none
       ? '按间隔重复安排，下一批到期时会提醒你。'
-      : '本轮 ' + p.total + ' 个词，已完成 <b>' + p.done + '</b> 个' + (p.skipped ? ' · 跳过 ' + p.skipped + ' 个' : '') + ' · 用时 ' + fmt(S.elapsed)) + '</div>';
-    html += '</div><div class="v2-progress-orb"><div class="ring" style="--p:' + (none ? 0 : p.pct) + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
+      : '本轮 ' + p.total + ' 个词，已完成 <b>' + p.done + '</b> 个' + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + ' · 用时 ' + fmt(S.elapsed)) + '</div>';
+    html += '</div><div class="v2-progress-orb"><div class="ring" style="--p:' + (none ? 0 : p.pct) + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions">';
     if (!none) html += '<button class="btn ghost sm" data-act="home">回到任务列表</button>';
     if (newAll.length) html += '<a class="btn ghost sm" href="today.html">去今日新词</a>';
@@ -2005,12 +2027,12 @@ window.StudyUI = (function () {
           cachePatch(item.item_id, 'skipped', null);
           renderStudy();
         } else {
-          toast('跳过没提交成功：' + ((res && res.message) || '未知错误'));
+          toast('「掌握」没提交成功：' + ((res && res.message) || '未知错误'));
           renderStudy();
         }
       }).catch(function (e) {
         S.busy = false;
-        toast('跳过失败：' + ((e && e.message) || '网络问题'));
+        toast('「掌握」提交失败：' + ((e && e.message) || '网络问题'));
         renderStudy();
       });
     }
