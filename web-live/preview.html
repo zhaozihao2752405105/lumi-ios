@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lumi 设计预览</title>
+<style>
+  :root{
+    --ink:#22263a; --ink-soft:#5d6580; --line:rgba(126,146,190,.22);
+    --blue:#8fa8d4; --blue-deep:#6d86b8; --pearl:#fbfaff; --gold:#d9c69c;
+    --bg1:#eef2fb; --bg2:#f7f4fb; --bg3:#e8eef9;
+    --shadow:0 20px 46px -22px rgba(58,72,112,.46);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(60% 46% at 12% 0%,rgba(180,198,232,.55),transparent 62%),
+      radial-gradient(52% 40% at 92% 8%,rgba(226,214,244,.5),transparent 60%),
+      linear-gradient(160deg,var(--bg1),var(--bg2) 52%,var(--bg3));
+    background-attachment:fixed;
+    padding:18px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .pv-head{max-width:1180px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .pv-mark{width:40px;height:40px;border-radius:14px;background:linear-gradient(150deg,#cfdcf3,#9fb6da 60%,#8aa4cd);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 22px -14px rgba(58,72,112,.6);display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px}
+  .pv-title{font-size:19px;font-weight:750;letter-spacing:-.01em}
+  .pv-sub{font-size:12.5px;color:var(--ink-soft)}
+  .pv-badge{margin-left:auto;font-size:12px;font-weight:650;color:#3d4463;background:rgba(255,255,255,.8);border:1px solid var(--line);padding:5px 11px;border-radius:999px;box-shadow:var(--shadow)}
+
+  .pv-bar{max-width:1180px;margin:0 auto 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pv-seg{display:flex;gap:4px;background:rgba(255,255,255,.72);border:1px solid var(--line);padding:4px;border-radius:14px;backdrop-filter:blur(16px);box-shadow:var(--shadow)}
+  .pv-seg button{appearance:none;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:600;color:#4b5372;padding:8px 14px;border-radius:11px;cursor:pointer;transition:background 160ms,color 160ms,transform 90ms}
+  .pv-seg button[aria-pressed="true"]{background:linear-gradient(165deg,#fff,#eaf1fd);color:#2f3757;box-shadow:0 8px 18px -14px rgba(58,72,112,.6),inset 0 1px 0 #fff}
+  .pv-seg button:active{transform:scale(.96)}
+  .pv-seg--sm button{font-size:12.5px;padding:7px 11px}
+  .pv-ghost{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.8);font:inherit;font-size:13px;font-weight:650;color:#3d4463;padding:9px 14px;border-radius:13px;cursor:pointer;box-shadow:var(--shadow);transition:transform 90ms}
+  .pv-ghost:active{transform:scale(.96)}
+
+  .pv-main{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+  @media (max-width:920px){ .pv-main{grid-template-columns:minmax(0,1fr)} }
+
+  .pv-stage{display:flex;justify-content:center;padding:16px;border-radius:26px;background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.8);box-shadow:var(--shadow);backdrop-filter:blur(20px)}
+  .pv-device{position:relative;border-radius:34px;padding:9px;background:linear-gradient(160deg,#3a4260,#262c42);box-shadow:0 26px 60px -26px rgba(30,40,70,.7),inset 0 1px 0 rgba(255,255,255,.25)}
+  .pv-device iframe{display:block;border:0;border-radius:26px;background:#f6f8fd;width:390px;height:800px;transition:width 240ms,height 240ms}
+  .pv-device::after{content:"";position:absolute;left:50%;top:3px;transform:translateX(-50%);width:64px;height:4px;border-radius:99px;background:rgba(255,255,255,.4)}
+
+  .pv-note{border-radius:22px;background:rgba(255,255,255,.66);border:1px solid rgba(255,255,255,.85);box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:16px 16px 14px}
+  .pv-note h3{margin:0 0 8px;font-size:14px;letter-spacing:.01em;color:#39405c}
+  .pv-note p{margin:0 0 10px;font-size:12.5px;color:var(--ink-soft)}
+  .pv-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .pv-list li{display:flex;gap:8px;font-size:12.5px;color:#3b4360;line-height:1.5}
+  .pv-list li::before{content:"";flex:0 0 7px;width:7px;height:7px;margin-top:6px;border-radius:99px;background:linear-gradient(150deg,#a9c0e4,#7d97c8)}
+  .pv-swatches{display:flex;gap:8px;margin:4px 0 12px}
+  .pv-sw{flex:1 1 0;height:34px;border-radius:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 18px -14px rgba(58,72,112,.6)}
+  .pv-sw span{display:block;font-size:10.5px;color:#fff;text-align:center;padding-top:9px;font-weight:650;letter-spacing:.02em}
+  .pv-foot{max-width:1180px;margin:16px auto 0;font-size:12px;color:var(--ink-soft);text-align:center}
+  .pv-hint{font-size:12px;color:#6b7391;margin:10px 0 0}
+  kbd{font:inherit;font-size:11.5px;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+</style>
+</head>
+<body>
+<header class="pv-head">
+  <div class="pv-mark">L</div>
+  <div>
+    <div class="pv-title">Lumi 设计预览</div>
+    <div class="pv-sub">真机尺寸里的真实页面 · 改完点刷新就能看到</div>
+  </div>
+  <div class="pv-badge" id="pvVer">v—</div>
+</header>
+
+<div class="pv-bar">
+  <div class="pv-seg" id="pvPages">
+    <button type="button" data-page="today.html" aria-pressed="true">学习</button>
+    <button type="button" data-page="review.html" aria-pressed="false">复习</button>
+    <button type="button" data-page="chat.html" aria-pressed="false">Lumi</button>
+    <button type="button" data-page="settings.html" aria-pressed="false">我的</button>
+    <button type="button" data-page="card" aria-pressed="false">单词卡</button>
+  </div>
+  <div class="pv-seg pv-seg--sm" id="pvWidth">
+    <button type="button" data-w="390" data-h="800" aria-pressed="true">390</button>
+    <button type="button" data-w="430" data-h="880" aria-pressed="false">430</button>
+    <button type="button" data-w="375" data-h="730" aria-pressed="false">375 小屏</button>
+  </div>
+  <div class="pv-seg pv-seg--sm" id="pvSkin">
+    <button type="button" data-skin="new" aria-pressed="true">液态玻璃</button>
+    <button type="button" data-skin="old" aria-pressed="false">旧样式对比</button>
+  </div>
+  <button class="pv-ghost" type="button" id="pvReload">刷新预览</button>
+</div>
+
+<main class="pv-main">
+  <div class="pv-stage">
+    <div class="pv-device">
+      <iframe id="pvFrame" src="today.html?mock=1" title="Lumi 页面预览"></iframe>
+    </div>
+  </div>
+
+  <aside>
+    <section class="pv-note">
+      <h3>这一版在做什么</h3>
+      <ul class="pv-list">
+        <li>银雾蓝主卡：新词进度、继续学习、到期复习集中在一块玻璃上</li>
+        <li>珍珠白面板：五门课程、词书与知识点、练什么，都换成半透明磨砂</li>
+        <li>缓慢流动的淡紫／雾蓝光 + 指针珠光跟随 + 按压压缩回弹</li>
+        <li>进度环从 0 展开到当前值，末端带一点浅金</li>
+        <li>学习 / 复习 / 我的 / Lumi 全部一屏放得下，超出只在内容区滚动</li>
+      </ul>
+      <div class="pv-swatches">
+        <div class="pv-sw" style="background:linear-gradient(155deg,#93aad6,#6f88bd)"><span>银雾蓝</span></div>
+        <div class="pv-sw" style="background:linear-gradient(155deg,#ffffff,#eef1f8)"><span style="color:#5b627c">珍珠白</span></div>
+        <div class="pv-sw" style="background:linear-gradient(155deg,#e8d8b4,#d9c69c)"><span style="color:#6a5a35">浅金</span></div>
+      </div>
+      <p class="pv-hint">演示数据只存在这台设备的浏览器里，不联网、不动真实账号。想看对比就切「旧样式对比」。</p>
+    </section>
+  </aside>
+</main>
+
+<div class="pv-foot">带 <kbd>?mock=1</kbd> 打开任意页面即可获得同样的演示数据 · 正式使用不受影响</div>
+
+<script>
+(function () {
+  'use strict';
+  var frame = document.getElementById('pvFrame');
+  var ver = document.getElementById('pvVer');
+  var cur = { page: 'today.html', w: 390, h: 800, skin: 'new' };
+
+  // 演示数据：只在 localStorage，跨页面同源共享
+  var seed = {
+    list_wordbooks: { ok: true, wordbooks: [{ id: '1', code: 'cet4', is_current: true, mine_status: 'active', name: '四级核心词', words_total: 1200 }] },
+    get_or_create_daily_task: {
+      ok: true,
+      task: {
+        study_date: '2026-11-30',
+        items: [
+          { task_type: 'new', status: 'completed', word_id: 'w-abandon', item_id: 'i-abandon', word: 'abandon' },
+          { task_type: 'new', status: 'pending', word_id: 'w-benefit', item_id: 'i-benefit', word: 'benefit' },
+          { task_type: 'new', status: 'pending', word_id: 'w-campus', item_id: 'i-campus', word: 'campus' },
+          { task_type: 'new', status: 'pending', word_id: 'w-delicate', item_id: 'i-delicate', word: 'delicate' },
+          { task_type: 'review', status: 'pending', word_id: 'w-decide', item_id: 'i-decide', word: 'decide' },
+          { task_type: 'review', status: 'pending', word_id: 'w-effort', item_id: 'i-effort', word: 'effort' }
+        ]
+      }
+    },
+    adaptive_plan: { ok: true, ready: true, items: [
+      { title: '冠词 a / an', kp_count: 11 },
+      { title: '一般现在时第三人称', kp_count: 6 },
+      { title: '介词 in / on / at', kp_count: 4 }
+    ] },
+    kp_due: { ok: true, count: 3 },
+    plan_today: { ok: true, items: [] },
+    kp_candidates_db: { ok: true, items: [] },
+    log_writing_session: { ok: true },
+    profile: { ok: true, plan: 'free' }
+  };
+
+  function seedOnce() {
+    try {
+      // 清掉离线缓存快照，避免上次演示留下的空任务挡住新数据
+      var stale = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && (k.indexOf('eng45.off.v1.') === 0 || k.indexOf('lumi.kp.skip.') === 0)) stale.push(k);
+      }
+      stale.forEach(function (k) { localStorage.removeItem(k); });
+      if (!localStorage.getItem('mocksession.v1')) {
+        localStorage.setItem('mocksession.v1', JSON.stringify({
+          user: { id: '00000000-0000-4000-8000-000000000001', email: 'preview@lumi.local' },
+          expires_at: Date.now() + 365 * 86400000
+        }));
+      }
+      localStorage.setItem('preview.seed.v1', JSON.stringify(seed));
+    } catch (e) {}
+  }
+
+  function applySkin() {
+    var doc;
+    try { doc = frame.contentDocument; } catch (e) { return; }
+    if (!doc) return;
+    var sheets = doc.styleSheets;
+    for (var i = 0; i < sheets.length; i++) {
+      var href = sheets[i].href || '';
+      if (href.indexOf('liquid.css') === -1) continue;
+      try { sheets[i].disabled = (cur.skin === 'old'); } catch (e) {}
+    }
+    if (cur.skin === 'old' && doc.body) {
+      var hi = doc.querySelectorAll('[data-lg-hi]');
+      for (var j = 0; j < hi.length; j++) hi[j].removeAttribute('data-lg-hi');
+    } else if (doc.body && doc.defaultView && doc.defaultView.LumiGlass) {
+      doc.defaultView.LumiGlass.refresh();
+    }
+  }
+
+  function afterLoad() {
+    try {
+      var app = frame.contentWindow && frame.contentWindow.APP_CONFIG;
+      if (app && app.APP_VERSION) ver.textContent = app.APP_VERSION;
+    } catch (e) {}
+    applySkin();
+    if (cur.page === 'card') openCard();
+  }
+
+  // 「单词卡」：直接进学习答题卡，看得到单卡排版
+  function openCard() {
+    try {
+      var w = frame.contentWindow, d = frame.contentDocument;
+      if (!w || !w.StudyUI) return;
+      var q = [{
+        word: 'deliberate', meaning: '深思熟虑的；故意的', ipa: '/dɪˈlɪbərət/', pos: 'adj.', domain: 'gen',
+        example_en: 'She gave a deliberate answer, slow and careful, and waited for us to catch up.',
+        example_zh: '她给了个深思熟虑的回答。',
+        phrases: [{ phrase: 'deliberate attempt', meaning: '蓄意尝试' }, { phrase: 'deliberate choice', meaning: '刻意的选择' }, { phrase: 'with deliberation', meaning: '从容地' }],
+        options: [{ meaning: '深思熟虑的' }, { meaning: '匆忙的' }, { meaning: '安静的' }, { meaning: '新鲜的' }]
+      }];
+      w.StudyUI.state.queue = q;
+      w.StudyUI.state.idx = 0;
+      w.StudyUI.state.phase = 'card';
+      w.StudyUI.state.status = 'study';
+      if (w.StudyUI.debug && w.StudyUI.debug.render) w.StudyUI.debug.render();
+      if (w.LumiGlass) w.LumiGlass.refresh();
+    } catch (e) {}
+  }
+
+  function load() {
+    seedOnce();
+    var src = cur.page === 'card' ? 'today.html' : cur.page;
+    frame.style.width = cur.w + 'px';
+    frame.style.height = cur.h + 'px';
+    frame.src = src + '?mock=1&pv=' + Date.now();
+  }
+
+  frame.addEventListener('load', afterLoad);
+
+  document.getElementById('pvPages').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-page]');
+    if (!b) return;
+    cur.page = b.getAttribute('data-page');
+    [].forEach.call(this.querySelectorAll('button'), function (x) {
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    load();
+  });
+
+  document.getElementById('pvWidth').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-w]');
+    if (!b) return;
+    cur.w = +b.getAttribute('data-w');
+    cur.h = +b.getAttribute('data-h');
+    [].forEach.call(this.querySelectorAll('button'), function (x) {
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    frame.style.width = cur.w + 'px';
+    frame.style.height = cur.h + 'px';
+  });
+
+  document.getElementById('pvSkin').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-skin]');
+    if (!b) return;
+    cur.skin = b.getAttribute('data-skin');
+    [].forEach.call(this.querySelectorAll('button'), function (x) {
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    applySkin();
+  });
+
+  document.getElementById('pvReload').addEventListener('click', function () {
+    load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

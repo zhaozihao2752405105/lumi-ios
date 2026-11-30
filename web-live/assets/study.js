@@ -175,6 +175,9 @@ window.StudyUI = (function () {
         document.body.classList.add('v2-tight');
         if (overflows()) document.body.classList.add('v2-tight2');
       }
+      if (home.classList.contains('v2-home-next')) {
+        home.toggleAttribute('data-scrollable', home.scrollHeight > home.clientHeight + 1);
+      }
     };
     check();
     setTimeout(check, 320);
@@ -195,6 +198,7 @@ window.StudyUI = (function () {
           try { check(); } finally { busy = false; }
         });
       });
+      if (home.classList.contains('v2-home-next')) home.__fitRO.observe(home);
       Array.prototype.forEach.call(home.children, function (c) { if (c) home.__fitRO.observe(c); });
     }
   }
@@ -233,7 +237,7 @@ window.StudyUI = (function () {
     var aiOn = !!(window.APP_CONFIG && window.APP_CONFIG.FEATURES && window.APP_CONFIG.FEATURES.AI_CHAT);
     var ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
     var h = '<div class="v2-home v2-home-next v2-home-loading" aria-busy="true">';
-    h += '<section class="v2-welcome v2-welcome-new"><div class="v2-welcome-copy"><div class="v2-welcome-date">' + esc(cnDate(todayStr())) + ' · 正在同步</div><h1>欢迎回来。</h1><p>今天想学什么？内容马上就到。</p></div><div class="v2-welcome-orb" aria-hidden="true"><span>L</span></div></section>';
+    h += todayHeading(todayStr(), '正在同步');
     h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>新词进度</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     h += '<span class="v2-module v2-module--word"><span class="v2-module-icon">' + ic + '<path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><b>单词</b><small>同步中</small></span>';
@@ -266,12 +270,17 @@ window.StudyUI = (function () {
 
   // ---------- 渲染：首页（Lavender Future 展示层，2026-11-26） ----------
   // 今日页与复习页共享材质、进度和操作组件。
-  // 今日进度一行（原「今日概览」卡：指标保留，卡片与重复按钮去掉）
+  function todayHeading(date, status, title) {
+    return '<header class="v2-dayline v2-today-head"><div><h1>' + esc(title || '今日学习') + '</h1><div class="v2-dayline-date">'
+      + esc(cnDate(date)) + (status ? ' · ' + esc(status) : '')
+      + '</div></div><a class="v2-dayline-link" href="stats.html">学习统计</a></header>';
+  }
+
   function todayLine(newP, revDone, revTotal) {
-    var parts = ['新词 <b>' + newP.done + ' / ' + newP.total + '</b>'];
-    parts.push('到期复习 <b>' + revDone + ' / ' + revTotal + '</b>');
-    if (S.pending) parts.push('待补交 <b id="pendingCount">' + S.pending + ' 条</b>');
-    return '<p class="v2-today-line">今天：' + parts.join(' · ') + '</p>';
+    var parts = ['<span>新词已学 <b>' + newP.done + ' / ' + newP.total + '</b></span>'];
+    parts.push('<span>复习完成 <b>' + revDone + ' / ' + revTotal + '</b></span>');
+    if (S.pending) parts.push('<span>待补交 <b id="pendingCount">' + S.pending + ' 条</b></span>');
+    return '<p class="v2-today-line">' + parts.join('') + '</p>';
   }
 
   function entryTile(href, title, sub) {
@@ -281,10 +290,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf8">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf9">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf8">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf9">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -466,6 +475,17 @@ window.StudyUI = (function () {
       + '<span class="v2-adapt-body"><b>' + tag + '<span class="v2-adapt-title">' + esc(item.title || '练一会儿') + '</span></b>'
       + '<i>' + esc(item.reason || '') + '</i><small>' + meta + '</small></span>';
     var go = primary ? '<span class="v2-adapt-go" aria-hidden="true">开始 ›</span>' : '';
+    if (MODE === 'today' && primary) {
+      var reason = item.reason || '';
+      var dueCount = item.due && /^有\s*(\d+)\s*个知识点到复查时间了/.exec(reason);
+      var subtitle = dueCount ? dueCount[1] + ' 个知识点待复查' : (reason || (item.due ? '待复查' : ''));
+      var title = String(item.title || '练一会儿').replace(/^专项[：:]\s*/, '');
+      var drillIcon = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 15l3-6 3 6m-5-2h4"/></svg>';
+      label = '<span class="v2-adapt-ico" aria-hidden="true">' + (item.action === 'drill' ? drillIcon : ico) + '</span>'
+        + '<span class="v2-adapt-body"><b class="v2-adapt-title">' + esc(title) + '</b>'
+        + (subtitle ? '<span class="v2-adapt-caption">' + esc(subtitle) + '</span>' : '') + '</span>';
+      go = '<span class="v2-adapt-go" aria-hidden="true">›</span>';
+    }
     if (item.action === 'study') {
       return '<button type="button" class="' + (primary ? 'v2-adapt-main' : 'v2-adapt-side') + '" data-act="adapt" data-i="' + i + '">' + label + go + '</button>';
     }
@@ -673,39 +693,35 @@ window.StudyUI = (function () {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + iconPaths[key] + '</svg>';
     }
     var h = '<div class="v2-home v2-home-next' + (S.offlineView ? ' v2-home-offline' : '') + '">';
-    h += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</span><a class="v2-dayline-link" href="stats.html">学习统计 ›</a></section>';
+    h += todayHeading(S.task && S.task.study_date, S.offlineView ? '缓存任务' : (S.cachePreview ? '同步中' : (S.syncError ? '未同步' : '')));
     if (S.offlineView) {
       var stale = S.cacheDate && S.cacheDate !== todayStr();
       h += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + (stale ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。') + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
     }
     h += '<section class="card v2-hero" id="today-word" aria-labelledby="v2-word-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title" id="v2-word-title">' + (canStart ? '今日新词' : (p.total === 0 ? '暂无待学新词' : (p.skipped === p.total ? '本轮新词已跳过' : (p.skipped ? '本轮新词学习结束' : '今日新词已完成')))) + '</h2>';
-    h += '<div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + '</div></div>';
+    var wordDetail = canStart ? '剩余 ' + S.queue.length + ' 个新词' : '';
+    if (p.skipped) wordDetail += (wordDetail ? ' · ' : '') + '已掌握 ' + p.skipped + ' 个';
+    if (wordDetail) h += '<div class="hero-sub">' + wordDetail + '</div>';
+    h += '</div>';
     h += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="新词完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>新词进度</small></div></div>';
     h += '<div class="v2-hero-actions">';
     if (canStart) h += '<button type="button" class="btn block" data-act="start">' + (p.done + p.skipped > 0 ? '继续学习' : '开始学习') + '<span aria-hidden="true">›</span></button>';
     else h += '<a class="btn block" href="lesson.html">继续其他课程<span aria-hidden="true">›</span></a><button type="button" class="btn ghost sm v2-refresh" data-act="reload">刷新任务</button>';
     if (rev.length) h += '<a class="btn ghost sm" href="review.html">到期复习 <b>' + rev.length + '</b> 个<span aria-hidden="true">›</span></a>';
     h += '</div>';
-    // 三/四项小统计：把 hero 的空当填成有用信息（已完成 / 剩余 / 已掌握 / 到期复习）
-    h += '<div class="v2-hero-stats">'
-      + '<div><b>' + p.done + '</b><small>已完成</small></div>'
-      + '<div><b>' + (canStart ? S.queue.length : 0) + '</b><small>剩余</small></div>'
-      + '<div><b>' + p.skipped + '</b><small>已掌握</small></div>'
-      + '<div><b>' + rev.length + '</b><small>到期复习</small></div>'
-      + '</div>';
+    h += todayLine(p, revDone, rev.length);
     h += '</section>';
-    h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     // 单词格永远是「开始学习」按钮：没队列时也点它，交给 startSession 去拉词/给失败原因，
     // 不再跳到 lesson.html?module=words —— 那个模块名不存在，只会落回课程首页，看起来像「进不去」。
-    h += '<button type="button" class="v2-module v2-module--word" data-act="start"><span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>' + (canStart ? '词汇' : (rev.length ? '去复习' : '词汇')) + '</small></button>';
-    [['grammar','语法','规则'],['listening','听力','听懂'],['reading','阅读','理解'],['speaking','口语','表达']].forEach(function (m) {
-      h += '<a class="v2-module v2-module--' + m[0] + '" href="lesson.html?module=' + m[0] + '"><span class="v2-module-icon">' + ico(m[0]) + '</span><b>' + m[1] + '</b><small>' + m[2] + '</small></a>';
+    h += '<button type="button" class="v2-module v2-module--word" data-act="start"><span class="v2-module-icon">' + ico('word') + '</span><b>单词</b></button>';
+    [['grammar','语法'],['listening','听力'],['reading','阅读'],['speaking','口语']].forEach(function (m) {
+      h += '<a class="v2-module v2-module--' + m[0] + '" href="lesson.html?module=' + m[0] + '"><span class="v2-module-icon">' + ico(m[0]) + '</span><b>' + m[1] + '</b></a>';
     });
     h += '</div></section>';
     h += renderQuickLinks(aiOn);
+    h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="card v2-plan-card" id="planCard" aria-live="polite" hidden></section>';
-    h += todayLine(p, revDone, rev.length);
     h += levelCardHtml();
     h += '</div>';
     renderShell(h, 'home');
@@ -722,7 +738,7 @@ window.StudyUI = (function () {
     var newAll = ((S.task && S.task.items) || []).filter(function (i) { return i.task_type === 'new'; });
     var newDone = newAll.filter(function (i) { return i.status === 'completed'; }).length;
     var html = '<div class="v2-home v2-review-home' + (S.offlineView ? ' v2-review-offline' : '') + '">';
-    html += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(S.task && S.task.study_date)) + (S.offlineView ? ' · 缓存任务' : (S.cachePreview ? ' · 同步中' : (S.syncError ? ' · 未同步' : ''))) + '</span><a class="v2-dayline-link" href="stats.html">学习统计 ›</a></section>';
+    html += todayHeading(S.task && S.task.study_date, S.offlineView ? '缓存任务' : (S.cachePreview ? '同步中' : (S.syncError ? '未同步' : '')), '复习');
     if (S.offlineView) {
       var staleTip = S.cacheDate && S.cacheDate !== todayStr() ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。';
       html += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + staleTip + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
@@ -730,7 +746,6 @@ window.StudyUI = (function () {
     html += '<section class="card v2-hero" aria-labelledby="v2-review-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 复习计划</div><h2 class="hero-title" id="v2-review-title">到期单词</h2><div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + '</div></div>';
     html += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="复习完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>复习进度</small></div></div>';
     html += '<div class="v2-hero-actions"><button class="btn block" data-act="' + (canStart ? 'start' : 'reload') + '">' + (canStart ? (p.done + p.skipped > 0 ? '继续复习' : '开始复习') : '刷新任务') + '</button></div></section>';
-    html += todayLine({ done: newDone, total: newAll.length }, p.done, p.total);
     // 复习入口：四个纸片入口（不合并，各自独立），一屏放得下
     html += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
     html += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
@@ -2222,8 +2237,88 @@ window.StudyUI = (function () {
     window.Learn.flush().then(refreshPending);
   }
 
+  // 首页的玻璃高光随触点移动，交给浏览器处理点击、滑动和底栏链接。
+  function bindTodayGlass() {
+    var surfaces = '.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt, .v2-plan-card, .v2-dock';
+    var controls = 'a[href], button:not(:disabled), summary';
+    var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var frame = 0, clearTimer = 0, contact = null, lit = null, latest = null;
+
+    function clearLight() {
+      if (frame) cancelAnimationFrame(frame);
+      if (clearTimer) clearTimeout(clearTimer);
+      frame = 0;
+      clearTimer = 0;
+      latest = null;
+      if (lit) lit.removeAttribute('data-glass-lit');
+      lit = null;
+    }
+
+    function illuminate(surface, event) {
+      if (lit !== surface) {
+        clearLight();
+        lit = surface;
+      }
+      latest = event;
+      if (frame) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        if (!lit || !lit.isConnected || !latest) return;
+        var rect = lit.getBoundingClientRect();
+        var x = reducedMotion.matches ? rect.width / 2 : Math.max(0, Math.min(rect.width, latest.clientX - rect.left));
+        var y = reducedMotion.matches ? rect.height / 2 : Math.max(0, Math.min(rect.height, latest.clientY - rect.top));
+        lit.style.setProperty('--glass-x', x + 'px');
+        lit.style.setProperty('--glass-y', y + 'px');
+        lit.setAttribute('data-glass-lit', '');
+      });
+    }
+
+    function surfaceAt(event) {
+      if (!view || view.getAttribute('data-screen') !== 'home' || !event.target.closest) return null;
+      return event.target.closest(surfaces);
+    }
+
+    function release(event) {
+      if (contact && event.type !== 'blur' && event.pointerId !== contact.id) return;
+      if (contact && contact.control) contact.control.removeAttribute('data-glass-pressed');
+      contact = null;
+      if (event.type === 'pointerup' && lit) clearTimer = setTimeout(clearLight, 95);
+      else clearLight();
+    }
+
+    document.addEventListener('pointerdown', function (event) {
+      if (!event.isPrimary || event.button !== 0 || contact) return;
+      var surface = surfaceAt(event);
+      if (!surface) return;
+      if (clearTimer) clearTimeout(clearTimer);
+      clearTimer = 0;
+      var control = event.target.closest(controls);
+      if (control && !surface.contains(control)) control = null;
+      contact = { id: event.pointerId, control: control, surface: surface };
+      if (control) control.setAttribute('data-glass-pressed', '');
+      illuminate(surface, event);
+    }, { passive: true });
+
+    document.addEventListener('pointermove', function (event) {
+      if (reducedMotion.matches) return;
+      if (contact && contact.id === event.pointerId) {
+        illuminate(contact.surface, event);
+      } else if (!contact && event.pointerType === 'mouse') {
+        var surface = surfaceAt(event);
+        if (surface) illuminate(surface, event);
+        else clearLight();
+      }
+    }, { passive: true });
+
+    window.addEventListener('pointerup', release, { passive: true });
+    window.addEventListener('pointercancel', release, { passive: true });
+    window.addEventListener('blur', release);
+    document.addEventListener('pointerleave', function () { if (!contact) clearLight(); });
+  }
+
   function bind() {
     view = $('view');
+    if (view) bindTodayGlass();
     function stopPronunciation() { if (window.Speech) window.Speech.stop(); }
     window.addEventListener('pagehide', function () { saveSnapshot(); stopPronunciation(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stopPronunciation(); });

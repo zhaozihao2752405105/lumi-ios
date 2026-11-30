@@ -1,0 +1,165 @@
+/* ===== Lumi · 银雾蓝磨砂液态玻璃（2026-11-30） =====
+   配色取自 Lumi 立绘：发色银雾蓝、衣料珍珠白、发饰浅金。
+   只做「材质 + 光影 + 触感反馈」，不改布局尺寸，避免影响既有一屏收口。 */
+
+body.ui-v2 {
+  --lg-pearl: #fbfaff;
+  --lg-mist: #eef1f8;
+  --lg-blue: #8fa8d4;
+  --lg-blue-deep: #6d86b8;
+  --lg-gold: #d9c69c;
+  --lg-ink: #2c3040;
+  --lg-ink-soft: #5b627c;
+  --lg-line: rgba(255, 255, 255, .78);
+  --lg-hair: rgba(126, 146, 190, .22);
+  --lg-shadow: 0 20px 46px -22px rgba(58, 72, 112, .46);
+  --lg-shadow-soft: 0 10px 26px -16px rgba(58, 72, 112, .34);
+  --lg-x: 50%;
+  --lg-y: 0%;
+}
+
+/* 背景光斑缓慢流动（液态玻璃的「背后有东西在动」） */
+body.ui-v2 .v2-ambient .v2-blob {
+  filter: blur(48px) saturate(130%);
+  animation: lgFloat 26s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+  will-change: transform;
+}
+body.ui-v2 .v2-ambient .v2-blob--blue { animation-duration: 31s; animation-delay: -6s; }
+body.ui-v2 .v2-ambient .v2-blob--pink { animation-duration: 37s; animation-delay: -14s; }
+@keyframes lgFloat {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(14px, -18px, 0) scale(1.08); }
+  100% { transform: translate3d(-12px, 12px, 0) scale(1.04); }
+}
+
+/* 玻璃基面：卡片 / 主卡 / 面板 / 横条 / 入口格 */
+body.ui-v2[data-mode] .card,
+body.ui-v2[data-mode] .v2-hero,
+body.ui-v2[data-mode] .v2-module-grid,
+body.ui-v2[data-mode] .v2-linkrows,
+body.ui-v2[data-mode] .v2-entry-grid,
+body.ui-v2[data-mode] .v2-today-line,
+body.ui-v2[data-mode] .v2-dayline,
+body.ui-v2[data-mode] .v2-adapt,
+body.ui-v2[data-mode] .v2-set-group,
+body.ui-v2[data-mode] .v2-module,
+body.ui-v2[data-mode] .v2-linkrow,
+body.ui-v2[data-mode] .v2-entry-card,
+body.ui-v2[data-mode] .v2-logout-sec {
+  position: relative;
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, .78) 0%, rgba(247, 249, 255, .52) 52%, rgba(238, 243, 252, .44) 100%);
+  border: 1px solid var(--lg-line);
+  box-shadow: var(--lg-shadow), inset 0 1px 0 rgba(255, 255, 255, .92), inset 0 -1px 0 rgba(168, 186, 220, .18);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  transition: box-shadow 260ms cubic-bezier(.22, 1, .36, 1), transform 180ms cubic-bezier(.22, 1, .36, 1), border-color 260ms;
+}
+
+/* 主卡：银雾蓝深色玻璃，承载新词进度 */
+body.ui-v2[data-mode] .v2-hero,
+body.ui-v2[data-mode="today"] .v2-hero,
+body.ui-v2[data-mode="review"] .v2-hero {
+  background-image:
+    radial-gradient(120% 96% at 8% 0%, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(156deg, #93aad6 0%, #7d97c8 46%, #6f88bd 100%);
+  border-color: rgba(255, 255, 255, .42);
+  box-shadow: 0 26px 52px -24px rgba(64, 84, 132, .62), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+body.ui-v2 .v2-hero .hero-title,
+body.ui-v2 .v2-hero .hero-sub,
+body.ui-v2 .v2-hero .v2-hero-kicker,
+body.ui-v2 .v2-hero .v2-progress-orb small { color: #fff; }
+body.ui-v2 .v2-hero .hero-sub { color: rgba(255, 255, 255, .86); }
+
+/* 进度环：珍珠白底 + 浅金收尾 */
+body.ui-v2 .v2-hero .v2-progress-orb .ring {
+  background:
+    conic-gradient(from -90deg, #ffffff 0%, #f4efdf calc(var(--p) * .72%), var(--lg-gold) calc(var(--p) * 1%), rgba(255, 255, 255, .22) 0);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 8px 20px -10px rgba(40, 56, 92, .55);
+}
+body.ui-v2 .v2-progress-orb .ring span { color: var(--lg-ink); }
+body.ui-v2 .v2-hero .v2-progress-orb .ring span { color: #2f3a58; }
+
+/* 触感高光：跟随指针的珠光 */
+body.ui-v2 [data-lg-hi] { overflow: hidden; }
+body.ui-v2 [data-lg-hi]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--lg-hi, 0);
+  transition: opacity 320ms ease;
+  background:
+    radial-gradient(180px 180px at var(--lg-x) var(--lg-y),
+      rgba(255, 255, 255, .55) 0%,
+      rgba(255, 252, 244, .28) 34%,
+      rgba(255, 255, 255, 0) 68%);
+  mix-blend-mode: screen;
+}
+
+/* 按压：压缩 + 回弹（iOS 手感） */
+body.ui-v2 .is-press {
+  transform: scale(.972) !important;
+  box-shadow: var(--lg-shadow-soft), inset 0 1px 0 rgba(255, 255, 255, .9) !important;
+  transition-duration: 90ms !important;
+}
+
+/* 底栏：悬浮玻璃 */
+body.ui-v2 .v2-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .82), rgba(246, 248, 255, .68));
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 18px 40px -20px rgba(58, 72, 112, .48), inset 0 1px 0 rgba(255, 255, 255, .95);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+}
+
+/* 入口行与模块格：补一层内高光，扫一眼就有边界 */
+body.ui-v2[data-mode] .v2-linkrow,
+body.ui-v2[data-mode] .v2-entry-card,
+body.ui-v2[data-mode] .v2-module {
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, .88), rgba(244, 247, 255, .6));
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 10px 24px -18px rgba(58, 72, 112, .4), inset 0 1px 0 rgba(255, 255, 255, .92);
+}
+
+/* 按钮：玻璃胶囊 */
+body.ui-v2 .v2-hero-actions .btn {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(240, 244, 253, .9));
+  color: #313a56;
+  border-color: rgba(255, 255, 255, .9);
+  box-shadow: 0 12px 24px -16px rgba(40, 56, 92, .6), inset 0 1px 0 #fff;
+}
+body.ui-v2 .v2-hero-actions .btn.ghost {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .16));
+  color: #fff;
+  border-color: rgba(255, 255, 255, .55);
+}
+
+/* 无障碍：减少动态 */
+@media (prefers-reduced-motion: reduce) {
+  body.ui-v2 .v2-ambient .v2-blob { animation: none; }
+  body.ui-v2 .is-press { transform: none !important; }
+}
+/* 主卡最终覆盖：与既有 today/review 规则的优先级对齐（#view .v2-home-next/.v2-review-home） */
+body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero,
+body.ui-v2[data-mode="review"] #view .v2-review-home .v2-hero {
+  background-color: transparent;
+  background-image:
+    radial-gradient(120% 96% at 8% 0%, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(156deg, #93aad6 0%, #7d97c8 46%, #6f88bd 100%);
+  border: 1px solid rgba(255, 255, 255, .42);
+  box-shadow: 0 26px 52px -24px rgba(64, 84, 132, .62), inset 0 1px 0 rgba(255, 255, 255, .55);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+}
+body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero .hero-title,
+body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero .hero-sub,
+body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero .v2-hero-kicker,
+body.ui-v2[data-mode="review"] #view .v2-review-home .v2-hero .hero-title,
+body.ui-v2[data-mode="review"] #view .v2-review-home .v2-hero .hero-sub,
+body.ui-v2[data-mode="review"] #view .v2-review-home .v2-hero .v2-hero-kicker {
+  color: #fff;
+}
+body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero .hero-sub,
+body.ui-v2[data-mode="review"] #view .v2-review-home .v2-hero .hero-sub { color: rgba(255, 255, 255, .86); }

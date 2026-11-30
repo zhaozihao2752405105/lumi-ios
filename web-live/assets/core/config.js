@@ -4,13 +4,17 @@
  * 注意：这里只能放 anon public key（公开的只读钥匙）。
  *       service_role key 绝对不能写在这里，它只放在 Cloudflare Worker。
  * ============================================================ */
+/* 设计预览：带 ?mock=1 打开时进入离线演示模式（数据全在本机，不联网、不花钱）。
+   只影响带该参数的页面，正式使用不受影响。 */
+var __PREVIEW_MOCK = /[?&]mock=1\b/.test(location.search);
+
 window.APP_CONFIG = {
   // ① Supabase 项目地址（Project URL）。
   //    留空 = 离线体验模式（数据存本机浏览器，不联网、不花钱）。
-  SUPABASE_URL: 'https://ajyvmcqrttcalhliagnr.supabase.co',
+  SUPABASE_URL: __PREVIEW_MOCK ? '' : 'https://ajyvmcqrttcalhliagnr.supabase.co',
   // ② anon public key（Settings → API Keys → Legacy → anon public）。
   //    这是公开钥匙，可以放在前端；它没有权限读写别人的数据（靠 RLS 保护）。
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqeXZtY3FydHRjYWxobGlhZ25yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjIyMzYsImV4cCI6MjExMDYzODIzNn0.cHnK5lI7iy7YGaG66cbiG6whmxwP_mmM42XWoQ4SJeM',
+  SUPABASE_ANON_KEY: __PREVIEW_MOCK ? '' : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqeXZtY3FydHRjYWxobGlhZ25yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjIyMzYsImV4cCI6MjExMDYzODIzNn0.cHnK5lI7iy7YGaG66cbiG6whmxwP_mmM42XWoQ4SJeM',
 
   // A3 实时语音中继（本项目自建的 Supabase Edge Function，仅白名单账号可用）。
   REALTIME_VOICE_URL: 'wss://ajyvmcqrttcalhliagnr.supabase.co/functions/v1/a3-realtime',
@@ -34,5 +38,5 @@ window.APP_CONFIG = {
   },
 
   // 每日学习量由词书中心的用户偏好及服务端任务规则决定，不设固定时长。
-  APP_VERSION: 'v52.99.63'
+  APP_VERSION: 'v52.99.64'
 };

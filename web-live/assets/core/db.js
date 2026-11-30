@@ -286,7 +286,14 @@ window.DB = (function () {
   }
 
   async function rpc(fnName, args) {
-    if (isMock) throw new Error('离线体验模式没有 Lumi 与预算功能');
+    if (isMock) {
+      // 设计预览（preview.html）会写入 preview.seed.v1 演示数据；平时不存在，行为不变。
+      try {
+        var __seed = JSON.parse(localStorage.getItem('preview.seed.v1') || 'null');
+        if (__seed && Object.prototype.hasOwnProperty.call(__seed, fnName)) return __seed[fnName];
+      } catch (e) {}
+      throw new Error('离线体验模式没有 Lumi 与预算功能');
+    }
     var res = await getClient().rpc(fnName, args || {});
     if (res.error) throw wrapError(res.error, '调用失败');
     return res.data;
