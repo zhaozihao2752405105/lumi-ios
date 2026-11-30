@@ -122,9 +122,8 @@
     scrollBottom(false);
   }
 
-  /* ---------- 朗读 / 语音输入（浏览器本机能力，不产生费用） ---------- */
-  /* ---------- 朗读诊断日志 ---------- */
-  // 只在 ?debug=1 或 window.__ttsProbe 为真时往控制台打；同时始终留在 window.__ttsLog 里方便取证
+  /* ---------- 朗读 / 语音输入 ---------- */
+  // 朗读诊断日志：?debug=1 或 window.__ttsProbe 时打控制台，同时留在 window.__ttsLog 里方便取证
   var TTS_LOGS = (window.__ttsLog = window.__ttsLog || []);
   function ttsDbgOn() {
     try { return !!window.__ttsProbe || /[?&]debug=1\b/.test(location.search); } catch (e) { return false; }
@@ -137,7 +136,6 @@
     if (ttsDbgOn()) { try { console.info('[tts]', name, row); } catch (e) {} }
     return row;
   }
-  window.__ttsLogRun = false;
 
   function canSpeak() { return !!(window.Voice && Voice.ttsSupported); }
 
@@ -238,7 +236,6 @@
     if (S.muted) {
       // 静音立刻生效：正在读的这条马上停
       try { window.Voice && Voice.stop(); } catch (e) {}
-      if (S.speakStream) { try { S.speakStream.stop(); } catch (e) {} S.speakStream = null; }
       setVoice('idle');
       toast('已静音：Lumi 回复只显示文字');
     } else {
@@ -783,10 +780,8 @@
       lsAutoRead: (function () { try { return localStorage.getItem('lumi_autoread'); } catch (e) { return 'n/a'; } })(),
       lsMuted: (function () { try { return localStorage.getItem('lumi_read_muted'); } catch (e) { return 'n/a'; } })()
     });
-    var speakStream = null, speakStarted = false, speakFailed = false;
     try { await ensureSession(); }
     catch (e) {
-      if (speakStream) { try { speakStream.stop(); } catch (_e) {} speakStream = null; S.speakStream = null; }
       S.busy = false; updateComposer();
       node.bubble.classList.remove('typing');
       node.meta.textContent = '开会话失败：' + (e && e.message ? e.message : '未知错误') +
@@ -799,34 +794,6 @@
     var profile = null;
     try { profile = await getLearnerProfile(); } catch (e) { profile = null; }
     var reqId = newId();
-    // PCM 流式朗读在 iOS 上会出现一段段咔哒/毛刺（字节边界不对齐 + 抖动），
-    // 聊天回复默认走 mp3 分句朗读（serverSpeak），需要低延迟时把 USE_PCM_STREAM 打开即可。
-    var USE_PCM_STREAM = false;
-    if (wantSpeech && USE_PCM_STREAM && window.Voice && Voice.streamSpeak) {
-      try {
-        speakStream = Voice.streamSpeak({
-          onState: function (st, p) {
-            if (st === 'start') {
-              speakStarted = true; setVoice('speaking');
-              try { window.VoiceLoop && VoiceLoop.noteSpeakStart(); } catch (e) { }
-              armBarge();
-              return;
-            }
-            if (st === 'end') {
-              setVoice('idle'); S.speakStream = null;
-              try { window.VoiceLoop && VoiceLoop.disarm(); } catch (e) { }
-              maybeContinue(); return;
-            }
-            if (st === 'error') {
-              speakFailed = true; setVoice('idle'); S.speakStream = null;
-              try { window.VoiceLoop && VoiceLoop.disarm(); } catch (e) { }
-              if (p && p.code === 'blocked') toast('浏览器拦截了自动播放，点回复下面的「🔊 朗读」听');
-            }
-          }
-        });
-      } catch (e) { speakStream = null; }
-    }
-    S.speakStream = speakStream;
     var st = null;
     // 空闲看门狗：90 秒没有任何数据就按「超时」处理，要和「主动停止」「断网」区分开
     var idleTimer = null;
@@ -836,7 +803,6 @@
         if (done || aborted) return;
         aborted = true;
         if (st && st.abort) { try { st.abort(); } catch (e) {} }
-        if (speakStream) { try { speakStream.stop(); } catch (e) {} speakStream = null; S.speakStream = null; }
         node.bubble.classList.remove('typing');
         node.bubble.textContent = acc || '（没有收到回复）';
         node.meta.classList.add('err');
@@ -864,7 +830,6 @@
           acc += d;
           node.bubble.classList.remove('typing');
           setBubbleText(node, acc);
-          if (speakStream) speakStream.push(d);
         },
         onDone: function (m) {
           if (aborted) return; // 用户已停止：不把这次结果当作正常完成
@@ -882,14 +847,8 @@
           node.meta.textContent = bits.join(' · ');
           attachSpeak(node, acc);
           ttsLog('done', { chars: acc.length, wantSpeech: wantSpeech, english: String(speechText(acc) || '').length });
-          if (speakStream) {
-            speakStream.end();
-            // 流式首句还没出声就失败：退回整段朗读（有本机音色兜底），避免「只看到文字没声音」
-            if (speakFailed && !speakStarted) { S.speakStream = null; speakStream = null; speakReply(acc); }
-          } else if (wantSpeech) {
-            // 语音提问或自动朗读：整段朗读（没有服务端语音时走本机音色）
-            speakReply(acc);
-          }
+          // 语音提问或自动朗读：整段朗读（服务端语音不可用时自动退回本机音色）
+          if (wantSpeech) speakReply(acc);
           S.hist.push({ role: 'assistant', content: acc });
           if (S.hist.length > 24) S.hist = S.hist.slice(-24);
         },
@@ -899,7 +858,6 @@
           node.bubble.classList.remove('typing');
           node.meta.classList.add('err');
           node.meta.textContent = errText(code, message, status);
-          if (speakStream) { try { speakStream.stop(); } catch (e) {} S.speakStream = null; }
           if (!acc) node.bubble.textContent = '（这次没有生成成功）';
           if (code === 'not_authenticated') {
             node.meta.innerHTML += ' <a href="login.html">去登录</a>';
@@ -915,7 +873,6 @@
       armIdle();
       await st.promise;
     } catch (e) {
-      if (speakStream) { try { speakStream.stop(); } catch (_e) {} speakStream = null; S.speakStream = null; }
       node.bubble.classList.remove('typing');
       node.meta.textContent = '发送失败：' + (e && e.message ? e.message : '未知错误');
     }
@@ -938,7 +895,6 @@
     var wasSpeaking = (S.voice === 'speaking') || !!(window.Voice && Voice.speaking && Voice.speaking());
     if (wasSpeaking) {
       try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
-      if (S.speakStream) { try { S.speakStream.stop(); } catch (e) {} S.speakStream = null; }
       setVoice('idle');
     }
     if (!S.busy) { if (wasSpeaking) updateComposer(); return; } // 已经完成/已停止
@@ -948,7 +904,6 @@
     }
     if (S.markAborted) { try { S.markAborted(); } catch (e) {} }
     if (S.stream && S.stream.abort) { try { S.stream.abort(); } catch (e) {} }
-    if (S.speakStream) { try { S.speakStream.stop(); } catch (e) {} S.speakStream = null; }
     S.busy = false; S.stream = null;
     updateComposer();
     var nodes = list.querySelectorAll('.msg.ai .typing');

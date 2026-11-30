@@ -230,7 +230,8 @@
 .ui-v2 .v2-toast.is-show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- 10. 动效（统一节奏，避免同时播放过多） ---------- */
-@keyframes v2-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 入场只淡入：带位移的动画会让首帧位置和最终位置不一致（切页会看到内容往下跳） */
+@keyframes v2-rise{from{opacity:0}to{opacity:1}}
 @keyframes v2-pop{0%{opacity:0;transform:scale(.94)}60%{opacity:1;transform:scale(1.02)}100%{transform:scale(1)}}
 @keyframes v2-float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(18px,-22px,0) scale(1.06)}}
 @keyframes v2-pulse{0%,100%{opacity:.55}50%{opacity:1}}
@@ -620,15 +621,9 @@
 .ui-v2 .v2-home > *:nth-child(3){animation-delay:110ms}
 .ui-v2 .v2-home > *:nth-child(4){animation-delay:160ms}
 .ui-v2 .v2-hero{animation-name:v2-hero-in}
-@keyframes v2-hero-in{
-  from{opacity:0;transform:translateY(14px) scale(.995)}
-  to{opacity:1;transform:none}
-}
+@keyframes v2-hero-in{from{opacity:0}to{opacity:1}}
 .ui-v2 .v2-hero .ring{animation:v2-ring-in 700ms var(--v2-spring) both;animation-delay:100ms}
-@keyframes v2-ring-in{
-  from{opacity:0;transform:scale(.86) rotate(-8deg)}
-  to{opacity:1;transform:none}
-}
+@keyframes v2-ring-in{from{opacity:0}to{opacity:1}}
 
 /* ---------- 14.13 平板 / 桌面：两列空间与更大留白 ---------- */
 @media (min-width:1024px){
@@ -3363,8 +3358,6 @@ body.v2-tight[data-mode="today"] .v2-module b{font-size:11.5px}
 body.v2-tight[data-mode="today"] .v2-module small{font-size:9.5px}
 
 /* 极矮屏（如 iPhone 13 mini / SE）：第二档，先把「接下来这样练」整卡收掉 */
-body.v2-tight2[data-mode="today"] .v2-adapt,
-body.v2-tight2[data-mode="review"] .v2-adapt{display:none}
 body.v2-tight2[data-mode="today"] .v2-home-next,
 body.v2-tight2[data-mode="review"] .v2-review-home{gap:7px}
 body.v2-tight2[data-mode="today"] .v2-today-line{font-size:11.5px}
@@ -3691,8 +3684,6 @@ body.ui-v2[data-mode="today"]:has(.v2-dock) #view.app[data-screen="study"],
 body.ui-v2[data-mode="review"]:has(.v2-dock) #view.app[data-screen="study"]{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 
 /* 二档再收一点：极矮屏（<=680 高）也能一屏放下，不出现内部滚动 */
-body.v2-tight2[data-mode="today"] .v2-dayline,
-body.v2-tight2[data-mode="review"] .v2-dayline{display:none}
 body.v2-tight2[data-mode="today"] .v2-module{min-height:72px;padding:6px 2px 5px}
 body.v2-tight2[data-mode="today"] .v2-module .v2-module-icon{width:24px;height:24px}
 body.v2-tight2[data-mode="today"] .v2-linkrow{min-height:42px}
@@ -4553,6 +4544,7 @@ body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next,
 body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next[data-scrollable] {
   overflow:hidden !important;
   overscroll-behavior:none;
+  touch-action:none;
 }
 body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next {
   min-height:0;
@@ -4638,11 +4630,7 @@ body.ui-v2 .dr-empty h2{font-size:16px;margin:0 0 8px;color:#2f2846}
 body.ui-v2 .dr-empty-act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 body.ui-v2 .dr-empty-act .btn{flex:1 1 140px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 
-/* ---------- 35. 二档压缩：不再整卡隐藏「接下来这样练」 ---------- */
-/* 这张卡是首页的主要入口，藏掉之后用户点不到里面的条目；
-   改成保留卡片、让这一列可滚动，极端小屏也拿得到入口。 */
-body.ui-v2.v2-tight2[data-mode="today"] #view .v2-home-next .v2-adapt{display:block !important}
-/* 学习首页保持一屏锁定：卡片可见（display:block），但页面本身不滚（用户明确要求不能上下滑） */
+/* ---------- 35. 首页「接下来这样练」是可点入口，压缩档位也不隐藏 ---------- */
 /* ================= §36 我的页：字号 / 卡片高度 / 底栏指示线 ================ */
 /* iOS Safari 聚焦 input/select 时，字号 <16px 会自动放大页面 */
 body.ui-v2[data-mode="settings"] input,
@@ -4681,53 +4669,9 @@ body.ui-v2[data-mode="settings"] .v2-dock-btn { padding-left: 6px; padding-right
   body.ui-v2[data-mode="settings"] .lumi-difficulty-field { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
 }
-/* ================= §37 我的页：下拉 16px / 窄屏单列 / 省略号 ================ */
-body.ui-v2[data-mode="settings"] #difficultySettings select,
-body.ui-v2[data-mode="settings"] #difficultyPlacement select,
-body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field select,
-body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field select {
-  font-size: 16px;
-  line-height: 1.3;
-  padding: 6px 6px;
-}
-body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
-body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field {
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-}
-body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field select,
-body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field select {
-  width: 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-@media (max-width: 359px) {
-  body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
-  body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 4px;
-  }
-  body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
-}
-
 /* ---------- 38. 首帧稳定（切页不再「先靠上再下移」） ---------- */
 /* 入场动画只改透明度：起点终点位置一致，动画结束不再残留 transform。 */
-@keyframes v2-rise{from{opacity:0}to{opacity:1}}
-@keyframes v2-hero-in{from{opacity:0}to{opacity:1}}
-@keyframes v2-ring-in{from{opacity:0}to{opacity:1}}
-/* 收口到最紧一档时不再隐藏日期条：它的显隐是顶部整体位移的元凶。 */
-body.v2-tight2[data-mode="today"] .v2-dayline,
-body.v2-tight2[data-mode="review"] .v2-dayline{display:flex}
 /* 复习页顶部固定从上往下排，剩余空间不参与分配（否则内容高度一变整块平移）。 */
 body.ui-v2[data-mode="review"] #view.app .v2-review-home{justify-content:flex-start}
 body.ui-v2[data-mode="review"] #view.app{overflow-y:auto;overscroll-behavior:contain}
 .v2-home-loading .v2-dayline-link.is-skel{opacity:.45}
-
-/* §39 一屏页锁定兜底（2026-11-30 真机反馈：学习页仍能上下滑） */
-body.ui-v2[data-mode="today"] #view.app[data-screen="home"],
-body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next{
-  overflow: hidden !important;
-  overscroll-behavior: none;
-  touch-action: none;
-}

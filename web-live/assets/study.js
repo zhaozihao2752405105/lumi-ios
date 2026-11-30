@@ -213,20 +213,6 @@ window.StudyUI = (function () {
     }
   }
 
-  function targetLabel() {
-    try {
-      if (!window.LumiGoals) return '';
-      var g = window.LumiGoals.get();
-      return ' · 目标 ' + g.newWords + ' 词';
-    } catch (e) { return ''; }
-  }
-  // 进度环下面的短标签：只留「目标 N 词」，避免在 74px 宽度里折行被裁
-  function targetShort() {
-    try {
-      if (!window.LumiGoals) return '';
-      return '目标 ' + window.LumiGoals.get().newWords + ' 词';
-    } catch (e) { return ''; }
-  }
   function progress() {
     var total = S.allItems.length;
     var done = S.doneInitial + S.done;
@@ -322,10 +308,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf16">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf17">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf16">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf17">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';

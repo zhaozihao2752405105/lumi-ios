@@ -504,7 +504,7 @@
 
   async function boot() {
     el('view').innerHTML = '<div class="v2-pagehead"><p class="v2-eyebrow">Your space</p><h1 class="v2-h1">设置</h1></div>' +
-      '<div class="card v2-profile"><span class="v2-profile-avatar">L</span><div class="v2-profile-main"><b>正在读取设置…</b><span>&nbsp;</span></div></div>';
+      '<div class="card v2-profile"><span class="v2-profile-avatar">L</span><div class="v2-profile-main"><b>正在读取设置…</b><span>&nbsp;</span></div><span class="v2-profile-state">&nbsp;</span></div>';
     user = await window.AppAuth.requireLogin();
     if (!user) return;
     el('userName').textContent = (window.AppAuth.displayName(user) || '') + ' · 已登录';
