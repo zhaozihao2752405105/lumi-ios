@@ -3158,7 +3158,7 @@ html.native-app.fit-screen,
 html.native-app.fit-screen body{height:100%;overflow:hidden;overscroll-behavior:none}
 html.native-app.fit-screen .v2-scroll,
 html.native-app.fit-screen #view{overflow:hidden}
-html.native-app .v2-dock{padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px))}
+/* 导航栏的 bottom 已含底部安全区，这里不能再加 padding-bottom（会让导航栏变高、盖住输入框） */
 
 
 /* §31 真机反馈第二批（2026-11-29）：练卡文案间距、目标输入、一屏锁定兜底 */
@@ -3722,6 +3722,16 @@ body.ui-v2 .v2-study-card .phr-chip i{font-style:normal;font-size:11.5px;color:#
 
 /* ===== 2026-11-30 perf8: 去掉顶部 Lumi Words 条 + 返回键浮到左上角统一位置 ===== */
 body.ui-v2 .v2-topbar { display: none !important; }
+
+/* 顶部安全区（修复）：上面把顶栏去掉后，顶栏原本承担的「避开刘海/灵动岛」没人接手，
+   复习 / 我的 / 学习中的页面会顶到状态栏下面。这里统一补上；首页和带返回键的页面各有自己的规则，不受影响。 */
+body.ui-v2[data-mode="settings"] #view.app,
+body.ui-v2[data-mode="today"] #view.app:not([data-screen="home"]){
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+body.ui-v2[data-mode="review"] #view.app{
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+}
 
 body.ui-v2.v2-has-back .app,
 body.ui-v2.v2-has-back #view.app { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
