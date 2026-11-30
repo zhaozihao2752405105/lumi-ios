@@ -348,6 +348,7 @@
     if (!q || q.answers[q.i]) return;
     var cur = q.questions[q.i];
     var ok = chosen === cur.answer_index;
+    try { if (window.Sound) window.Sound.answer(ok, 0); } catch (e) { /* 音效失败不影响答题 */ }
     q.answers[q.i] = { chosen: chosen, ok: ok,
       independent: !S.transcriptSeen && !document.getElementById('lumiTranscriptPreview')?.open && !S.hinted.has(q.i) };
     if (!ok) {
@@ -384,6 +385,12 @@
       onPartial: function (t) { if (box) box.textContent = '识别中：' + t; },
       onEnd: function (t) {
         SpeakRec.active = false; SpeakRec.h = null;
+        if (t && window.Lesson) {
+          var c4 = (S.row && S.row.content) || {};
+          var tgt = String(c4.sample_answer || ((c4.patterns || [])[0] || {}).en || '');
+          var sc2 = speechScore(t, null, tgt, c4.patterns || []);
+          if (sc2) paintSpeakScore(sc2);
+        }
         if (!box) return;
         box.textContent = t
           ? '识别到：' + t + '（这是浏览器的听写结果，用来确认你说了什么，不是发音评分）'
@@ -423,8 +430,9 @@
     h += '<button class="btn" data-act="speakstart">▶ 开始说</button>';
     h += '<button class="btn ghost" data-act="speakstop">说完了</button>';
     h += '</div>';
-    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。系统不会给你打分，也不会上传录音。</p>';
+    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。说完点「试着说一遍」，会按转写覆盖度和语速给一个自评（录音不上传保存）。</p>';
     h += '</section>';
+    h += '<section id="speakScoreHost"></section>';
     h += '<section class="card v2-course-checklist">';
     h += '<div class="muted small">说完后自查（5 条都勾上才算完成）</div>';
     (c.checklist || []).forEach(function (item, i) {
@@ -484,6 +492,10 @@
     if (module === 'speaking' && S.speak) {
       extra.checklist = 5;
       extra.seconds_spoken = S.speak.used;
+      if (S.speak.score) {
+        extra.speech_self_score = S.speak.score.total;
+        extra.speech_self_dims = (S.speak.score.dims || []).map(function (x) { return { k: x.k, v: Math.round((x.v || 0) * 100) }; });
+      }
     }
     if (module === 'writing') {
       extra.draft = document.getElementById('lumiWriting').value.trim();
@@ -582,6 +594,97 @@
       if (missing.indexOf(w) < 0) missing.push(w);
     });
     return { missing: missing.slice(0, 8), total: tw.length, said: sw.length };
+  }
+
+  /* ---------- 口语自评（不调模型、不上传录音）：覆盖度 / 流利度 / 长度 / 结构 ---------- */
+  var SPEAK_STOP = ('a an the and or but so of to in on at for with is am are was were be been do does did '
+    + 'i you he she it we they my your his her its our their this that these those as by from about').split(' ');
+
+  function speechScore(said, meta, target, patterns) {
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean); };
+    var sw = norm(said);
+    if (!sw.length) {
+      // 说成中文了：英文词一个都没有，但也要给出看得懂的反馈，而不是什么都不显示
+      if (/[\u4e00-\u9fa5]/.test(String(said || ''))) {
+        return { total: 20, words: 0, wps: 0,
+          dims: [{ k: '内容覆盖', v: 0, why: '这一遍没有英文词。' }, { k: '流利度', v: 0.3, why: '说的是中文，没法按英文语速算。' },
+            { k: '说的量', v: 0.2, why: '英文 0 个词。' }, { k: '结构', v: 0.1, why: '还没用英文组织句子。' }],
+          tips: ['这次说的是中文：先用示范句里的英文把同一件事说一遍，哪怕只照读也行。', '说的时候别在中文和英文之间来回切，一整句都用英文更容易被识别。'] };
+      }
+      return null;
+    }
+    var tw = norm(target);
+    var key = tw.filter(function (w) { return SPEAK_STOP.indexOf(w) < 0; });
+    var bag = {};
+    sw.forEach(function (w) { bag[w] = (bag[w] || 0) + 1; });
+    var hit = 0;
+    key.forEach(function (w) { if (bag[w]) { hit++; bag[w]--; } });
+    var coverage = key.length ? hit / key.length : 0.6;
+
+    var secs = Number(meta && meta.seconds) || 0;
+    if (!secs) secs = Math.max(3, sw.length / 2.2); // 没有时长就用词数估算
+    var wps = sw.length / secs;
+    var fluency = wps < 0.7 ? 0.45 : wps < 1.1 ? 0.7 : wps <= 2.8 ? 1 : wps <= 3.6 ? 0.8 : 0.6;
+
+    var need = Math.max(8, Math.round((tw.length || 12) * 0.6));
+    var lengthScore = Math.min(1, sw.length / need);
+
+    var isChinese = /[\u4e00-\u9fa5]/.test(String(said || ''));
+    var link = /\b(and|but|because|so|then|when|while|after|before|if|also)\b/.test(' ' + sw.join(' ') + ' ');
+    var usedPat = (patterns || []).some(function (p) {
+      var pw = norm(p.en).filter(function (w) { return SPEAK_STOP.indexOf(w) < 0; });
+      if (!pw.length) return false;
+      var b2 = {}; sw.forEach(function (w) { b2[w] = (b2[w] || 0) + 1; });
+      var n = 0;
+      pw.forEach(function (w) { if (b2[w]) { n++; b2[w]--; } });
+      return n / pw.length >= 0.7;
+    });
+    var structure = (link ? 0.5 : 0.2) + (usedPat ? 0.5 : 0.2);
+
+    var dims = [
+      { k: '内容覆盖', v: coverage, why: '示范句里的关键词命中 ' + Math.round(coverage * 100) + '%。' },
+      { k: '流利度', v: fluency, why: '约 ' + wps.toFixed(1) + ' 词/秒（' + Math.round(secs) + ' 秒说了 ' + sw.length + ' 个词）。' },
+      { k: '说的量', v: lengthScore, why: '这次 ' + sw.length + ' 个词，目标至少 ' + need + ' 个。' },
+      { k: '结构', v: structure, why: (link ? '用了连接词把句子串起来。' : '还没用连接词，句子容易一段一段。') + (usedPat ? ' 套用了示范表达。' : '') }
+    ];
+    var total = Math.round(100 * (coverage * 0.4 + fluency * 0.25 + lengthScore * 0.2 + structure * 0.15));
+
+    var tips = [];
+    var d = speakDiff(target, said);
+    if (d && d.missing.length) tips.push('示范句里这些词没被识别到：' + d.missing.slice(0, 6).join('、') + '。放慢一点把它们说清。');
+    if (isChinese) tips.push('这次说的是中文，试着用英文把同一句再说一遍。');
+    if (wps > 3.2) tips.push('语速偏快（' + wps.toFixed(1) + ' 词/秒），降到 2 词/秒左右更清楚。');
+    if (wps < 1.0) tips.push('语速偏慢、停顿多，可以先照着示范句连读两遍。');
+    if (!link) tips.push('加一个连接词（because / but / so / when），一句话就能说完两层意思。');
+    if (sw.length < need) tips.push('内容还短，按「要说清的三点」各补一句，凑到 ' + need + ' 个词以上。');
+    if (!tips.length) tips.push('这一遍已经很完整：再练一次语气和停顿，把重音放在实词上。');
+    return { total: total, dims: dims, tips: tips.slice(0, 4), words: sw.length, wps: Math.round(wps * 10) / 10 };
+  }
+
+  // 方便自测与调试：口语自评打分器挂到 window（只读函数，不改状态）
+  if (typeof window !== 'undefined') window.__speechScore = speechScore;
+
+  function speakScoreHtml(sc) {
+    if (!sc) return '';
+    var h = '<section class="card v2-course-score"><div class="rowline"><b>口语自评 ' + sc.total + ' 分</b>' +
+      '<span class="muted small">按转写覆盖度与语速算，不是音素级评分</span></div>';
+    sc.dims.forEach(function (x) {
+      var v = Math.max(0, Math.min(1, x.v));
+      h += '<div class="w-score"><span class="w-score-k">' + esc(x.k) + '</span>' +
+        '<span class="w-score-bar"><i class="s' + Math.max(1, Math.round(v * 5)) + '" style="width:' + Math.round(v * 100) + '%"></i></span>' +
+        '<span class="w-score-v">' + Math.round(v * 100) + '</span><div class="w-score-why">' + esc(x.why) + '</div></div>';
+    });
+    h += '<ul class="plainlist" style="margin-top:8px">';
+    sc.tips.forEach(function (t) { h += '<li>' + esc(t) + '</li>'; });
+    h += '</ul></section>';
+    return h;
+  }
+
+  function paintSpeakScore(sc) {
+    var host = document.getElementById('speakScoreHost');
+    if (!host) return;
+    host.innerHTML = speakScoreHtml(sc);
+    if (sc && S.speak) S.speak.score = sc;
   }
 
   function stopListening() {
@@ -820,10 +923,9 @@
           SpeakRec.active = false; SpeakRec.h = null;
           if (!box) return;
           if (!text) { box.textContent = '这次没有识别到内容，可以再说一次。'; return; }
-          var line = '识别到：' + text + '（这是听写转写，不是发音评分）';
-          var d = speakDiff(target, text);
-          if (d && d.missing.length) line += ' 示范句里这些词没被识别到：' + d.missing.join('、') + '。可以放慢一点再说一遍。';
-          else if (d) line += ' 示范句里的词都识别到了，可以再练一遍语气和停顿。';
+          var line = '识别到：' + text;
+          var sc = speechScore(text, meta, target, c3.patterns || []);
+          if (sc) { line += ' · 自评 ' + sc.total + ' 分'; paintSpeakScore(sc); }
           box.textContent = line;
         },
         onError: function (code, message) {

@@ -111,7 +111,9 @@
     if (!r) return '';
     var items = Array.isArray(r.items) ? r.items : [];
     var h = '<section class="card w-res">' +
-      '<div class="w-res-head"><b>批改结果</b><span class="small muted">' + (S.saved ? ('已记入语法错题本 ' + S.saved + ' 条') : '只标客观错误，写法差异不扣分') + '</span></div>' +
+      '<div class="w-res-head"><b>' + (r.local ? '本机规则检查' : '批改结果') + '</b><span class="small muted">' +
+      (r.local ? 'AI 批改未连上，只标规则能判断的问题' : (S.saved ? ('已记入语法错题本 ' + S.saved + ' 条') : '只标客观错误，写法差异不扣分')) +
+      '</span></div>' +
       '<p class="w-overall">' + esc(r.overall_zh || '') + '</p>';
     var rev = r.review || {};
     var scores = Array.isArray(rev.scores) ? rev.scores : [];
@@ -232,7 +234,9 @@
         var c = el('wCount');
         if (c) c.textContent = words(S.text) + ' 词';
         store(LS_TEXT, S.text);
+        armAutoGrade();
       });
+      armAutoGrade();
     }
   }
 
@@ -332,12 +336,102 @@
     store(LS_PREV, v);
   }
 
-  async function grade() {
+  /* ---------- 自动批改（停止输入 1.6 秒后自己跑，不用点按钮） ---------- */
+  var AG_T = null, AG_LAST = '';
+  function armAutoGrade() {
+    if (AG_T) { clearTimeout(AG_T); AG_T = null; }
+    AG_T = setTimeout(function () {
+      AG_T = null;
+      if (S.busy) return;
+      var text = String(S.text || '');
+      if (words(text) < 8) return;
+      var norm = text.replace(/\s+/g, ' ').trim();
+      if (norm === AG_LAST) return;
+      AG_LAST = norm;
+      grade(true);
+    }, 1600);
+  }
+
+  /* ---------- 本地规则评分：AI 不可用（断网/额度）时的兜底，不调模型 ---------- */
+  function localGrade(raw) {
+    var t = String(raw || '').replace(/[ \t]+/g, ' ').replace(/\s+\n/g, '\n').trim();
+    var items = [];
+    function add(type, original, suggestion, reason_zh, at) {
+      if (!original) return;
+      var start = at == null ? t.indexOf(original) : at;
+      if (start < 0) start = 0;
+      items.push({ type: type, original: original, suggestion: suggestion, reason_zh: reason_zh,
+        confidence: 1, start: start, end: start + original.length });
+    }
+    var m;
+    // 句首小写
+    var reCap = /(^|[.!?]["')\]]?\s+)([a-z])/g;
+    while ((m = reCap.exec(t))) {
+      var ch = m[2], at = m.index + m[1].length;
+      add('error', ch, ch.toUpperCase(), '句子开头要大写。', at);
+    }
+    // 单独的小写 i
+    var reI = /(^|[\s("'])(i)(?=[\s,.!?'"):;]|$)/g;
+    while ((m = reI.exec(t))) add('error', 'i', 'I', '英语里的「我」永远大写 I。', m.index + m[1].length);
+    // 重复词
+    var reDup = /\b(\w+)\s+\1\b/gi;
+    while ((m = reDup.exec(t))) add('error', m[0], m[1], '这里重复了同一个词。', m.index);
+    // 标点后没空格
+    var reSp = /[,.;:!?]([A-Za-z])/g;
+    while ((m = reSp.exec(t))) add('style', m[0], m[0][0] + ' ' + m[1], '英文标点后面要留一个空格。', m.index);
+    // 常见中式表达
+    if (/\bthere\s+(have|has)\b/i.test(t)) {
+      m = /\bthere\s+(have|has)\b/i.exec(t);
+      add('error', m[0], 'there is / there are', 'there be 句型里用 be 动词，不用 have。', m.index);
+    }
+    if (/\balthough\b/i.test(t) && /\bbut\b/i.test(t)) {
+      m = /\bbut\b/i.exec(t);
+      add('style', m[0], '（删掉）', 'although 和 but 不同时出现，留一个就够。', m.index);
+    }
+    if (/\bbecause\b/i.test(t) && /\bso\b/i.test(t)) {
+      m = /\bso\b/i.exec(t);
+      add('style', m[0], '（删掉）', 'because 和 so 不同时用，中文的「因为…所以…」在英文里只留一个。', m.index);
+    }
+    // 结尾标点
+    if (/[A-Za-z0-9]$/.test(t)) add('error', t.slice(-1), t.slice(-1) + '.', '整句结尾要有标点。', t.length - 1);
+    // 长句
+    var sents = t.split(/([.!?])\s+/).filter(function (x, i) { return i % 2 === 0; });
+    sents.forEach(function (sn) {
+      var wn = words(sn);
+      if (wn > 30) add('style', sn.slice(0, 36).trim() + '…', '拆成两三个短句', '一句 ' + wn + ' 个词有点长，拆开更好读。', t.indexOf(sn.slice(0, 20)));
+    });
+
+    var errN = items.filter(function (x) { return x.type === 'error'; }).length;
+    var wc = words(t);
+    var uniq = {};
+    (t.toLowerCase().match(/[a-z']+/g) || []).forEach(function (w) { uniq[w] = 1; });
+    var ratio = wc ? Object.keys(uniq).length / wc : 0;
+    var scores = [
+      { k: '语法', v: Math.max(1, 5 - Math.min(3, errN)), why_zh: errN ? ('标出 ' + errN + ' 处可改的硬错误。') : '没发现明显语法硬错误。' },
+      { k: '词汇', v: ratio > 0.75 ? 4 : (ratio > 0.6 ? 3 : 2), why_zh: '不同词占比 ' + Math.round(ratio * 100) + '%，重复不多就算不错。' },
+      { k: '结构', v: sents.length >= 3 ? 4 : (sents.length === 2 ? 3 : 2), why_zh: '共 ' + sents.length + ' 句、' + wc + ' 个词。' },
+      { k: '连贯', v: /\b(and|but|because|so|then|when|while|after|before)\b/i.test(t) ? 4 : 3, why_zh: '有连接词串起句子会更顺。' }
+    ];
+    // 机械修正版：大写句首、i→I、去重复词、补结尾标点
+    var fix = t.replace(/(^|[.!?]\s+)([a-z])/g, function (_, a, b) { return a + b.toUpperCase(); })
+      .replace(/(^|[\s("'])i(?=[\s,.!?'"):;]|$)/g, function (_, a) { return a + 'I'; })
+      .replace(/\b(\w+)\s+\1\b/gi, '$1');
+    if (/[A-Za-z0-9]$/.test(fix)) fix += '.';
+    return {
+      local: true,
+      overall_zh: '这是本机规则检查：AI 批改这次没连上（网络或额度），所以只标出能靠规则判断的问题。改完再点一次「让 Lumi 批改」可以拿到完整点评。',
+      rewrite_en: fix,
+      items: items,
+      review: { scores: scores, focus: errN ? '先把标红的硬错误改掉，再看风格建议' : '已经没有硬错误，可以试着把句子写得更具体' }
+    };
+  }
+
+  async function grade(auto) {
     if (S.busy) return;
     var ta = el('wText');
     var text = ta ? ta.value : S.text;
     S.text = text;
-    if (words(text) < 8) { alert('至少写 8 个英文单词再批改。'); return; }
+    if (words(text) < 8) { if (!auto) alert('至少写 8 个英文单词再批改。'); return; }
     S.busy = true;
     var btn = document.querySelector('[data-act="grade"]');
     if (btn) { btn.disabled = true; btn.textContent = '正在批改…'; }
@@ -374,8 +468,15 @@
     S.busy = false;
     var d = r && r.data ? r.data : (r && r.body && r.body.data ? r.body.data : null);
     if (!d || !d.overall_zh) {
+      var why = (r && (r.message || (r.body && r.body.message))) || '';
+      var fb = localGrade(text);
+      fb.overall_zh += why ? ('（原因：' + String(why).slice(0, 60) + '）') : '';
+      S.result = fb;
+      S.saved = 0;
+      S.kp = null;
+      S.prev = null;
       render();
-      alert((r && (r.message || (r.body && r.body.message))) || '批改暂时不可用，稍后再试。');
+      if (!auto) { try { if (window.Sound) window.Sound.play('switch'); } catch (e) { /* 忽略 */ } }
       return;
     }
     S.result = d;

@@ -236,6 +236,7 @@
     var ok = typed.toLowerCase() === String(it.word).toLowerCase();
     S.answered += 1;
     if (ok) S.ok += 1; else noteMiss(it.word_id, typed);
+    try { if (window.Sound) window.Sound.answer(ok, S.combo || 0); } catch (e) { /* 音效失败不影响答题 */ }
     S.feedback = { ok: ok, answer: it.word };
     render();
   }

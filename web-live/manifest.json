@@ -1,17 +1,17 @@
 {
- "v": "v52.99.55",
+ "v": "v52.99.56",
  "files": {
   "a3-voice.html": {
-   "sha": "c1b6072ba0754b6c0ccacec3de31ec9301ed8483c9ecd7ad59e12a8db63dbc5e",
-   "size": 5091
+   "sha": "e551f49f333cfd252747816f45d71b0db277de6fbf098fa44e61f3f64f899fc7",
+   "size": 5060
   },
   "a4-voice.html": {
-   "sha": "9c3c6ba6edd30522c73fa2b9a0b9c1c3f9af8c9c7827ab01ab46ffadf4049260",
-   "size": 4196
+   "sha": "430eb520337db43e0cd4398d39de70b3f02abad23fd151113ca7c6f293be2107",
+   "size": 4171
   },
   "article.html": {
-   "sha": "f163b53347bd36b8ce7c193cc105fd8833f136893e836c7b02a23e57dc9a1c85",
-   "size": 4378
+   "sha": "85b24a8de1b6637aac36eaf250c31d3b8f2f77bec7ee8fa454ae09af301d141c",
+   "size": 4353
   },
   "assets/app.css": {
    "sha": "536f8b936a096d2316af5cb6480776a746516f0f4eea856a8af932990eaa622d",
@@ -150,8 +150,8 @@
    "size": 4526
   },
   "assets/core/a3/ui.js": {
-   "sha": "ec81ada4856aa9920aa7363b1b43ecfa30bae2acaa3b68235cb39eef05dc12bb",
-   "size": 13838
+   "sha": "97a2da36e9f8d2871ad662d02c935550da16ddcba32055dd77221484e9606005",
+   "size": 13837
   },
   "assets/core/a3/upload.js": {
    "sha": "a94c6306bf411c2073bbe4d0fae65f938ae869514c5979e1c32734cd4041dff5",
@@ -194,7 +194,7 @@
    "size": 4113
   },
   "assets/core/config.js": {
-   "sha": "94a7af690853cfbe480e928a2a16b008c20039847bad18ada90944d6fee17666",
+   "sha": "eb127fc50ae47f35fce55cdfdf85431b8cecf783eafd49db31d2cf633f5a19e0",
    "size": 2406
   },
   "assets/core/content-repair.js": {
@@ -302,8 +302,8 @@
    "size": 1057
   },
   "assets/drill.js": {
-   "sha": "50b064d33f7171f414c2c055147a9edfc9853a97d567d6c9b5537fd3f6f7235a",
-   "size": 12919
+   "sha": "e99dc7c7d41ddfeb428774f82baea683caac440fb4cf9df7c80c90b210bbdbe3",
+   "size": 13131
   },
   "assets/icons/apple-touch-icon.png": {
    "sha": "adf4fe784849f94cd213235bfd68f6a40832a31fed7c7930a8e22d6fd9513c9e",
@@ -370,20 +370,20 @@
    "size": 421636
   },
   "assets/knowledge.js": {
-   "sha": "e0e8b468b02ef942336459cb88e8e8214cfc9f87713887ce14277bbe0c61b53a",
-   "size": 7383
+   "sha": "f1f1b8e7a113f968e01344e61e82a81e285418a7a3e9c8aaeedf954f1042fbcc",
+   "size": 7967
   },
   "assets/lesson.js": {
-   "sha": "f0ea45d27b537f8a606c73a38612d6fb189860fa2ccbb52d8c494ed2e74a737c",
-   "size": 47899
+   "sha": "652fdee376323ff8c2ecb3d488900bef66437aa4e35a5ab1754b04a86d68910a",
+   "size": 54110
   },
   "assets/lumi-avatar/avatar.css": {
    "sha": "8e50e57af3c4cb8a518c23a94e2dc26b617cd43b0ba48c47f7774fe471a5ac01",
    "size": 2875
   },
   "assets/lumi-avatar/avatar.js": {
-   "sha": "78891db86e11484b6446108c651c4a6ba9bea282282f670bcbf8e2c7ccb3ea00",
-   "size": 16564
+   "sha": "ca696d3ed22eef9f50ba3e0a95093930a89a8bec8b9cbdc9da6e1340e0578f2d",
+   "size": 16563
   },
   "assets/lumi-avatar/lumi-face-alt.jpg": {
    "sha": "d2a064d8b40f192e78a4265541c9ca80abb899329f1eaa4f2d693c44261b702c",
@@ -454,16 +454,16 @@
    "size": 14442
   },
   "assets/lumi.js": {
-   "sha": "bee986768698c004c6268b24bf56867d36f96d39de961ffeb0f951a0eb6c127b",
-   "size": 24270
+   "sha": "ab1cce8a372523275e8c6fd1e47ace08e6a432b1faf2b92de9850de7c2cc5c82",
+   "size": 24268
   },
   "assets/memory.js": {
    "sha": "2193bf97de81698a9645a5b26e23a3379d46cdc12e3c94b427431b912a34c4bf",
    "size": 20630
   },
   "assets/mistake-book.js": {
-   "sha": "721c12dcd54ef8acfdd581c535a02b73b2cc9ab57f39b830b46ba454f2accd38",
-   "size": 5675
+   "sha": "04dc7aa7cbadfce1c3ed2693ca275f825c112b1e72e1d4d3595beecbf607abb2",
+   "size": 5671
   },
   "assets/mistakes.js": {
    "sha": "12763b7eb9ad9eb00857ed1fd54b968c2dfcd4c7e5fa989f41f5ee1036c4eeef",
@@ -474,32 +474,32 @@
    "size": 9357
   },
   "assets/practice.js": {
-   "sha": "797042f9ffc86634897520a5eb914890289ad9c63097de5193b82a7ff04eeb4d",
-   "size": 13528
+   "sha": "f070553739b18c5179f28b7f1962abe083494bcd5319beebf08f663e21756038",
+   "size": 13328
   },
   "assets/settings.js": {
    "sha": "d6c5308838aa6a0381370f5ff5293ea85729b728a484dd643284c6e5c6fc4e9d",
    "size": 35064
   },
   "assets/sound.js": {
-   "sha": "8f6b675f4dd5b4ed36263753a8c0d50b62a0b533be01c1ca2d7ad1d23b660129",
-   "size": 27157
+   "sha": "162d1371a580fabefaed53c9fad5675dedb6bb58a59b4855c9fbd272bcef2b37",
+   "size": 27207
   },
   "assets/stats.js": {
    "sha": "ebc0e3fbbb176a2499d2f90183e91285712790d65467d100c3157bc31cf10ab1",
    "size": 25857
   },
   "assets/study.js": {
-   "sha": "c58c496549f8dfa2fbc12f62695d433c61c7ea66d772704f6a3ea3b23d4fe307",
-   "size": 122595
+   "sha": "5ec1e098408a90c3c0dc54619afabf3ab7db8a1e115722723dc5568ad98dddae",
+   "size": 122652
   },
   "assets/test.js": {
-   "sha": "529a305e40c9b8ae613197fae85ae06cea027fb7fc1bbac5258412f3e9506876",
-   "size": 19056
+   "sha": "bd78e9cf80170e2b362324b892919f931fc6c8f8a14b23231487addf140acb59",
+   "size": 18830
   },
   "assets/ui-v2.css": {
-   "sha": "9a5c3471ee84d303ffd4a8095261b8c624049486bb428c8e387a059aced72edc",
-   "size": 211727
+   "sha": "c326c613487a8c4842b80b6b864c6aa0c769e6b0d61e03ffdfea289a19d300e1",
+   "size": 215511
   },
   "assets/usage.js": {
    "sha": "5dc29ca021921b149d8f954329a646c19eb06c9082f82984626de76925670547",
@@ -514,112 +514,112 @@
    "size": 18571
   },
   "assets/write.js": {
-   "sha": "6251d8143fbb4e0b551dc99bab554307113289cbb4476d7187f4247e7aab2aae",
-   "size": 24102
+   "sha": "345eeb93f29fb2ec1846d2551033b287a2456fb90dae14455b5d7add358fea7b",
+   "size": 29326
   },
   "books.html": {
-   "sha": "32d657094030e776de211916f518d2a3d0c032b4e24ccbea6ff0cfce14bdc0fd",
-   "size": 4168
+   "sha": "22bfd6b78166bd3afa900f4d2287d4f3fc8511aabc49cf2647ae4773008f6f16",
+   "size": 4147
   },
   "chat.html": {
-   "sha": "96ebd82c5961fcd4301ed9e29f566a1c54238095af69b4ec6efae0407c570ba5",
-   "size": 10838
+   "sha": "f46219cc4bebe5097308cc5a6b9cdb3e6d73ebb597df94263c738bdca1623c52",
+   "size": 10807
   },
   "data/builtin-lessons.js": {
    "sha": "12f1cbec78d396073af53ce93feed01bad970ec2fca0f425fda815dddbea7c86",
    "size": 45701
   },
   "drill.html": {
-   "sha": "d1546b9c5bab255e69b2fe0b01090c4144ef1f6269c70545513f1d4714404b1d",
-   "size": 4777
+   "sha": "49cef9870d457c3a0529ead26fdc52ca8bba3faba973bb0e17e0ad6f66dc7649",
+   "size": 4751
   },
   "index.html": {
-   "sha": "3caa476953d9b0bdf040c9af2d7ac1c9e2962000bfb23fecd56b9a8ed846934c",
-   "size": 853
+   "sha": "a8084f5d937216d334e92de33775b452fc16cb2e5e448aa0555f96d9bea1b2bb",
+   "size": 848
   },
   "install.html": {
-   "sha": "c219bfe0fe984927d32add33252a195d7dd65ce67d9c8e502f0ed7c52a84ab15",
-   "size": 5576
+   "sha": "34ae6959b930d87d7f1bcfaa4045fd829bcdd7293a956ea0c1be08fe87bba27a",
+   "size": 5569
   },
   "knowledge.html": {
-   "sha": "4915af6c4a37ace2e9537279503a3a7a0859448d6a35d0212e5c9a89e6f48720",
-   "size": 4733
+   "sha": "4f73e643c83b3277ea9044dac597d129bdf976f071104b8c06c0cd1a6db5a3e9",
+   "size": 4711
   },
   "lesson.html": {
-   "sha": "f6327d6973d7b27c86aaf1bd7be0927435f961c9db2e999d062952d5eca23e04",
-   "size": 5385
+   "sha": "0b575a81956eaa9a1243f303c7d508a9691181b40ad80481261ff60988b73a48",
+   "size": 5349
   },
   "login.html": {
-   "sha": "2e8af0742d23c6f93291894299e5ab9547de6137770f2138e2f2bf311b543786",
-   "size": 18611
+   "sha": "fd906f109a25162a02214dc8091ab982952fc513f32a46de842e8dacdd604b26",
+   "size": 18594
   },
   "manifest.json": {
    "sha": "3fff3f88c481f548d0c5c510c85a83702317456750c868cf3d71c7b282897870",
    "size": 1316
   },
   "memory.html": {
-   "sha": "76fec967c4b26570e017105629ed0834b7ef618cda465eb4dd234c83a023991b",
-   "size": 4198
+   "sha": "15a681fe668cde3042c2937dc7cadd8c2bb95e316e560f5b353aca09bab25fe4",
+   "size": 4176
   },
   "migrate.html": {
-   "sha": "6ef9fa3c4a98896556384652ba8bddacdfaac0d8dd2b08938f62bda3d755ea11",
-   "size": 3133
+   "sha": "6640b6f759c2cef9e09392fb33a0057c6ca80837775a0c6d190cd7ce92f71980",
+   "size": 3124
   },
   "mistake-book.html": {
-   "sha": "169145873b74394198227ebccef5e10d93715b19a2b320db7bc73f06cc938101",
-   "size": 5036
+   "sha": "3ae33077543616606213d4dbaa075e7ec5b86b8f38503b82b2677cd543ec23c5",
+   "size": 5010
   },
   "mistakes.html": {
-   "sha": "8e28b6924653d10ff27de022d90d8a7ff1d203de75f866263792a8554aeb065d",
-   "size": 4438
+   "sha": "e30082f89fa333dfee16c712d9ff2fc92da021dcacf3ffa703dd6f2ad6ba8f46",
+   "size": 4412
   },
   "my-words.html": {
-   "sha": "650d181b34ca55441f3e0118f76ec5d2e50299351c53cb902204011c50566e90",
-   "size": 4440
+   "sha": "64960a8802a3ffe5d6d62f5135b53fa7ea381884f3ad3e583329cee3dde6cef6",
+   "size": 4414
   },
   "practice.html": {
-   "sha": "6cd08e1b74d839fee1a1678cc37c53483337ea99398b95f2a2113af16cc704b3",
-   "size": 4440
+   "sha": "19dd78c35d7cfc28d4c657b4ed46e93de7699fd71377000ae64ce5fdfd4af8a0",
+   "size": 4414
   },
   "review.html": {
-   "sha": "a01b726890859af0b77e8eef325680022eff6a89cc96950892caffed02e4bf1c",
-   "size": 4747
+   "sha": "dada75112c0bd519921765d65e3791d50473e9279dc3d60a26578d7f134973c6",
+   "size": 4717
   },
   "settings.html": {
-   "sha": "49cb37c4bbd43008bed4bc9d4f39d0849f4351159dd8dda9bd7b0771335c82f8",
-   "size": 4912
+   "sha": "63e6b4670401544157d330dc284f0aeffa9054cf09bce811313e87427bae717d",
+   "size": 4882
   },
   "sound-lab.html": {
-   "sha": "bf09765ab21eeb3b101be6752a56bab1cb8c3425befa26dedba114f5a07b5436",
-   "size": 10845
+   "sha": "a495fcb95dfda399a450557c944bb526492637d4a5878049df154d254f751fe6",
+   "size": 10838
   },
   "stats.html": {
-   "sha": "ed5b6a418c3a9a0723a82cf2552223a57a3bed87f02f17b2b32e84fcbdcfef11",
-   "size": 4507
+   "sha": "eeb67dc147a97d132530425ad9d022207fb3807e23e5784f4090d3204e35dd12",
+   "size": 4480
   },
   "sw.js": {
-   "sha": "da4f1a15a6743707cf911dc2cc411cea65945ffffdf8dbb2b6c0daba0d1882bd",
-   "size": 11343
+   "sha": "4c349e779ee73bfdb944b8a9e5db4c1d93afe58a80d177821498bf1f23ca2bc7",
+   "size": 11342
   },
   "test.html": {
-   "sha": "1a6d34ff85fcb962077f270d3779dc33d6f420e0a1875819cd520b7046d1498b",
-   "size": 4359
+   "sha": "e447d292754a44404465013dca1b2b4650f058bceed2a66316566087afdeb7ca",
+   "size": 4334
   },
   "today.html": {
-   "sha": "78e053d819919c1cbb85318bf919435c0dd5f65acb9053f768f8c5b6da619cdd",
-   "size": 4916
+   "sha": "96bc8d9ffffe4506090222e4473d5de6ad38dc59c56cfe8cb3b239904b81810e",
+   "size": 4883
   },
   "usage.html": {
-   "sha": "fd0438fc75f3b759c316f70d90d060bfcb79c3671b4a69f82c7073252408fc51",
-   "size": 4137
+   "sha": "88b53bba37a9e4e8daab7291599a742570024eef0f6b020c8a2f3817e797647c",
+   "size": 4116
   },
   "word-mistakes.html": {
-   "sha": "9d8e03dff0d8b5e8b73749cabcaedd52a5de9338beb3e2f1b109d0bf52f830d2",
-   "size": 4442
+   "sha": "ae37188fd1e2afa806180285bbe3f8fc76f70d41b683645d3eceec80b4e717e5",
+   "size": 4416
   },
   "write.html": {
-   "sha": "9d12b088dcd73cc9ff0e321f0ee2caa511a6cd418d87b6d970c65f9477d8ec6d",
-   "size": 4391
+   "sha": "2ac6e29b61d9902cb2688366a954847e2d2282c98cea49bd3c6c1a07556b8fd0",
+   "size": 4365
   }
  }
 }

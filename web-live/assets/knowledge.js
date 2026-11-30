@@ -39,10 +39,14 @@
     if (it.next_check_on) meta.push('下次检查 ' + String(it.next_check_on).slice(0, 10));
     if (it.due) meta.push('已到期');
     if (meta.length) parts.push('<div class="kp-meta">' + meta.join(' · ') + '</div>');
-    parts.push('<div class="kp-acts"><a class="btn ghost sm" href="drill.html?kp=' + encodeURIComponent(it.code) + '">专项练习</a>');
+    // 到期项只有一个「做题检验」入口：答对了才算复查通过；想先放着就手动点跳过
+    var drillHref = 'drill.html?kp=' + encodeURIComponent(it.code);
+    parts.push('<div class="kp-acts">');
     if (it.due) {
-      parts.push('<button type="button" class="btn sm" data-act="kpcheck" data-ok="1" data-kp="' + esc(it.code) + '">复查：写对了</button>');
-      parts.push('<button type="button" class="btn ghost sm" data-act="kpcheck" data-ok="0" data-kp="' + esc(it.code) + '">复查：还没记牢</button>');
+      parts.push('<a class="btn sm" href="' + drillHref + '">做题检验</a>');
+      parts.push('<button type="button" class="btn ghost sm" data-act="kpskip" data-kp="' + esc(it.code) + '">这题先跳过</button>');
+    } else {
+      parts.push('<a class="btn ghost sm" href="' + drillHref + '">专项练习</a>');
     }
     parts.push('</div></div>');
     return parts.join('');
@@ -87,9 +91,9 @@
       box.innerHTML = sorted(list).map(itemHtml).join('');
     }
 
-    var due = S.list.filter(function (x) { return x.due; });
+    var due = S.list.filter(function (x) { return x.due && !isSkipped(x.code); });
     var sec = $('#kpDue'), lst = $('#kpDueList'), sub = $('#kpDueSub');
-    if (!due.length) { sec.hidden = true; }
+    if (!due.length) { sec.hidden = true; if (lst) lst.innerHTML = ''; }
     else {
       sec.hidden = false;
       sub.textContent = due.length + ' 个知识点到了该复查的时间';
@@ -106,7 +110,7 @@
     ]).then(function (res) {
       S.err = res[0] ? '' : [S.errMsg, S.errMsg2].filter(Boolean).join(' / ') || '读取失败（可能是登录过期或网络中断）';
       var a = res[0] && (res[0].items ? res[0] : (res[0].data || null));
-      if (a && Array.isArray(a.items)) S.list = a.items;
+      if (a && Array.isArray(a.items)) S.list = a.items.filter(function (x) { return !(x && x.due && isSkipped(x.code)); });
       var b = res[1] && (res[1].items ? res[1] : (res[1].data || null));
       S.due = (b && b.items) || [];
       S.busy = false;
@@ -117,17 +121,25 @@
     });
   }
 
-  function checked(kp, ok) {
-    window.DB.rpc('kp_checked', { p_kp: kp, p_ok: !!ok }).then(function (r) {
-      var d = r && (r.data || r);
-      if (d && d.ok) {
-        toast((ok ? '记下了：这次写对' : '记下了：这次还没记牢') +
-          (d.evidence_added ? '，已记一条复查记录' : '，今天已经记过，不重复累加') +
-          ' · 下次复查 ' + String(d.next_check_on || '').slice(0, 10));
-        return load();
-      }
-      toast('记录失败，稍后再试');
-    }).catch(function () { toast('记录失败，稍后再试'); });
+  /* 手动跳过：只在本机记一笔，跳过 3 天不再出现在「已到期」里；
+   * 不改掌握度、不写数据库——想真消掉还是要去 drill 答对。 */
+  var SKIP_KEY = 'lumi.kp.skip.v1';
+  var SKIP_DAYS = 3;
+  function readSkip() { try { return JSON.parse(localStorage.getItem(SKIP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function writeSkip(o) { try { localStorage.setItem(SKIP_KEY, JSON.stringify(o)); } catch (e) { /* 忽略 */ } }
+  function isSkipped(code) {
+    var o = readSkip(), t = Number(o[code] || 0);
+    if (!t) return false;
+    if (Date.now() > t) { delete o[code]; writeSkip(o); return false; }
+    return true;
+  }
+  function skipKp(code) {
+    var o = readSkip();
+    o[code] = Date.now() + SKIP_DAYS * 86400000;
+    writeSkip(o);
+    S.list = (S.list || []).filter(function (x) { return !(x && x.code === code); });
+    toast('已跳过：' + SKIP_DAYS + ' 天内不再提醒（不影响掌握度）');
+    render();
   }
 
   document.addEventListener('click', function (ev) {
@@ -148,9 +160,9 @@
       load();
       return;
     }
-    if (act === 'kpcheck') {
+    if (act === 'kpskip') {
       ev.preventDefault();
-      checked(t.getAttribute('data-kp'), t.getAttribute('data-ok') === '1');
+      skipKp(t.getAttribute('data-kp'));
     }
   });
 

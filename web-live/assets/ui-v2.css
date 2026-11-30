@@ -2970,14 +2970,15 @@ body.ui-v2[data-mode="chat"]{height:100vh;height:100dvh}
   .ui-v2 .v2-switch, .ui-v2 .v2-switch i, .ui-v2 .v2-sheet, .ui-v2 .v2-sheet-mask { transition: none !important; }
 }
 
-/* 跨文档转场（Chromium 126+ / 支持 MPA View Transitions 的 WebView；不支持时自动退化为即时切换） */
-@view-transition { navigation: auto; }
-::view-transition-old(root) { animation: lumiPageOut 160ms cubic-bezier(.4,0,1,1) both; }
-::view-transition-new(root) { animation: lumiPageIn 220ms cubic-bezier(.22,1,.36,1) both; }
-@keyframes lumiPageOut { from { opacity: 1; transform: translateY(0) } to { opacity: 0; transform: translateY(-6px) } }
-@keyframes lumiPageIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
+/* 页面进场：不再用 @view-transition（跨文档转场被中断时浏览器会抛
+   「Transition was aborted because of invalid state…」的异步错误，控制台出现 skipping 字样，
+   且中断一次后本次会话就一直禁用转场）。改成纯 CSS 进场动画：没有 Promise、不会报错。 */
+@keyframes lumiPageIn { from { opacity: 0 } to { opacity: 1 } }
+body.ui-v2 main.app, body.ui-v2 .v2-home, body.lumi-page .lumi-shell {
+  animation: lumiPageIn 180ms cubic-bezier(.22,1,.36,1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  body.ui-v2 main.app, body.ui-v2 .v2-home, body.lumi-page .lumi-shell { animation: none !important; }
 }
 
 /* STAGE 10 §25：学习反馈的四种细腻动效（不阻塞判题，不制造等待） */
@@ -3461,3 +3462,70 @@ body.ui-v2[data-screen="study"] .word-ipa{font-size:13px;color:#7b7f96;margin-to
 body.ui-v2[data-screen="study"] .word-cn{font-size:16px;line-height:1.6;margin-top:10px;color:#3a3f56}
 body.ui-v2[data-screen="study"] .row.mt16{margin-top:18px}
 body.ui-v2[data-screen="study"] .row .btn.block{min-height:46px;font-size:15px;border-radius:14px}
+
+/* 练习首屏：一张卡装完，目标 390×844 与 390×740 都不需要滑动 */
+body.ui-v2 .v2-study-card { padding: 14px 16px 12px; }
+body.ui-v2 .v2-study-card .v2-sc-top { font-size: 11.5px; color: #8b93a8; letter-spacing: .02em; }
+body.ui-v2 .v2-study-card .v2-sc-word { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+body.ui-v2 .v2-study-card .v2-sc-word .word-en { font-size: 28px; line-height: 1.15; }
+body.ui-v2 .v2-study-card .v2-sc-word .say-row { margin: 0; }
+body.ui-v2 .v2-study-card .v2-sc-ipa { font-size: 12.5px; color: #7d8598; margin-top: 1px; }
+body.ui-v2 .v2-study-card .word-cn { font-size: 15.5px; line-height: 1.45; margin-top: 6px; }
+body.ui-v2 .v2-study-card .v2-sc-ex { font-size: 13px; line-height: 1.5; color: #565f77; margin-top: 8px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body.ui-v2 .v2-study-card .v2-modes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+body.ui-v2 .v2-study-card .v2-modes .v2-seg-btn { height: 32px; padding: 0 4px; font-size: 12px; border-radius: 10px; }
+body.ui-v2 .v2-study-card .v2-sc-acts { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+body.ui-v2 .v2-study-card .v2-sc-acts .btn { flex: 1 1 auto; min-height: 44px; font-size: 15px; border-radius: 14px; }
+body.ui-v2 .v2-study-card .v2-sc-acts .btn.ghost { flex: 0 0 auto; min-width: 74px; }
+body.ui-v2 .v2-study-card .v2-sc-tip { font-size: 11.5px; color: #8b93a8; margin: 8px 0 0; line-height: 1.45; }
+body.ui-v2 .v2-study-stage { margin-bottom: 6px; }
+
+/* ---------- 全局按钮反馈（2026-11-30）：按下位移 + 变暗，配合 Sound 轻点击音 ---------- */
+body.ui-v2 button,
+body.ui-v2 a[href],
+body.ui-v2 [role="button"],
+body.ui-v2 .v2-quick,
+body.ui-v2 .v2-module,
+body.ui-v2 .v2-entry-card,
+body.lumi-page .lf-say,
+body.lumi-page .lc-arrow,
+body.lumi-page .lc-mic {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease, filter 90ms ease, box-shadow 90ms ease;
+}
+body.ui-v2 button:active,
+body.ui-v2 a[href]:active,
+body.ui-v2 [role="button"]:active,
+body.ui-v2 .v2-quick:active,
+body.ui-v2 .v2-module:active,
+body.ui-v2 .v2-entry-card:active,
+body.ui-v2 .v2-seg-btn:active,
+body.ui-v2 .chip:active,
+body.ui-v2 .icon-btn:active,
+body.ui-v2 .v2-switch:active,
+body.lumi-page .lf-say:active,
+body.lumi-page .lc-arrow:active,
+body.lumi-page .lc-mic:active,
+body.lumi-page .lf-talk:active {
+  transform: scale(0.96);
+  filter: brightness(0.95);
+}
+body.ui-v2 button:disabled:active,
+body.ui-v2 [aria-disabled="true"]:active { transform: none; filter: none; }
+/* 答题判定：对错两套颜色反馈（与音效对应） */
+body.ui-v2 .btn.is-correct, body.ui-v2 .dr-opt.right, body.ui-v2 .pv-fb.ok {
+  box-shadow: 0 0 0 2px rgba(90, 190, 150, 0.55) inset;
+}
+body.ui-v2 .btn.is-wrong, body.ui-v2 .dr-opt.wrong {
+  box-shadow: 0 0 0 2px rgba(226, 120, 120, 0.5) inset;
+}
+
+/* 口语自评卡（lesson speaking 模块） */
+body.ui-v2 .v2-course-score { margin-top: 12px; }
+body.ui-v2 .v2-course-score .w-score { display: grid; grid-template-columns: 64px 1fr 34px; gap: 8px; align-items: center; margin-top: 8px; }
+body.ui-v2 .v2-course-score .w-score-k { font-size: 12.5px; color: #545a70; }
+body.ui-v2 .v2-course-score .w-score-bar { height: 6px; border-radius: 999px; background: rgba(120, 140, 190, 0.16); overflow: hidden; }
+body.ui-v2 .v2-course-score .w-score-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8fd3ff, #b9a9ff); }
+body.ui-v2 .v2-course-score .w-score-v { font-size: 12px; text-align: right; color: #2f3550; font-variant-numeric: tabular-nums; }
+body.ui-v2 .v2-course-score .w-score-why { grid-column: 1 / -1; font-size: 11.5px; color: #8b93a8; }

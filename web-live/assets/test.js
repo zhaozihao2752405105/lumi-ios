@@ -334,7 +334,9 @@
     if (it._answered) return;
     it._answered = true;
     var chosen = it.options[i];
-    if (i === it.answerIndex) { S.correct += 1; }
+    var ok = i === it.answerIndex;
+    try { if (window.Sound) window.Sound.answer(ok, S.correct || 0); } catch (e) { /* 音效失败不影响答题 */ }
+    if (ok) { S.correct += 1; }
     else { S.wrong.push(it); saveMistake(it, chosen); }
     renderFeedback(i);
   }

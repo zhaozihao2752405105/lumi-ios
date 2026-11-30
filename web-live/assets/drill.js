@@ -101,6 +101,7 @@
     var it = (S.drill.items || [])[i];
     if (!it || S.answers[i]) return;
     var ok = k === Number(it.answer_index);
+    try { if (window.Sound) window.Sound.answer(ok, 0); } catch (e) { /* 音效失败不影响答题 */ }
     S.answers[i] = true;
     if (ok) S.correct++;
     Array.prototype.forEach.call(document.querySelectorAll('.dr-opt[data-i="' + i + '"]'), function (b) {
@@ -121,6 +122,7 @@
     if (!it || !input || S.answers[i]) return;
     if (!input.value.trim()) { toast('先写一个句子'); return; }
     var ok = norm(input.value) === norm(it.answer_text);
+    try { if (window.Sound) window.Sound.answer(ok, 0); } catch (e) { /* 音效失败不影响答题 */ }
     S.answers[i] = true;
     if (ok) S.correct++;
     input.classList.add(ok ? 'right' : 'wrong');

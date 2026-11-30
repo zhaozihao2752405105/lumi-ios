@@ -260,10 +260,9 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     var h = '<div class="v2-quicklist">';
     // AI 英语老师入口由底部 dock 的「Lumi」承担，这里不再重复
-    h += '<a class="card aicoach v2-quick v2-voice" href="chat.html?mode=voice&v=20261129perf8"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></span><span class="aicoach-txt"><b>实时对话</b><i>开口说英语 · 可以随时打断</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261129perf55"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261129perf55"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
-    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261129perf55"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
+    h += '<a class="card aicoach v2-quick v2-books" href="books.html?v=20261130perf1"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><span class="aicoach-txt"><b>词书中心</b><i>选词书 · 调整每日词量</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" href="practice.html?v=20261130perf1"><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span class="aicoach-txt"><b>自由练习</b><i>错词 / 收藏 / 当前词书 · 跟写、听写、默写</i></span><span class="aicoach-go" aria-hidden="true">›</span></a>';
+    h += '<a class="card aicoach v2-quick" id="kpQuick" href="knowledge.html?v=20261130perf1"><span class="kp-quick-badge" id="kpQuickBadge" hidden></span><span class="aicoach-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span><span class="aicoach-txt"><b>知识点掌握</b><i>语法 · 拼写 · 搭配的状态与证据</i></span><span class="aicoach-go" aria-hidden="true">›</span></a></div>';
     return h;
   }
 
@@ -963,15 +962,20 @@ window.StudyUI = (function () {
     html += '<div class="v2-study-stage">' + stage[S.phase] + '</div>';
 
     if (S.phase === 'card') {
-      html += wordCard(item, false);
-      html += '<div class="card tight">';
-      html += '<p class="small muted">学习模式</p>';
-      html += modeChipsHtml();
-      html += '<p class="small muted mt8">' + esc((MODES[S.mode] || MODES.read).tip) + '</p>';
+      // 一张卡装完：词、音标、释义、例句、五种模式、主按钮 —— 390×844 不用滑动就能点到默写/自测
       var startAct = S.mode === 'read' ? 'toquiz' : 'totype';
       var startLabel = S.mode === 'read' ? '开始答题' : '开始' + modeName(S.mode);
-      html += '<div class="row mt8"><button class="btn block" data-act="' + startAct + '"' + (S.busy ? ' disabled' : '') + '>' + startLabel + '</button></div>';
-      html += '<div class="row mt8"><button class="btn ghost sm" data-act="skip"' + (S.busy ? ' disabled' : '') + '>跳过这个词</button></div>';
+      html += '<div class="card tight v2-study-card">';
+      html += '<div class="v2-sc-top">' + esc(domainLabel(item.domain)) + (item.difficulty ? ' · 难度 ' + esc(item.difficulty) : '') + '</div>';
+      html += '<div class="v2-sc-word"><span class="word-en">' + esc(item.word) + '</span>' + sayBtn(item.word, 'word') + '</div>';
+      if (item.ipa) html += '<div class="v2-sc-ipa">' + esc(item.ipa) + '</div>';
+      html += '<div class="word-cn">' + esc(item.meaning || '') + '</div>';
+      if (item.word_id) html += '<div class="word-phr" data-phr="' + esc(item.word_id) + '"></div>';
+      if (item.example_en) html += '<div class="v2-sc-ex">' + esc(item.example_en) + '</div>';
+      html += modeChipsHtml();
+      html += '<div class="v2-sc-acts"><button class="btn" data-act="' + startAct + '"' + (S.busy ? ' disabled' : '') + '>' + startLabel + '</button>';
+      html += '<button class="btn ghost" data-act="skip"' + (S.busy ? ' disabled' : '') + '>跳过</button></div>';
+      html += '<p class="v2-sc-tip">' + esc((MODES[S.mode] || MODES.read).tip) + '</p>';
       html += '</div>';
     } else if (S.phase === 'type') {
       html += '<div class="card tight"><h3>' + esc(modeName(S.mode)) + '</h3>';

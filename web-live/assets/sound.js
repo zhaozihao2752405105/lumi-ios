@@ -14,7 +14,7 @@
   var GOAL_KEY = 'lumi.sound.goal.';
   var STYLES = { A: '苹果玻璃', B: '冰晶未来', C: '温暖治愈' };
 
-  var def = { enabled: true, feedback: true, tap: true, achieve: true, volume: 0.42, haptic: true };
+  var def = { enabled: true, feedback: true, tap: true, achieve: true, volume: 0.72, haptic: true };
   var prefs = readPrefs();
   var style = readStyle();
   var ac = null, master = null, comp = null, lp = null, delay = null, wet = null;
@@ -47,17 +47,17 @@
   function readStyle() {
     try {
       var v = root.localStorage.getItem(STYLE_KEY);
-      return STYLES[v] ? v : 'A';
-    } catch (e) { return 'A'; }
+      return STYLES[v] ? v : 'B';
+    } catch (e) { return 'B'; }
   }
   function setVolume(v) {
     prefs.volume = Math.max(0, Math.min(1, Number(v) || 0));
-    if (master) master.gain.value = prefs.volume * 0.55;
+    if (master) master.gain.value = prefs.volume * 0.95;
     savePrefs();
     return prefs.volume;
   }
   function saveStyle(s) {
-    style = STYLES[s] ? s : 'A';
+    style = STYLES[s] ? s : 'B';
     try { root.localStorage.setItem(STYLE_KEY, style); } catch (e) { /* 忽略 */ }
   }
 
@@ -82,7 +82,7 @@
     comp.attack.value = 0.003; comp.release.value = 0.22;
     lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9200; lp.Q.value = 0.4;
     master = ac.createGain();
-    master.gain.value = prefs.volume * 0.55;
+    master.gain.value = prefs.volume * 0.95;
     delay = ac.createDelay(0.6); delay.delayTime.value = 0.115;
     var fb = ac.createGain(); fb.gain.value = 0.16;
     wet = ac.createGain(); wet.gain.value = 0.10;
@@ -276,8 +276,8 @@
     }
 
     if (name === 'tap') {
-      note(ac2, dest, 1180, t, 0.045, { gain: 0.055, partials: [1, 2.03], types: ['sine', 'triangle'], lp: 7000, send: 0.05, attack: 0.003 });
-      note(ac2, dest, 2360, t + 0.004, 0.022, { gain: 0.022, partials: [1], lp: 9000, send: 0.03 });
+      note(ac2, dest, 1180, t, 0.05, { gain: 0.09, partials: [1, 2.03], types: ['sine', 'triangle'], lp: 7000, send: 0.05, attack: 0.003 });
+      note(ac2, dest, 2360, t + 0.004, 0.024, { gain: 0.038, partials: [1], lp: 9000, send: 0.03 });
       return 0.08;
     }
     if (name === 'switch') {
@@ -288,8 +288,8 @@
     }
     if (name === 'correct') {
       var c = A ? [1046.5, 1318.5, 1568] : Bs ? [1046.5, 1396.9, 1760] : [783.99, 987.77, 1174.7];
-      for (var i = 0; i < c.length; i++) bellNote(c[i], i * 0.068, 0.20 - i * 0.02, 0.085 - i * 0.012, { detune: Bs ? 6 : 2 });
-      sparkle(ac2, dest, t + 0.02, Bs ? 0.022 : 0.012);
+      for (var i = 0; i < c.length; i++) bellNote(c[i], i * 0.068, 0.22 - i * 0.02, 0.125 - i * 0.018, { detune: Bs ? 6 : 2 });
+      sparkle(ac2, dest, t + 0.02, Bs ? 0.034 : 0.02);
       return 0.36;
     }
     if (name === 'remember') {
@@ -301,10 +301,11 @@
       return 0.32;
     }
     if (name === 'wrong') {
-      var w = Cs ? [349.23, 293.66] : [392, 311.13];
-      note(ac2, dest, w[0], t, 0.16, { gain: 0.055, partials: [1, 2], types: ['triangle', 'sine'], lp: 2000, send: 0.04, attack: 0.008 });
-      note(ac2, dest, w[1], t + 0.105, 0.20, { gain: 0.045, partials: [1, 1.5], types: ['triangle', 'sine'], lp: 1700, send: 0.04, attack: 0.01 });
-      return 0.32;
+      var w = Cs ? [349.23, 261.63] : [392, 293.66];
+      note(ac2, dest, w[0], t, 0.17, { gain: 0.095, partials: [1, 2], types: ['triangle', 'sine'], lp: 1900, send: 0.05, attack: 0.006 });
+      note(ac2, dest, w[1], t + 0.10, 0.24, { gain: 0.085, partials: [1, 1.5], types: ['triangle', 'sine'], lp: 1500, send: 0.05, attack: 0.01 });
+      note(ac2, dest, w[1] / 2, t + 0.06, 0.26, { gain: 0.07, partials: [1], types: ['sine'], lp: 900, send: 0.03, attack: 0.012 });
+      return 0.36;
     }
     if (name === 'combo') {
       var lv = Number(arguments[5]) || 3;
@@ -419,9 +420,9 @@
     h += row('feedback', '学习反馈', '答对、答错与连击');
     h += row('tap', '普通点击', '按钮与入口的轻点击');
     h += row('achieve', '成就音效', '完成、掌握与语音连接');
-    h += '<div class="v2-set-row v2-set-col"><div class="v2-set-txt"><b>音量</b><small>建议保持偏低，久听不累</small></div>' +
+    h += '<div class="v2-set-row v2-set-col"><div class="v2-set-txt"><b>音量</b><small>默认已调大，觉得吵可以往下拉</small></div>' +
       '<div class="v2-vol"><input id="sndVol" type="range" min="0" max="100" step="1" value="' + Math.round(prefs.volume * 100) + '" aria-label="音效音量"><span id="sndVolVal">' + Math.round(prefs.volume * 100) + '</span></div></div>';
-    h += '<div class="v2-set-row v2-set-col"><div class="v2-set-txt"><b>音色风格</b><small>试听后可随时更换，默认苹果玻璃</small></div>' +
+    h += '<div class="v2-set-row v2-set-col"><div class="v2-set-txt"><b>音色风格</b><small>试听后可随时更换，默认冰晶未来</small></div>' +
       '<div class="v2-snd-styles">';
     ['A', 'B', 'C'].forEach(function (s) {
       h += '<button type="button" class="v2-snd-style" data-snd-style="' + s + '" aria-pressed="' + (style === s ? 'true' : 'false') + '">' + s + ' · ' + STYLES[s] + '</button>';
@@ -485,7 +486,7 @@
       if (ev.target && ev.target.id === 'sndVol') {
         prefs.volume = Math.max(0, Math.min(1, Number(ev.target.value) / 100));
         savePrefs();
-        if (master) master.gain.value = prefs.volume * 0.55;
+        if (master) master.gain.value = prefs.volume * 0.95;
         var vv = rootEl.querySelector('#sndVolVal');
         if (vv) vv.textContent = ev.target.value;
       }
@@ -547,17 +548,25 @@
   }
 
   /* ---------------- 全局解锁与轻点击 ---------------- */
+  var TAP_SEL = 'button,a[href],[role="button"],[data-act],[data-lang],[data-fix],[data-snd-style],' +
+    '.btn,.v2-btn,.v2-dock-btn,.v2-module,.v2-quick,.v2-entry-card,.v2-seg-btn,.v2-snd-style,' +
+    '.chip,.icon-btn,.v2-switch,.lc-mic,.lc-arrow,.lf-say,.lf-talk,input[type="range"],select,summary,' +
+    '[data-snd-preview]';
   function isTapTarget(el) {
     if (!el || !el.closest) return false;
-    return !!el.closest('.btn,.v2-btn,.v2-dock-btn,.v2-module,.v2-quick,.icon-btn,.v2-seg-btn,.v2-snd-style,[data-snd-preview],.v2-switch');
+    return !!el.closest(TAP_SEL);
   }
 
   if (typeof document !== 'undefined') {
     document.addEventListener('pointerdown', function (ev) {
       unlock();
       var t = ev.target;
-      if (t && t.closest && t.closest('[data-sound="off"]')) return;
-      if (isTapTarget(t)) play('tap');
+      if (!t || t.nodeType !== 1 || !t.closest) return;
+      if (t.closest('[data-sound="off"]') || t.closest('[data-snd="off"]')) return;
+      var hit = t.closest(TAP_SEL);
+      if (!hit) return;
+      if (hit.disabled || hit.getAttribute('aria-disabled') === 'true') return;
+      if (isTapTarget(t)) play('tap', { haptic: true });
     }, { passive: true });
     document.addEventListener('keydown', function () { unlock(); }, { passive: true });
     document.addEventListener('visibilitychange', function () {
@@ -579,7 +588,7 @@
     character: function () { return play('character'); },
     tap: function () { return play('tap'); }, unlock: unlock, prefs: function () { return prefs; },
     setStyle: saveStyle, setVolume: setVolume, style: function () { return style; }, settingsHtml: settingsHtml,
-    bindSettings: bindSettings, sync: sync, wav: wav, debug: debug,
+    bindSettings: bindSettings, bindGlobal: function () { return true; }, sync: sync, wav: wav, debug: debug,
     supported: supported, hapticSupported: hapticSupported, STYLES: STYLES
   };
 })(typeof window !== 'undefined' ? window : globalThis);
