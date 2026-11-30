@@ -316,3 +316,21 @@ body.face-on .lc-input {
 body.face-on .lumi-composer { background: none; }
 /* 底栏那条 1px 白边在深色背景上会看成一条没清掉的白线 */
 body.lumi-page .v2-dock { border-bottom-color: transparent; }
+
+/* 头像永远在气泡左边：chat.js 生成的 .msg.ai 里 .av 是后插入的，靠 order 归位 */
+.lumi-msgs .msg .av { order: -1; flex: 0 0 auto; }
+.lumi-msgs .msg.me .av { order: 0; }
+
+/* 形象模式下输入栏回到文档流：不再 fixed 压在「开始语音」上，也不会被键盘顶穿 */
+body.face-on .lumi-composer {
+  position: static; left: auto; right: auto; bottom: auto; width: auto;
+  margin: 6px 16px calc(var(--dock-h) + 10px + env(safe-area-inset-bottom, 0px));
+}
+body.face-on .lumi-shell { padding-bottom: 0; }
+body.face-on #faceView { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+body.face-on .lf-stage { flex: 1 1 auto; min-height: 0; }
+
+/* app.css 里老聊天页的 .msg 是纵向 flex，会把头像压到气泡上下；这里强制横排 */
+body.lumi-page .lumi-msgs .msg { flex-direction: row; align-items: flex-end; }
+body.lumi-page .lumi-msgs .msg.me { flex-direction: row-reverse; }
+body.lumi-page .lumi-msgs .msg .bubble { min-width: 0; }

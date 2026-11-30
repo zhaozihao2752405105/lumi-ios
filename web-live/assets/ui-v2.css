@@ -3444,3 +3444,20 @@ body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field{min
 .ui-v2 .v2-rev-grid{margin:2px 0 8px}
 .ui-v2 .v2-rev-foot{margin:2px 2px 0;font-size:12.5px;text-align:center}
 .ui-v2 .v2-rev-foot a{color:#5a5390;text-decoration:none}
+
+/* 练习/复习屏：内容比一屏高时允许内部滚动，否则「下一个词」会被裁掉点不到 */
+body.ui-v2[data-mode="today"] #view[data-screen="study"],
+body.ui-v2[data-mode="review"] #view[data-screen="study"]{
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px));
+}
+body.ui-v2[data-mode="today"] #view[data-screen="study"]::-webkit-scrollbar,
+body.ui-v2[data-mode="review"] #view[data-screen="study"]::-webkit-scrollbar{display:none}
+/* 词卡排版收紧一点：单词更大、例句行距更松、操作按钮区留白充足 */
+body.ui-v2[data-mode="today"] #view[data-screen="study"] .card.tight,
+body.ui-v2[data-mode="review"] #view[data-screen="study"] .card.tight{padding:18px 16px 20px}
+body.ui-v2[data-screen="study"] .word-en{font-size:30px;line-height:1.2;letter-spacing:-.02em}
+body.ui-v2[data-screen="study"] .word-ipa{font-size:13px;color:#7b7f96;margin-top:4px}
+body.ui-v2[data-screen="study"] .word-cn{font-size:16px;line-height:1.6;margin-top:10px;color:#3a3f56}
+body.ui-v2[data-screen="study"] .row.mt16{margin-top:18px}
+body.ui-v2[data-screen="study"] .row .btn.block{min-height:46px;font-size:15px;border-radius:14px}
