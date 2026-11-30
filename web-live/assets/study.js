@@ -175,9 +175,8 @@ window.StudyUI = (function () {
         document.body.classList.add('v2-tight');
         if (overflows()) document.body.classList.add('v2-tight2');
       }
-      if (home.classList.contains('v2-home-next')) {
-        home.toggleAttribute('data-scrollable', home.scrollHeight > home.clientHeight + 1);
-      }
+      // 学习首页始终固定一屏；不再通过 data-scrollable 打开内部滚动。
+      if (home.classList.contains('v2-home-next')) home.removeAttribute('data-scrollable');
     };
     check();
     setTimeout(check, 320);
@@ -290,10 +289,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf10">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf11">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf10">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf11">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -693,7 +692,7 @@ window.StudyUI = (function () {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + iconPaths[key] + '</svg>';
     }
     var h = '<div class="v2-home v2-home-next' + (S.offlineView ? ' v2-home-offline' : '') + '">';
-    h += todayHeading(S.task && S.task.study_date, S.offlineView ? '缓存任务' : (S.cachePreview ? '同步中' : (S.syncError ? '未同步' : '')));
+    // 学习首页不再显示「今日学习 / 学习统计」头部，首屏直接从任务主卡开始。
     if (S.offlineView) {
       var stale = S.cacheDate && S.cacheDate !== todayStr();
       h += '<div class="card v2-offline"><b>离线查看</b><p class="small muted mt8">' + (stale ? '显示 ' + esc(S.cacheDate) + ' 的内容，联网后刷新。' : '显示上次同步的内容，联网后刷新。') + ' 学习记录会先存在本机，联网后自动补交。</p></div>';
