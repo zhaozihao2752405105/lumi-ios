@@ -9,7 +9,7 @@
   var HAS_TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
   var SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
 
-  var P = { active: false, queue: [], i: 0, token: 0, onState: null, retried: false };
+  var P = { active: false, queue: [], i: 0, token: 0, onState: null, retried: false, started: false };
 
   function voicesNow() {
     try { return window.speechSynthesis.getVoices() || []; } catch (e) { return []; }
@@ -110,7 +110,7 @@
     }
     u.rate = item.rate || (wantZh ? 0.82 : 0.76);
     u.pitch = 1;
-    u.onstart = function () { if (token === P.token) emit('start', { index: P.i, total: P.queue.length }); };
+    u.onstart = function () { if (token === P.token) { P.started = true; emit('start', { index: P.i, total: P.queue.length }); } };
     u.onend = function () { next(token); };
     u.onerror = function (ev) {
       if (token !== P.token) return;
@@ -127,7 +127,7 @@
     opts = opts || {};
     if (!HAS_TTS) { emit('error', { code: 'unsupported' }); return false; }
     stop();
-    P.token++; P.queue = buildQueue(text, opts.rate); P.i = 0; P.active = true; P.retried = false;
+    P.token++; P.queue = buildQueue(text, opts.rate); P.i = 0; P.active = true; P.retried = false; P.started = false;
     P.onState = opts.onState || null;
     var ss = window.speechSynthesis;
     try { ss.cancel(); } catch (e) { }
@@ -139,6 +139,8 @@
     // iOS/Edge 首次偶发静音：1.4 秒还没开始就重排一次（这一次仍在手势解锁后）
     setTimeout(function () {
       if (!P.active || token !== P.token || P.retried) return;
+      // 已经出过声就不要重排：重排会把正在读的这句从头再读一遍
+      if (P.started) return;
       if (P.i > 1) return;
       P.retried = true;
       try { ss.cancel(); } catch (e) { }
@@ -146,6 +148,23 @@
       next(token);
     }, 1400);
     return true;
+  }
+
+  // iOS Safari 只在用户手势里首次启动语音合成，之后再调 speak 才有声。
+  // 发送消息是手势，这里先播一个静音空串把引擎解锁，等回复生成完再真正朗读。
+  function primeSpeech() {
+    if (!HAS_TTS) return false;
+    try {
+      var ss = window.speechSynthesis;
+      try { if (ss.paused) ss.resume(); } catch (e) { }
+      var u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.rate = 2;
+      u.pitch = 1;
+      u.lang = 'en-US';
+      ss.speak(u);
+      return true;
+    } catch (e) { return false; }
   }
 
   function stop() {
@@ -1036,6 +1055,7 @@
   window.Voice = {
     ttsSupported: HAS_TTS,
     asrSupported: !!SR,
+    primeSpeech: primeSpeech,
     speak: speak,
     stop: stop,
     speaking: speaking,

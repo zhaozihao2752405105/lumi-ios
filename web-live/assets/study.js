@@ -168,6 +168,8 @@ window.StudyUI = (function () {
       var last = kids[kids.length - 1].getBoundingClientRect();
       return last.bottom > limit;
     };
+    // 首帧骨架不参与收口判定：骨架与最终结构同构，收口只在真实内容渲染时做一次。
+    if (home.classList && home.classList.contains('v2-home-loading')) return;
     var check = function () {
       if (!document.body.contains(home)) return;
       document.body.classList.remove('v2-tight', 'v2-tight2');
@@ -179,8 +181,17 @@ window.StudyUI = (function () {
       if (home.classList.contains('v2-home-next')) home.removeAttribute('data-scrollable');
     };
     check();
-    setTimeout(check, 320);
-    setTimeout(check, 1200);
+    // 之前这里有两档延迟复测（320ms / 1200ms），数据到达后会把 body 上的
+    // .v2-tight/.v2-tight2 再摘掉一次，顶部日期条随之显隐，卡片就整体跳一下。
+    // 现在只在本帧判定一次（rAF 里仍在首次绘制前），后续交给 ResizeObserver 兜底。
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        if (!document.body.contains(home)) return;
+        var cls = document.body.className;
+        check();
+        if (cls === document.body.className) return;
+      });
+    }
     if (window.ResizeObserver) {
       if (home.__fitRO) home.__fitRO.disconnect();
       // 观察器里直接改 class 会让观察器继续收到尺寸变化，浏览器就抛
@@ -230,13 +241,35 @@ window.StudyUI = (function () {
   }
 
   // ---------- 渲染：加载 / 错误 ----------
+  // 复习页首帧：结构与 renderReviewDone 一致（日期条 → 主卡 → 入口格），
+  // 让主卡第一帧就在最终位置，数据到达后只换文字不换骨架。
+  function renderLoadingReview() {
+    var h = '<div class="v2-home v2-review-home v2-review-done v2-home-loading" aria-busy="true">';
+    h += '<section class="v2-dayline"><span class="v2-dayline-date">' + esc(cnDate(todayStr())) + '</span><span class="v2-dayline-link is-skel">学习统计 ›</span></section>';
+    h += '<section class="card v2-hero v2-rev-hero"><div class="v2-hero-head"><div class="hero-txt">';
+    h += '<div class="v2-hero-kicker"><span></span> 复习计划</div>';
+    h += '<h2 class="hero-title">正在同步复习计划</h2>';
+    h += '<div class="hero-sub">正在读取今天的到期单词…</div>';
+    h += '</div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>复习进度</small></div></div>';
+    h += '<div class="v2-hero-actions"><button type="button" class="btn ghost sm" disabled>正在准备…</button></div></section>';
+    h += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
+    h += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
+    h += entryTile('knowledge.html', '待复查知识点', '到期需要回看');
+    h += entryTile('drill.html?from=review', '专项练习', '按弱点集中练');
+    h += entryTile('test.html', '自测与周测', '整组检验');
+    h += '</nav></div>';
+    renderShell(h, 'done');
+  }
+
   function renderLoading() {
     // 首访不空壳：先给真实导航和模块，只有今日计划区在等待数据。
     // 返回用户会优先走同日本地快照，见 startHome()。
+    if (MODE === 'review') { renderLoadingReview(); return; }
     var aiOn = !!(window.APP_CONFIG && window.APP_CONFIG.FEATURES && window.APP_CONFIG.FEATURES.AI_CHAT);
     var ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
     var h = '<div class="v2-home v2-home-next v2-home-loading" aria-busy="true">';
-    h += todayHeading(todayStr(), '正在同步');
+    // 首屏结构必须和 renderTodayHome() 一致：真实内容第一个块就是主卡，
+    // 这里如果再插一行日期标题，数据到达后整块会往上跳 70px。
     h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>新词进度</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     h += '<span class="v2-module v2-module--word"><span class="v2-module-icon">' + ic + '<path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><b>单词</b><small>同步中</small></span>';
@@ -289,10 +322,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf12">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf13">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf12">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf13">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';

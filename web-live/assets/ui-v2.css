@@ -4700,3 +4700,16 @@ body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field sel
   }
   body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
 }
+
+/* ---------- 38. 首帧稳定（切页不再「先靠上再下移」） ---------- */
+/* 入场动画只改透明度：起点终点位置一致，动画结束不再残留 transform。 */
+@keyframes v2-rise{from{opacity:0}to{opacity:1}}
+@keyframes v2-hero-in{from{opacity:0}to{opacity:1}}
+@keyframes v2-ring-in{from{opacity:0}to{opacity:1}}
+/* 收口到最紧一档时不再隐藏日期条：它的显隐是顶部整体位移的元凶。 */
+body.v2-tight2[data-mode="today"] .v2-dayline,
+body.v2-tight2[data-mode="review"] .v2-dayline{display:flex}
+/* 复习页顶部固定从上往下排，剩余空间不参与分配（否则内容高度一变整块平移）。 */
+body.ui-v2[data-mode="review"] #view.app .v2-review-home{justify-content:flex-start}
+body.ui-v2[data-mode="review"] #view.app{overflow-y:auto;overscroll-behavior:contain}
+.v2-home-loading .v2-dayline-link.is-skel{opacity:.45}

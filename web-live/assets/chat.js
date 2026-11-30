@@ -123,6 +123,22 @@
   }
 
   /* ---------- 朗读 / 语音输入（浏览器本机能力，不产生费用） ---------- */
+  /* ---------- 朗读诊断日志 ---------- */
+  // 只在 ?debug=1 或 window.__ttsProbe 为真时往控制台打；同时始终留在 window.__ttsLog 里方便取证
+  var TTS_LOGS = (window.__ttsLog = window.__ttsLog || []);
+  function ttsDbgOn() {
+    try { return !!window.__ttsProbe || /[?&]debug=1\b/.test(location.search); } catch (e) { return false; }
+  }
+  function ttsLog(name, data) {
+    var row = { t: Math.round(performance.now()), evt: name };
+    if (data) for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) row[k] = data[k];
+    TTS_LOGS.push(row);
+    if (TTS_LOGS.length > 80) TTS_LOGS.shift();
+    if (ttsDbgOn()) { try { console.info('[tts]', name, row); } catch (e) {} }
+    return row;
+  }
+  window.__ttsLogRun = false;
+
   function canSpeak() { return !!(window.Voice && Voice.ttsSupported); }
 
   // 统一朗读入口：在线语音可用就走网关（真人音色、中英混读），否则用本机音色
@@ -133,9 +149,16 @@
   function speakAny(text, opts) {
     opts = opts || {};
     // 通话中由 WebRTC 这一路出声，文字回复再叠一遍 TTS 会变成两路同时响（听着就是杂音）
-    if (inLiveCall()) { setVoice('idle'); return null; }
-    if (window.Voice.serverTTSReady()) return Voice.serverSpeak(text, opts);
-    return Voice.speak(text, opts) ? { total: 1 } : null;
+    if (inLiveCall()) { ttsLog('speak.skip', { why: 'livecall' }); setVoice('idle'); return null; }
+    var hasVoice = !!(window.Voice && typeof window.Voice.speak === 'function');
+    var server = false;
+    try { server = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
+    ttsLog('speak.start', { chars: String(text || '').length, channel: server ? 'server' : 'speechSynthesis', ttsSupported: !!canSpeak(), hasVoice: hasVoice });
+    if (server) return Voice.serverSpeak(text, opts);
+    if (!hasVoice) return null;
+    var h = Voice.speak(text, opts) ? { total: 1 } : null;
+    ttsLog('speak.return', { handle: !!h });
+    return h;
   }
 
   function attachSpeak(node, text) {
@@ -152,6 +175,7 @@
       }
       // 手动朗读不受静音影响；仍然只读英文部分，整条中文时退回原文
       var say = speechText(text) || text;
+      ttsLog('manual', { chars: String(text || '').length, spoken: String(say || '').length });
       var h = speakAny(say, {
         rate: 0.92,
         onState: function (st, p) {
@@ -181,7 +205,16 @@
   }
 
   // 朗读用文本；整条都是中文时返回空串（调用方决定退不退回原文）
-  function speechText(text) { return englishOnly(text); }
+  // 朗读用文本：中文回复用中文音色读，英文用英文音色（voice.js 按句按语言切）
+  // 只丢三种东西：代码块、中文括注（解释注释）、链接
+  function speechText(text) {
+    var t = String(text == null ? '' : text);
+    t = t.replace(/```[\s\S]*?```/g, ' ');
+    t = t.replace(/[（(][^（）()]*[）)]/g, function (m) { return /[\u4e00-\u9fff]/.test(m) ? ' ' : m; });
+    t = t.replace(/https?:\/\/\S+/g, ' ');
+    t = t.replace(/[*_#`>]+/g, ' ');
+    return t.replace(/\s+/g, ' ').trim();
+  }
 
   function updateMuteBtn() {
     if (!btnMute) return;
@@ -315,23 +348,47 @@
   // Lumi 回答的语音回复：在线语音失败时退回本机音色，并说明原因
   function speakReply(text) {
     // 生成途中被静音：这条只显示文字（手动「🔊 朗读」不受影响）
-    if (S.muted) { setVoice('idle'); return; }
+    if (S.muted) { ttsLog('auto.skip', { why: 'muted' }); setVoice('idle'); return; }
     // 只读英文：括注里的中文说明整段丢掉；整条没有英文就不出声
     var say = speechText(text);
-    if (!say) { setVoice('idle'); return; }
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    ttsLog('auto.enter', { chars: String(text || '').length, speakable: String(say || '').length });
+    if (!say) { ttsLog('auto.skip', { why: 'no-speakable-text' }); setVoice('idle'); return; }
     setVoice('speaking');
     try { window.VoiceLoop && VoiceLoop.noteSpeakStart(); } catch (e) { }
     armBarge();
+    // 在线语音（网关 TTS）可能返回了但播不出来（额度、被拦、音轨异常）：
+    // 2.5 秒还没有第一句出声就退回本机音色，避免「看到文字听不到声」。
+    var viaServer = false;
+    try { viaServer = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
+    var spoke = false;
+    var watchdog = viaServer ? setTimeout(function () {
+      if (spoke || S.muted) return;
+      ttsLog('auto.fallback', { why: 'no-audio-2.5s' });
+      try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
+      try {
+        Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
+        setVoice('speaking');
+      } catch (e) {}
+    }, 2500) : null;
     speakAny(say, {
       rate: 0.92,
       onState: function (st, p) {
         if (st === 'end') {
+          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
           setVoice('idle');
           try { window.VoiceLoop && VoiceLoop.disarm(); } catch (e) { }
           maybeContinue();
           return;
         }
+        if (st === 'start') {
+          spoke = true;
+          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+          ttsLog('auto.audible', { ms: Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0) });
+          return;
+        }
         if (st !== 'error') return;
+        if (watchdog) { clearTimeout(watchdog); watchdog = null; }
         setVoice('idle');
         var code = (p && p.code) || '';
         if (code === 'blocked') { toast('浏览器拦截了自动播放，点回复下面的「🔊 朗读」听'); return; }
@@ -675,6 +732,10 @@
     if (S.busy) return;
     // 用户点发送就在手势里解锁一次音频，避免手机浏览器把稍后的自动朗读当自动播放拦掉
     if (!S.muted && window.Voice && Voice.primeAudio) { try { Voice.primeAudio(); } catch (e) { } }
+    // iOS Safari：第一次 speechSynthesis 必须在手势里发起，否则回复生成完再读是静音
+    if (!S.muted && window.Voice && Voice.primeSpeech) {
+      try { ttsLog('prime', { ok: Voice.primeSpeech() }); } catch (e) { ttsLog('prime', { ok: false, err: String(e && e.message || e) }); }
+    }
     var text = (inp.value || '').trim();
     if (!text) return;
     if (text.length > 1200) { text = text.slice(0, 1200); toast('单条最多 1200 字，已截断'); }
@@ -700,6 +761,11 @@
     S.voiceTurn = false;
     if (!voiceAsk) S.contArmed = false;
     var wantSpeech = !S.muted && (voiceAsk || !!S.autoRead);
+    ttsLog('send', {
+      muted: !!S.muted, autoRead: !!S.autoRead, voiceAsk: voiceAsk, wantSpeech: wantSpeech,
+      lsAutoRead: (function () { try { return localStorage.getItem('lumi_autoread'); } catch (e) { return 'n/a'; } })(),
+      lsMuted: (function () { try { return localStorage.getItem('lumi_read_muted'); } catch (e) { return 'n/a'; } })()
+    });
     var speakStream = null, speakStarted = false, speakFailed = false;
     try { await ensureSession(); }
     catch (e) {
@@ -798,6 +864,7 @@
           if (dbg && m && m.meta && m.meta.billing) bits.push(m.meta.billing === 'settled' ? '已结算' : m.meta.billing);
           node.meta.textContent = bits.join(' · ');
           attachSpeak(node, acc);
+          ttsLog('done', { chars: acc.length, wantSpeech: wantSpeech, english: String(speechText(acc) || '').length });
           if (speakStream) {
             speakStream.end();
             // 流式首句还没出声就失败：退回整段朗读（有本机音色兜底），避免「只看到文字没声音」
