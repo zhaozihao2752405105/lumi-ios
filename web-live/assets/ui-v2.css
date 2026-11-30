@@ -4642,7 +4642,7 @@ body.ui-v2 .dr-empty-act .btn{flex:1 1 140px;min-height:42px;display:inline-flex
 /* 这张卡是首页的主要入口，藏掉之后用户点不到里面的条目；
    改成保留卡片、让这一列可滚动，极端小屏也拿得到入口。 */
 body.ui-v2.v2-tight2[data-mode="today"] #view .v2-home-next .v2-adapt{display:block !important}
-body.ui-v2.v2-tight2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next{overflow-y:auto !important;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:calc(var(--lumi-dock-h,54px) + 16px + env(safe-area-inset-bottom,0px))}
+/* 学习首页保持一屏锁定：卡片可见（display:block），但页面本身不滚（用户明确要求不能上下滑） */
 /* ================= §36 我的页：字号 / 卡片高度 / 底栏指示线 ================ */
 /* iOS Safari 聚焦 input/select 时，字号 <16px 会自动放大页面 */
 body.ui-v2[data-mode="settings"] input,
@@ -4723,3 +4723,11 @@ body.v2-tight2[data-mode="review"] .v2-dayline{display:flex}
 body.ui-v2[data-mode="review"] #view.app .v2-review-home{justify-content:flex-start}
 body.ui-v2[data-mode="review"] #view.app{overflow-y:auto;overscroll-behavior:contain}
 .v2-home-loading .v2-dayline-link.is-skel{opacity:.45}
+
+/* §39 一屏页锁定兜底（2026-11-30 真机反馈：学习页仍能上下滑） */
+body.ui-v2[data-mode="today"] #view.app[data-screen="home"],
+body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next{
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+}

@@ -12,13 +12,32 @@
   var root = document.documentElement;
   root.classList.add('native-app');
 
+  // 设置页永远是长页面（语言偏好 + 学习难度 + 目标 + 退出），不能被一屏锁定
+  function mustScroll() {
+    var mode = document.body.getAttribute('data-mode') || '';
+    return mode === 'settings' || mode === 'words' || mode === 'write';
+  }
+  function measure() {
+    // 先临时解锁再量：body 一旦 overflow:hidden，scrollHeight 会被裁到视口高度，
+    // 之前就是因此「一旦锁上就永远认为一屏」，我的页被锁死滚不动。
+    var hadFit = root.classList.contains('fit-screen');
+    var prevOverflow = document.body.style.overflow;
+    if (hadFit) root.classList.remove('fit-screen');
+    document.body.style.overflow = '';
+    var h = Math.max(root.scrollHeight, document.body.scrollHeight);
+    // 读一次布局属性强制 reflow，让上面的解锁生效
+    void document.body.offsetHeight;
+    document.body.style.overflow = prevOverflow;
+    if (hadFit) root.classList.add('fit-screen');
+    return h;
+  }
   function fitsOneScreen() {
     // 容差 8px：安全区/亚像素会多出几像素，容差太小会导致「本该一屏却仍能滑」
-    return root.scrollHeight <= window.innerHeight + 8;
+    return measure() <= window.innerHeight + 8;
   }
   function apply() {
     try {
-      var fit = fitsOneScreen();
+      var fit = !mustScroll() && fitsOneScreen();
       root.classList.toggle('fit-screen', fit);
       // 一屏时把滚动容器也锁住（部分页面滚动发生在 body 或 .ui-v2 上）
       if (fit) {

@@ -362,15 +362,25 @@
     var viaServer = false;
     try { viaServer = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
     var spoke = false;
-    var watchdog = viaServer ? setTimeout(function () {
-      if (spoke || S.muted) return;
-      ttsLog('auto.fallback', { why: 'no-audio-2.5s' });
-      try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
-      try {
-        Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
-        setVoice('speaking');
-      } catch (e) {}
-    }, 2500) : null;
+    var watchdog = null;
+    function armWatchdog(ms) {
+      if (!viaServer) return;
+      watchdog = setTimeout(function tick() {
+        if (spoke || S.muted) return;
+        // 云端合成还在路上（移动网络首句常要 1–3 秒）时不退回本机音色：
+        // 否则用户听到的是苹果机械音，还多等一轮，比直接等云端更差。
+        var busy = false;
+        try { busy = !!(window.Voice && Voice.serverPending && Voice.serverPending()); } catch (e) {}
+        if (busy) { watchdog = 0; armWatchdog(2500); return; }
+        ttsLog('auto.fallback', { why: 'no-audio-timeout' });
+        try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
+        try {
+          Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
+          setVoice('speaking');
+        } catch (e) {}
+      }, ms);
+    }
+    armWatchdog(3500);
     speakAny(say, {
       rate: 0.92,
       onState: function (st, p) {

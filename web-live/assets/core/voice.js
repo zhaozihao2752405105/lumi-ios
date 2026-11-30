@@ -234,7 +234,7 @@
   /* ---------- 服务端语音（付费：走网关鉴权/限流/预算，Key 不进前端） ---------- */
   var HAS_AUDIO = typeof window !== 'undefined' && typeof window.Audio === 'function';
   var BT = String.fromCharCode(96);
-  var A = { token: 0, el: null, onState: null, q: [], i: 0, t0: 0,
+  var A = { token: 0, el: null, onState: null, q: [], i: 0, t0: 0, pending: 0,
     stats: { asrMs: 0, asrSeconds: 0, asrCost: 0, ttsMs: 0, ttsChunks: 0, ttsCost: 0, lastError: '' } };
   var TTS_CACHE = {}, TTS_ORDER = [], TTS_MAX = 16;
   // 服务端语音灰度：初始一律关闭，登录后由 initServerAccess() 向服务端确认。
@@ -261,6 +261,7 @@
     });
     return ACCESS.p;
   }
+  function serverPending() { return A.pending > 0 || !!A.el; }
   function serverTTSReady() { return featOn() && ACCESS.on && HAS_AUDIO && !!(window.DB && window.DB.aiInvoke); }
   function serverASRReady() {
     return featOn() && ACCESS.on && !!(window.DB && window.DB.aiInvoke) &&
@@ -453,6 +454,7 @@
       A.token++;
       emitA('error', { code: 'timeout' });
     }, 40000);
+    A.pending++;
     window.DB.aiInvoke('tts', { text: say, voice: 'loongbella_v3.1', format: 'mp3' }, newRid()).then(function (r) {
       if (token !== A.token) return;
       var body = (r && r.body) || {};
@@ -481,6 +483,8 @@
       playChunk(url, token);
     }).catch(function (e) {
       if (token === A.token) emitA('error', { code: 'network', message: String((e && e.message) || e) });
+    }).then(function () {
+      A.pending = Math.max(0, A.pending - 1);
     });
   }
 
