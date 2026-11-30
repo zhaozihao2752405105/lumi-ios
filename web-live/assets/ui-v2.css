@@ -3631,3 +3631,39 @@ body.ui-v2[data-mode="test"] .app{overscroll-behavior-y:contain}
 @supports (overscroll-behavior-y: none){
   html, body{overscroll-behavior-y:none}
 }
+
+/* 学习页的进度环与文字统一成复习页那一套（图标尺寸、数字字号、标签字号与颜色一致） */
+body.ui-v2[data-mode="today"] .v2-hero-head,
+body.ui-v2[data-mode="review"] .v2-hero-head{align-items:center;gap:12px;flex-wrap:nowrap;overflow:visible}
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb{width:auto;height:auto;min-width:0;flex:0 0 auto}
+body.v2-tight[data-mode="today"] .v2-progress-orb,
+body.v2-tight2[data-mode="today"] .v2-progress-orb{width:auto;height:auto;min-width:0}
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb .ring,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring{width:58px;height:58px;flex-basis:58px}
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb .ring span,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring span{font-size:21px;font-weight:750;color:#50458e;letter-spacing:-.045em}
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb small,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb small{font-size:11px;font-weight:600;color:#504d70;line-height:1.3;margin-top:1px;white-space:nowrap}
+body.v2-tight[data-mode="today"] .v2-hero .v2-progress-orb .ring,
+body.v2-tight2[data-mode="today"] .v2-hero .v2-progress-orb .ring{width:58px;height:58px;flex-basis:58px}
+
+/* 短屏收紧：一档先收掉与 hero-sub 重复的四项统计，二档再压模块与横条，保证底栏不遮内容 */
+body.v2-tight[data-mode="today"] .v2-hero .v2-hero-stats{display:none}
+body.v2-tight[data-mode="today"] .v2-module{min-height:78px}
+body.v2-tight[data-mode="today"] .v2-linkrow{min-height:46px}
+body.v2-tight[data-mode="today"] .v2-today-line{padding:10px 13px;font-size:13px}
+body.v2-tight2[data-mode="today"] .v2-hero{padding:10px 13px}
+body.v2-tight2[data-mode="today"] .v2-hero .hero-sub{display:none}
+body.v2-tight2[data-mode="today"] .v2-module{min-height:70px;padding:6px 2px}
+body.v2-tight2[data-mode="today"] .v2-module .v2-module-icon{width:26px;height:26px}
+body.v2-tight2[data-mode="today"] .v2-linkrow{min-height:44px}
+body.v2-tight2[data-mode="today"] .v2-today-line{padding:8px 12px;font-size:12.5px}
+body.v2-tight2[data-mode="today"] .v2-hero-actions{margin-top:8px}
+body.v2-tight2[data-mode="today"] .v2-hero-actions .btn{min-height:36px;font-size:13px}
+
+/* 五格学习模块不要用 overflow:hidden 裁内容（icon+标题+副标会差 5px），靠 min-height 撑住 */
+body.ui-v2[data-mode="today"] .v2-module,
+body.ui-v2[data-mode="review"] .v2-module{overflow:visible;min-height:92px;padding:11px 2px 10px}
+body.v2-tight[data-mode="today"] .v2-module{min-height:84px;padding:9px 2px 8px}
+body.v2-tight2[data-mode="today"] .v2-module{min-height:76px;padding:7px 2px 6px}

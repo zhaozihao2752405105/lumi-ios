@@ -154,12 +154,24 @@ window.StudyUI = (function () {
     var home = document.querySelector('.v2-home-next, .v2-review-home');
     document.body.classList.remove('v2-tight');
     if (!home) return;
+    // 判定标准用「最后一块可见内容的底边是否越过浮层底栏」，比 scrollHeight 差值可靠：
+    // .v2-home-next 是 flex 列且带底部留白，scrollHeight 常常假阳性，导致明明有空位还压到最紧档。
+    var overflows = function () {
+      var dock = document.querySelector('.v2-dock');
+      var limit = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 6;
+      var kids = Array.prototype.slice.call(home.children).filter(function (el) {
+        return el && !el.hidden && el.getBoundingClientRect().height > 2;
+      });
+      if (!kids.length) return false;
+      var last = kids[kids.length - 1].getBoundingClientRect();
+      return last.bottom > limit;
+    };
     var check = function () {
       if (!document.body.contains(home)) return;
       document.body.classList.remove('v2-tight', 'v2-tight2');
-      if (home.scrollHeight - home.clientHeight > 2) {
+      if (overflows()) {
         document.body.classList.add('v2-tight');
-        if (home.scrollHeight - home.clientHeight > 2) document.body.classList.add('v2-tight2');
+        if (overflows()) document.body.classList.add('v2-tight2');
       }
     };
     check();
@@ -220,7 +232,7 @@ window.StudyUI = (function () {
     var ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
     var h = '<div class="v2-home v2-home-next v2-home-loading" aria-busy="true">';
     h += '<section class="v2-welcome v2-welcome-new"><div class="v2-welcome-copy"><div class="v2-welcome-date">' + esc(cnDate(todayStr())) + ' · 正在同步</div><h1>欢迎回来。</h1><p>今天想学什么？内容马上就到。</p></div><div class="v2-welcome-orb" aria-hidden="true"><span>L</span></div></section>';
-    h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>' + (targetShort() || '新词进度') + '</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
+    h += '<section class="card v2-hero v2-hero-skel"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title">正在同步今日计划</h2><div class="hero-sub">学习模块可以先打开</div></div><div class="v2-progress-orb"><div class="ring" style="--p:0"><span>…</span></div><small>新词进度</small></div></div><div class="v2-hero-actions"><button type="button" class="btn block" disabled>正在准备…</button></div></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
     h += '<span class="v2-module v2-module--word"><span class="v2-module-icon">' + ic + '<path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span><b>单词</b><small>同步中</small></span>';
     [['grammar','语法','规则','<path d="M4 5h16M4 10h10M4 15h7M4 20h6"/><path d="m14 17 3 3 4-6"/>'],
@@ -267,10 +279,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf2">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf3">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf2">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf3">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -666,7 +678,7 @@ window.StudyUI = (function () {
     }
     h += '<section class="card v2-hero" id="today-word" aria-labelledby="v2-word-title"><div class="v2-hero-head"><div class="hero-txt"><div class="v2-hero-kicker"><span></span> 单词计划</div><h2 class="hero-title" id="v2-word-title">' + (canStart ? '今日新词' : (p.total === 0 ? '暂无待学新词' : (p.skipped === p.total ? '本轮新词已跳过' : (p.skipped ? '本轮新词学习结束' : '今日新词已完成')))) + '</h2>';
     h += '<div class="hero-sub">已完成 <b>' + p.done + ' / ' + p.total + '</b> 个' + (canStart ? ' · 剩余 ' + S.queue.length + ' 个' : '') + (p.skipped ? ' · 已掌握 ' + p.skipped + ' 个' : '') + '</div></div>';
-    h += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="新词完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>' + (targetShort() || '新词进度') + '</small></div></div>';
+    h += '<div class="v2-progress-orb"><div class="ring" style="--p:' + p.pct + '" role="img" aria-label="新词完成率 ' + p.pct + '%"><span' + (p.total && p.pct >= 100 ? ' class="ring-sm"' : '') + '>' + (p.total ? p.pct + '%' : '—') + '</span></div><small>新词进度</small></div></div>';
     h += '<div class="v2-hero-actions">';
     if (canStart) h += '<button type="button" class="btn block" data-act="start">' + (p.done + p.skipped > 0 ? '继续学习' : '开始学习') + '<span aria-hidden="true">›</span></button>';
     else h += '<a class="btn block" href="lesson.html">继续其他课程<span aria-hidden="true">›</span></a><button type="button" class="btn ghost sm v2-refresh" data-act="reload">刷新任务</button>';
@@ -682,7 +694,8 @@ window.StudyUI = (function () {
     h += '</section>';
     h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
-    h += (canStart ? '<button type="button" class="v2-module v2-module--word" data-act="start">' : '<a class="v2-module v2-module--word" href="#today-word">') + '<span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>词汇</small>' + (canStart ? '</button>' : '</a>');
+    var wordHref = rev.length ? 'review.html' : 'lesson.html?module=words';
+    h += (canStart ? '<button type="button" class="v2-module v2-module--word" data-act="start">' : '<a class="v2-module v2-module--word" href="' + wordHref + '">') + '<span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>词汇</small>' + (canStart ? '</button>' : '</a>');
     [['grammar','语法','规则'],['listening','听力','听懂'],['reading','阅读','理解'],['speaking','口语','表达']].forEach(function (m) {
       h += '<a class="v2-module v2-module--' + m[0] + '" href="lesson.html?module=' + m[0] + '"><span class="v2-module-icon">' + ico(m[0]) + '</span><b>' + m[1] + '</b><small>' + m[2] + '</small></a>';
     });
@@ -1559,13 +1572,22 @@ window.StudyUI = (function () {
   }
 
   function startSession() {
+    // 自愈：上一次 start 如果因为网络中断停在半路，S.busy/S.starting 会一直卡住，
+    // 表现就是「点单词只有音效、页面进不去」。超过 8 秒视为僵死，清掉重试。
+    if (S.busy && S.starting && S.busyAt && Date.now() - S.busyAt > 8000) {
+      S.busy = false;
+      S.starting = false;
+      S.busyAt = 0;
+    }
     if (S.busy) return;
     S.busy = true;
     S.starting = true;
+    S.busyAt = Date.now();
     setAuto(true);    // 用户点了「开始学习」：此刻起回前台允许恢复/重建会话
     window.Learn.Session.start().then(function (res) {
       S.busy = false;
       S.starting = false;
+      S.busyAt = 0;
       if (!res) {
         setAuto(false);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) { startOfflineStudy(); return; }
@@ -1586,6 +1608,7 @@ window.StudyUI = (function () {
     }).catch(function (e) {
       S.busy = false;
       S.starting = false;
+      S.busyAt = 0;
       setAuto(false);
       toast('启动学习失败：' + ((e && e.message) || e), 5000);
     });
