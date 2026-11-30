@@ -38,5 +38,5 @@ window.APP_CONFIG = {
   },
 
   // 每日学习量由词书中心的用户偏好及服务端任务规则决定，不设固定时长。
-  APP_VERSION: 'v52.99.66'
+  APP_VERSION: 'v52.99.67'
 };

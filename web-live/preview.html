@@ -93,7 +93,7 @@
 <main class="pv-main">
   <div class="pv-stage">
     <div class="pv-device">
-      <iframe id="pvFrame" src="today.html?mock=1" title="Lumi 页面预览"></iframe>
+      <iframe id="pvFrame" src="today.html?mock=1" title="Lumi 页面预览" allow="microphone; autoplay; camera; clipboard-write; fullscreen"></iframe>
     </div>
   </div>
 
@@ -144,11 +144,20 @@
       }
     },
     adaptive_plan: { ok: true, ready: true, items: [
-      { title: '冠词 a / an', kp_count: 11 },
-      { title: '一般现在时第三人称', kp_count: 6 },
-      { title: '介词 in / on / at', kp_count: 4 }
+      { title: '冠词 a / an', module: 'words', action: 'drill', kp: 'article_a_an', level: 4, est_minutes: 6, due: true, reason: '11 个知识点待复查' },
+      { title: '一般现在时第三人称', module: 'words', action: 'drill', kp: 'third_person_s', level: 3, est_minutes: 5, due: false, reason: '近 30 天错了 6 次' },
+      { title: '介词 in / on / at', module: 'words', action: 'drill', kp: 'preposition_in_on_at', level: 3, est_minutes: 5, due: false, reason: '写作里出现过 4 次' }
     ] },
-    kp_due: { ok: true, count: 3 },
+    kp_due: { ok: true, count: 3, items: [
+      { code: 'article_a_an', name: '冠词 a / an', module: 'words', state: 'learning', due: true, use_bad: 7, use_ok: 2, streak: 1, rule: '辅音音素前用 a，元音音素前用 an', example: 'an apple / a book' },
+      { code: 'third_person_s', name: '一般现在时第三人称', module: 'words', state: 'reviewing', due: false, use_bad: 5, use_ok: 3, streak: 2, rule: '主语是第三人称单数时动词加 -s', example: 'She likes tea.' },
+      { code: 'preposition_in_on_at', name: '介词 in / on / at', module: 'words', state: 'new', due: false, use_bad: 3, use_ok: 0, streak: 0, rule: 'in 用在大范围，on 用于表面或日期，at 用于点', example: 'at 7pm on Monday in July' }
+    ] },
+    kp_list: { ok: true, items: [
+      { code: 'article_a_an', name: '冠词 a / an', module: 'words', state: 'learning', due: true, use_bad: 7, use_ok: 2, streak: 1 },
+      { code: 'third_person_s', name: '一般现在时第三人称', module: 'words', state: 'reviewing', due: false, use_bad: 5, use_ok: 3, streak: 2 },
+      { code: 'preposition_in_on_at', name: '介词 in / on / at', module: 'words', state: 'new', due: false, use_bad: 3, use_ok: 0, streak: 0 }
+    ] },
     plan_today: { ok: true, items: [] },
     kp_candidates_db: { ok: true, items: [] },
     log_writing_session: { ok: true },

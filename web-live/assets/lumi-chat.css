@@ -61,7 +61,10 @@ body.face-on .lumi-shell { padding-bottom: calc(var(--dock-h) + 62px + env(safe-
   border-color: rgba(120, 150, 220, .5); color: #35507f;
 }
 .lh-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-.lh-actions .icon-btn { width: 36px; height: 36px; }
+/* 静音按钮：与旁边两个图标按钮同尺寸，只影响自己 */
+#btnMute { width: 34px; height: 34px; display: inline-grid; place-items: center; font-size: 16px; line-height: 1; }
+/* 🔇 时压暗，别抢视觉 */
+#btnMute.off { opacity: .5; }
 
 /* ---------- 偏好胶囊 ---------- */
 .lumi-prefs {

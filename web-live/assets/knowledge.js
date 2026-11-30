@@ -40,7 +40,7 @@
     if (it.due) meta.push('已到期');
     if (meta.length) parts.push('<div class="kp-meta">' + meta.join(' · ') + '</div>');
     // 到期项只有一个「做题检验」入口：答对了才算复查通过；想先放着就手动点跳过
-    var drillHref = 'drill.html?kp=' + encodeURIComponent(it.code);
+    var drillHref = 'drill.html?from=knowledge&kp=' + encodeURIComponent(it.code);
     parts.push('<div class="kp-acts">');
     if (it.due) {
       parts.push('<a class="btn sm" href="' + drillHref + '">做题检验</a>');

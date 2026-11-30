@@ -11,9 +11,15 @@
  * onCaption('me'|'lumi', text) 只在拿到整句时回调；onDraft(text) 给实时草稿。
  */
 (function () {
-  var CFG = (window.CONFIG || {});
-  var SUPABASE = window.SUPABASE_URL || CFG.SUPABASE_URL || '';
-  var ENDPOINT = SUPABASE + '/functions/v1/a4-webrtc';
+  // 配置在 config.js 里挂成 window.APP_CONFIG（历史代码读的是 window.CONFIG，读不到 → 一直判定为不支持）。
+  // 这里改成运行时取，页面先加载引擎、后加载配置也能拿到。
+  function cfg() {
+    return window.APP_CONFIG || window.CONFIG || {};
+  }
+  function supabaseUrl() {
+    try { return String(window.SUPABASE_URL || cfg().SUPABASE_URL || ''); } catch (e) { return ''; }
+  }
+  function endpoint() { return supabaseUrl() + '/functions/v1/a4-webrtc'; }
 
   var MAX_SECONDS = 600;
   var S = {
@@ -100,14 +106,23 @@
     return null;
   }
   function support() {
+    var db = !!supabaseUrl();
+    var rtc = !!window.RTCPeerConnection;
+    var gum = getGum();
     return {
-      ok: !!(SUPABASE && window.RTCPeerConnection && getGum()),
-      md: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-      rtc: !!window.RTCPeerConnection,
+      ok: !!(db && rtc && gum),
+      db: db, md: !!gum, rtc: rtc,
       secure: !!window.isSecureContext,
       proto: (location.protocol || '').replace(':', '') || '?',
       origin: location.origin
     };
+  }
+  // getUserMedia 的真实失败原因（err.name / err.message），给界面显示用
+  function micErrText(err) {
+    if (!err) return '未知错误';
+    var name = String(err.name || '');
+    var msg = String(err.message || '');
+    return name ? (name + (msg ? '：' + msg : '')) : (msg || '未知错误');
   }
 
   async function token() {
@@ -284,7 +299,7 @@
     var waits = [1200, 1800, 2500];
     var attempt = 0;
     for (;;) {
-      var r = await netFetch(ENDPOINT + '?requestId=' + encodeURIComponent(S.lease), {
+      var r = await netFetch(endpoint() + '?requestId=' + encodeURIComponent(S.lease), {
         method: 'POST',
         headers: { 'Content-Type': 'application/sdp', Authorization: 'Bearer ' + jwt },
         body: sdpBody
@@ -301,7 +316,7 @@
       if (!S.lease) return;
       var lease = S.lease;
       token().then(function (jwt) {
-        return netFetch(ENDPOINT + '?action=renew', {
+        return netFetch(endpoint() + '?action=renew', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
           body: JSON.stringify({ leaseId: lease })
@@ -326,7 +341,7 @@
     stopRenew();
     teardown(false);
     token().then(function (jwt) {
-      return netFetch(ENDPOINT + '?action=abort', {
+      return netFetch(endpoint() + '?action=abort', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
         body: JSON.stringify({ leaseId: lease })
@@ -352,7 +367,11 @@
     if (opts.instructions) S.hooks.instructions = opts.instructions;
     ['onStatus', 'onCaption', 'onDraft', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
-    if (!SUPABASE) throw new Error('no_supabase');
+    if (!supabaseUrl()) {
+      var e0 = new Error('no_supabase');
+      e0.detail = 'config.SUPABASE_URL 为空';
+      throw e0;
+    }
     S.starting = true; S.closing = false; S.reconnects = 0; NET.last = '';
     hook('onStatus', '正在连接…', 'connecting');
     var gum = getGum();
@@ -377,7 +396,14 @@
       mic = await micP;
     } catch (err) {
       S.starting = false;
-      throw err;
+      try { if (mic && mic.getTracks) mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+      var wrapped = err instanceof Error ? err : new Error('mic_failed');
+      if (!/^mic_timeout$/.test(wrapped.message)) {
+        wrapped.detail = micErrText(err);
+        // 统一带 name，界面按类型给中文提示
+        if (!wrapped.name || wrapped.name === 'Error') wrapped.name = String((err && err.name) || 'Error');
+      }
+      throw wrapped;
     }
     S.mic = mic;
     try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(mic); } catch (e2) {}
@@ -445,10 +471,10 @@
     var lease = S.lease;
     S.lease = null;
     teardown(false);
-    if (settleNow !== false && lease && SUPABASE) {
+    if (settleNow !== false && lease && supabaseUrl()) {
       try {
         var jwt = await token();
-        await netFetch(ENDPOINT + '?action=settle', {
+        await netFetch(endpoint() + '?action=settle', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt },
           body: JSON.stringify({ leaseId: lease })
@@ -462,6 +488,7 @@
   window.LumiVoice = {
     supported: function () { return support().ok; },
     support: support,
+    micErrText: micErrText,
     start: start,
     stop: stop,
     running: function () { return !!(S.pc && (S.starting || S.connected)); },

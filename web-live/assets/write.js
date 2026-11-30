@@ -144,7 +144,7 @@
         ie_ei_order: 'ie / ei 顺序' };
       function kpLink(code) {
         var nm = kpName[code] || code;
-        return '<a href="drill.html?kp=' + encodeURIComponent(code) + '">' + nm + '</a>';
+        return '<a href="drill.html?from=write&kp=' + encodeURIComponent(code) + '">' + nm + '</a>';
       }
       var okList = [], badList = [], softList = [], softNote = '';
       (S.kp.evidence || []).forEach(function (x) {

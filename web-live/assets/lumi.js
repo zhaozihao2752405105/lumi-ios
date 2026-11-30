@@ -199,7 +199,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf11';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf12';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -217,7 +217,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf11';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf12';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -239,11 +239,105 @@
     if (hint && callState === 'idle' && !hint.textContent) hint.textContent = '';
   }
 
+  function appendHint(text) {
+    var h = el('lfHint');
+    if (!h) return;
+    h.textContent = (h.textContent ? h.textContent + ' ' : '') + (text || '');
+    h.classList.add('err');
+  }
+
   function setHint(text, isErr) {
     var h = el('lfHint');
     if (!h) return;
     h.textContent = text || '';
     h.classList.toggle('err', !!isErr);
+  }
+
+  // 内置浏览器（微信/QQ/夸克/UC…）往往直接不给麦克风，先认出来
+  function inAppBrowser() {
+    var ua = navigator.userAgent || '';
+    if (/MicroMessenger|WeChat/i.test(ua)) return '微信';
+    if (/\bQQ\/|QQBrowser|MQQBrowser/i.test(ua)) return 'QQ';
+    if (/Quark/i.test(ua)) return '夸克';
+    if (/UCBrowser|UCWEB/i.test(ua)) return 'UC';
+    if (/Weibo/i.test(ua)) return '微博';
+    if (/AlipayClient/i.test(ua)) return '支付宝';
+    if (/DingTalk/i.test(ua)) return '钉钉';
+    if (/aweme|BytedanceWebview|NewsArticle/i.test(ua)) return '抖音/头条';
+    if (/baiduboxapp/i.test(ua)) return '百度';
+    return '';
+  }
+  function micErrName(err) {
+    var n = String((err && err.name) || '');
+    if (n && n !== 'Error') return n;
+    return String((err && err.message) || '');
+  }
+  // 把 getUserMedia 的真实错误翻成能照着做的中文提示（原始 name：message 一并显示）
+  function micErrHint(err) {
+    var name = micErrName(err);
+    var detail = (window.LumiVoice && LumiVoice.micErrText) ? LumiVoice.micErrText(err) : name;
+    var tip;
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      tip = '麦克风被拒绝（' + detail + '）。iPhone：设置 → Safari 浏览器 → 麦克风 → 允许；或点地址栏左侧 aA → 网站设置 → 麦克风 允许。安卓 Chrome：点地址栏锁形图标 → 权限 → 麦克风 允许。';
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      tip = '没有检测到麦克风（' + detail + '）。接好耳机麦克风，或在系统设置里确认有可用的麦克风设备。';
+    } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+      tip = '麦克风被其他应用占用（' + detail + '）。关掉正在录音的应用或另一个语音标签页，再点重试。';
+    } else if (name === 'SecurityError') {
+      tip = '页面被限制使用麦克风（' + detail + '）。需要用 https 或 localhost 打开页面。';
+    } else if (name === 'no_mediadevices') {
+      tip = '这个页面拿不到麦克风接口（' + detail + '）。iOS 应用内页面要用 https 才给麦克风。';
+    } else if (name === 'no_supabase') {
+      tip = '语音后端地址没读到（' + detail + '），刷新页面再试。';
+    } else if (name === 'mic_timeout') {
+      tip = '没等到麦克风授权（' + detail + '），检查系统权限后再点一次。';
+    } else if (name === 'login_required') {
+      tip = '登录已过期，重新登录后再试。';
+    } else {
+      tip = '连接失败：' + (detail || '未知原因') + '，点一下再试。';
+    }
+    var app = inAppBrowser();
+    if (app) tip += '（当前是' + app + '内置浏览器，麦克风常被限制，建议在 Safari 或 Chrome 打开）';
+    return tip;
+  }
+  var dictating = false;
+  // getUserMedia 走不通时退到浏览器自带语音识别，结果直接填进输入框
+  function dictationFallback() {
+    var V = window.Voice;
+    var inp = el('inp') || document.getElementById('inp');
+    if (!inp) return;
+    var app = inAppBrowser();
+    if (app) { appendHint('请用 Safari 或 Chrome 打开；也可以直接用键盘打字。'); return; }
+    var canAsr = !!V && (typeof V.asrSupported === 'function' ? V.asrSupported() : !!V.asrSupported);
+    if (!canAsr || typeof V.listen !== 'function') {
+      appendHint('麦克风打不开，浏览器语音识别也不可用；可以点输入框右侧的麦克风键，或用手机键盘上的话筒键输入。');
+      return;
+    }
+    if (dictating) return;
+    dictating = true;
+    var base = (inp.value || '').trim();
+    function reset() { dictating = false; }
+    var h = null, said = false;
+    try {
+      h = V.listen({
+        lang: 'en-US',
+        onStart: function () { appendHint('实时通话用不了，已改用语音识别：说完会自动填进输入框。'); },
+        onPartial: function (t) { inp.value = base ? base + ' ' + t : t; },
+        onEnd: function (t) {
+          reset();
+          if (t) inp.value = base ? base + ' ' + t : t;
+          try { inp.focus(); } catch (e) {}
+          appendHint('识别结果在输入框里，确认后点发送。');
+        },
+        onError: function (code) {
+          reset();
+          var why = code === 'cancelled' ? '语音识别没有获得许可' : ('语音识别也用不了（' + code + '）');
+          said = true;
+          appendHint(why + '：可以直接打字，或用手机键盘上的话筒键输入。');
+        }
+      });
+    } catch (e) { reset(); appendHint('语音识别启动失败：直接打字，或用手机键盘上的话筒键输入。'); return; }
+    if (!h && !said) appendHint('语音识别没能启动：可以直接打字，或用手机键盘上的话筒键输入。');
   }
 
   function setDraft(text) {
@@ -310,7 +404,15 @@
     if (!window.LumiVoice) { setHint('语音引擎没加载成功，刷新页面再试。', true); return; }
     if (!LumiVoice.supported()) {
       var sp = LumiVoice.support ? LumiVoice.support() : {};
-      setHint('这个环境拿不到麦克风：协议 ' + (sp.proto || '?') + ' · 安全上下文 ' + (sp.secure ? '是' : '不是') + ' · mediaDevices ' + (sp.md ? '有' : '没有') + (sp.md ? '' : '（iOS 应用内页面要用 https 才给麦克风）'), true);
+      var miss = [];
+      if (!sp.db) miss.push('后端地址（config.SUPABASE_URL）');
+      if (!sp.rtc) miss.push('WebRTC');
+      if (!sp.md) miss.push('麦克风接口');
+      var t0 = '语音通话起不来：缺 ' + (miss.join(' / ') || '未知能力') +
+        '（协议 ' + (sp.proto || '?') + ' · 安全上下文 ' + (sp.secure ? '是' : '不是') + '）';
+      var app0 = inAppBrowser();
+      if (app0) t0 += '。当前是' + app0 + '内置浏览器，请用 Safari 或 Chrome 打开。';
+      setHint(t0, true);
       return;
     }
     callState = 'connecting';
@@ -347,16 +449,12 @@
     } catch (err) {
       callState = 'idle';
       paintTalk();
-      var code = (err && err.message) || '';
-      var msg;
-      if (code === 'login_required') msg = '登录已过期，重新登录后再试。';
-      else if (code === 'no_mediadevices') msg = '这个页面拿不到麦克风接口，没法通话。';
-      else if (code === 'mic_timeout') msg = '没等到麦克风授权，检查一下系统权限再点一次。';
-      else if (code === 'NotAllowedError' || code === 'SecurityError') msg = '麦克风被拒绝了，允许之后再点「重试」。';
-      else if (err && err.detail) msg = '连接失败：' + err.detail;
-      else msg = '连接失败：' + (code || '未知原因') + '，点一下再试。';
-      setHint(msg, true);
+      var nm = micErrName(err);
+      setHint(micErrHint(err), true);
       setDraft('');
+      if (/^(NotAllowedError|PermissionDeniedError|NotFoundError|DevicesNotFoundError|NotReadableError|TrackStartError|SecurityError|no_mediadevices|mic_timeout)$/.test(nm)) {
+        dictationFallback();
+      }
     }
   }
 
@@ -386,6 +484,8 @@
       toggleCall();
     });
     // 普通聊天里点「语音」：直接开同一个通话，画面不动
+    var app = inAppBrowser();
+    if (app) setHint('当前是' + app + '内置浏览器，麦克风常被系统限制；语音请在 Safari 或 Chrome 里打开，打字不受影响。', true);
     paintTalk();
   }
 

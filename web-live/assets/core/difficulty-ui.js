@@ -97,11 +97,13 @@
         const select = create('select');
         select.disabled = busy;
         const current = moduleChoice(prefs, scope);
-        const options = scope === 'global' ? [] : [['inherit', '继承全局 · ' + label(prefs.global.level)]];
+        const inheritText = '继承全局 · Lv.' + core.level(prefs.global.level).number;
+        const options = scope === 'global' ? [] : [['inherit', inheritText]];
         options.push(['smart', '智能适应'], ...core.levels.map(row => [String(row.number), label(row.number)]));
         for (const [value, text] of options) {
           const item = create('option', text);
           item.value = value;
+          if (value === 'inherit') item.title = '继承全局 · ' + label(prefs.global.level);
           select.append(item);
         }
         select.value = current.mode === 'manual' ? String(current.level) : current.mode;

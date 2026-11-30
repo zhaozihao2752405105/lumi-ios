@@ -2030,31 +2030,7 @@
 .art-ai-talk{background:#eef6ff;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6}
 .art-ai-go{margin-left:4px;color:#2563eb;font-weight:600;text-decoration:none;white-space:nowrap}
 
-/* 首页 · AI 学习建议 */
-.v2-plan-card{display:flex;flex-direction:column;gap:10px}
-.v2-plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.v2-plan-head b{font-size:15px}
-.v2-plan-head .small{display:block;margin-top:2px}
-.v2-plan-refresh{border:0;background:#f1eefe;color:var(--v2-accent-deep);border-radius:12px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
-.v2-plan-refresh:active{background:#e6e0fd}
-.v2-plan-list{display:flex;flex-direction:column;gap:8px}
-.v2-plan-item{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;
-  border:1px solid #eceaf6;background:#fbfaff;border-radius:16px;padding:11px 12px;cursor:pointer;text-decoration:none;color:inherit;font:inherit}
-.v2-plan-item:active{background:#f4f1ff}
-.v2-plan-ico{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-  font-size:13px;font-weight:700;color:#fff;background:linear-gradient(135deg,#8b7cf6,var(--v2-accent-deep))}
-.v2-plan-words{background:linear-gradient(135deg,#8b7cf6,var(--v2-accent-deep))}
-.v2-plan-grammar{background:linear-gradient(135deg,#6aa8ff,#3b6fe0)}
-.v2-plan-listening{background:linear-gradient(135deg,#5fd0c6,#2f9e93)}
-.v2-plan-reading{background:linear-gradient(135deg,#ffb27a,#e07a3b)}
-.v2-plan-speaking{background:linear-gradient(135deg,#f39ac6,#d2528f)}
-.v2-plan-body{display:flex;flex-direction:column;gap:2px;min-width:0}
-.v2-plan-body b{font-size:14.5px;font-weight:650;line-height:1.35}
-.v2-plan-body small{font-size:12.5px;color:var(--muted);line-height:1.45;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.v2-plan-meta{font-size:11.5px;color:#6b6780;white-space:nowrap}
-.v2-plan-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px}
-.link-btn{border:0;background:none;color:#8b869c;font-size:12.5px;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-@media(max-width:400px){.v2-plan-meta{display:none}.v2-plan-item{grid-template-columns:32px 1fr}}
+
 
 /* ---- 阅读中心：分类 / 导入 / 逐句翻译与解析 ---- */
 .art-cat-seg { margin-top: 10px; }
@@ -2168,12 +2144,7 @@
 .w-score-why{flex:1 1 100%;font-size:12px;color:var(--v2-ink-3);padding-left:92px}
 .w-cmp{margin-top:8px;font-size:13px;color:#3d3559;background:rgba(78,141,245,.08);padding:8px 12px;border-radius:12px}
 
-/* 学习目标（今日页建议卡） */
-.v2-plan-goal{display:flex;align-items:center;gap:8px;margin:2px 0 10px;padding:8px 10px;border-radius:12px;background:rgba(122,90,248,.06);font-size:13px;color:#5a5470}
-.v2-plan-goal b{font-weight:600;color:#4b3fa8;flex:0 0 auto}
-.v2-plan-goal span{flex:1 1 auto;line-height:1.4}
-.v2-plan-goal-btn{flex:0 0 auto;border:0;border-radius:9px;padding:5px 11px;font-size:12px;color:var(--v2-accent-deep);background:#fff;box-shadow:0 1px 3px rgba(80,60,180,.14);cursor:pointer}
-.v2-plan-goal-btn:active{transform:scale(.97)}
+
 .ab-sub{margin-top:3px;font-size:11px;color:#7d7794}
 
 /* 写作改稿对比 */
@@ -2216,6 +2187,9 @@
 .v2-adapt-adj-btn{border:1px solid #d8ceff;background:#f4f0ff;color:#5343c4;font-size:12.5px;font-weight:650;padding:4px 10px;border-radius:999px}
 .v2-adapt-basis{margin:10px 0 0;font-size:11.5px;color:#9891ab;line-height:1.5}
 .v2-adapt-note{margin:2px 0 0;font-size:13px;color:#6d6786;line-height:1.6}
+/* 从「接着学这些」并进来的建议条目：一条一行，和自适应条目同一套外观 */
+.v2-adapt-tips{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.v2-adapt-tips .v2-adapt-side{display:flex;flex-direction:row;align-items:flex-start;gap:10px;border:0;box-shadow:inset 0 0 0 1px #f0ecfa}
 
 /* 专项训练 */
 .dr-head .dr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -2319,7 +2293,6 @@
 .kp-due-txt b{font-size:14.5px;color:#8a4b12}
 .kp-due-txt i{font-style:normal;font-size:12px;color:#a5713d}
 .kp-due-snooze{background:none;border:none;color:#a5713d;font-size:12px;text-decoration:underline;cursor:pointer;padding:4px}
-.v2-plan-ico.v2-plan-review{background:#fff1e2;color:#c9762a;font-weight:700}
 
 /* ---------- 22. 手机 App / WebView 细节（v52.94） ---------- */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -2506,21 +2479,7 @@ body.kb-open .chat-scroll{scroll-padding-bottom:12px}
   .ui-v2 .v2-home .v2-quicklist .v2-quick .aicoach-txt b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 }
 
-/* 今日计划：折叠成一行，点开才展开 */
-.ui-v2 .v2-plan-card{padding:0;overflow:hidden}
-.ui-v2 .v2-plan-details > summary{
-  list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;
-  padding:11px 13px;font-size:13px;font-weight:700;color:#3a3550;
-}
-.ui-v2 .v2-plan-details > summary::-webkit-details-marker{display:none}
-.ui-v2 .v2-plan-details > summary::after{content:"›";margin-left:auto;color:#8a86a0;transition:transform .18s ease}
-.ui-v2 .v2-plan-details[open] > summary::after{transform:rotate(90deg)}
-.ui-v2 .v2-plan-count{margin-left:auto;font-size:11px;font-weight:500;color:#8a86a0}
-.ui-v2 .v2-plan-details[open] .v2-plan-count{display:none}
-.ui-v2 .v2-plan-card .v2-plan-head{padding:0 13px 6px}
-.ui-v2 .v2-plan-card .v2-plan-goal{margin:0 13px 8px;padding:8px 10px}
-.ui-v2 .v2-plan-card .v2-plan-list{padding:0 13px 4px}
-.ui-v2 .v2-plan-card .v2-plan-foot{padding:6px 13px 11px}
+
 
 /* 统计概览：一行三项，不再单独两张按钮 */
 .ui-v2 .v2-overview{padding:11px 13px}
@@ -2584,11 +2543,11 @@ body.kb-open .chat-scroll{scroll-padding-bottom:12px}
 
 /* 选项/胶囊按压 */
 .ui-v2 .btn,.ui-v2 .v2-seg-btn,.ui-v2 .v2-module,.ui-v2 .v2-quick,.ui-v2 .opt,
-.ui-v2 .say-btn,.ui-v2 .v2-dock-btn,.ui-v2 .icon-btn,.ui-v2 .v2-plan-item{
+.ui-v2 .say-btn,.ui-v2 .v2-dock-btn,.ui-v2 .icon-btn{
   transition:transform 130ms cubic-bezier(.2,.8,.25,1),background 160ms ease,box-shadow 160ms ease,color 160ms ease;
 }
 .ui-v2 .btn:active,.ui-v2 .v2-seg-btn:active,.ui-v2 .v2-module:active,.ui-v2 .v2-quick:active,
-.ui-v2 .opt:active,.ui-v2 .say-btn:active,.ui-v2 .v2-plan-item:active{transform:scale(.975)}
+.ui-v2 .opt:active,.ui-v2 .say-btn:active{transform:scale(.975)}
 .ui-v2 .v2-dock-btn:active,.ui-v2 .icon-btn:active{transform:scale(.94)}
 
 /* ---------- 6. 设置：iOS 分组列表 ---------- */
@@ -2727,7 +2686,7 @@ body.kb-open .chat-scroll{scroll-padding-bottom:12px}
 .ui-v2 .v2-fold-body .plainlist{margin-top:2px}
 
 #difficultySettings.app,#difficultyPlacement.app{
-  margin:12px 14px 0;padding:12px 14px calc(10px + env(safe-area-inset-bottom));
+  margin:12px var(--lumi-page-x) 0;padding:12px var(--lumi-set-pad,19px) calc(10px + env(safe-area-inset-bottom));
   background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);
   border-radius:16px;box-shadow:0 8px 24px rgba(50,45,80,.05);
 }
@@ -2738,7 +2697,7 @@ body.kb-open .chat-scroll{scroll-padding-bottom:12px}
   min-height:42px;padding:6px 0;border-top:1px solid rgba(120,110,160,.08);
 }
 #difficultySettings .lumi-difficulty-field:first-of-type,#difficultyPlacement .lumi-difficulty-field:first-of-type{border-top:0}
-#difficultySettings select,#difficultyPlacement select{max-width:150px;padding:6px 8px;font-size:12px}
+#difficultySettings select,#difficultyPlacement select{max-width:none;width:100%;min-width:0;padding:6px 8px;font-size:12.5px}
 #difficultySettings small,#difficultyPlacement p{font-size:11px;line-height:1.4}
 #difficultyPlacement .btn{min-height:38px}
 
@@ -3140,7 +3099,6 @@ body.ui-v2 main.app, body.ui-v2 .v2-home, body.lumi-page .lumi-shell {
 /* #view 的 84px 避让是旧值（:has 选择器特异性更高），这里统一抬高到底栏之上 */
 .ui-v2:has(.v2-dock) #view{padding-bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 /* 折叠的计划卡不渲染内部列表：避免被 overflow:hidden 裁掉后仍占位 */
-.ui-v2 .v2-plan-details:not([open]) .v2-plan-list{display:none}
 
 
 /* §26 「接下来这样练」图标与文字成组：图标列固定、文字列可换行，长标题不挤走图标 */
@@ -3346,7 +3304,6 @@ body.ui-v2[data-mode="today"] .v2-quick .aicoach-txt i{font-size:10px;line-heigh
 body.ui-v2[data-mode="today"] .v2-quicklist{gap:7px}
 body.ui-v2[data-mode="today"] .v2-module{padding:7px 2px 6px}
 body.ui-v2[data-mode="today"] .v2-dayline{padding:0 2px 2px}
-body.v2-tight[data-mode="today"] .v2-plan-card{display:none}
 
 /* 自适应收口：内容真的超过一屏时给 .v2-tight（study.js 里量完再加），仍留可滚兜底 */
 body.ui-v2[data-mode="today"] .v2-home-next,
@@ -3430,7 +3387,7 @@ body.ui-v2[data-mode="settings"] #difficultyPlacement.app{
 }
 body.ui-v2[data-mode="settings"] #difficultySettings.app{padding-bottom:14px}
 body.ui-v2[data-mode="settings"] #difficultyPlacement.app{
-  padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  padding-bottom:14px;
   margin-bottom:0;
 }
 body.ui-v2[data-mode="settings"] #difficultySettings h2,
@@ -3790,7 +3747,7 @@ body.ui-v2 .v2-back-float svg { width: 20px; height: 20px; }
 body.ui-v2 .v2-back-float:active { transform: scale(.94); filter: brightness(.96); }
 
 /* 我的页面最下方的退出登录 */
-body.ui-v2 .v2-logout-sec { margin-top: 22px; padding: 0 2px 6px; }
+body.ui-v2 .v2-logout-sec { margin-top: 22px; padding: 0 var(--lumi-page-x) 6px; }
 body.ui-v2 .v2-logout-sec .btn {
   width: 100%; min-height: 46px; font-size: 14px;
   color: #b45a7a;
@@ -4017,7 +3974,6 @@ body.ui-v2[data-mode="today"] #view .v2-home-next .v2-adapt-main :is(.v2-adapt-i
   color: var(--today-blue);
 }
 
-body.ui-v2[data-mode="today"] #view .v2-home-next .v2-plan-card:not([hidden]) { display: block; }
 
 .ui-v2 #view .v2-home-next :is(a, button, summary):focus-visible { outline: 2px solid #465e88; outline-offset: 2px; }
 .ui-v2 #view .v2-home-next .v2-hero :is(a, button):focus-visible { outline-color: var(--today-blue); }
@@ -4074,7 +4030,7 @@ body.ui-v2[data-mode="today"] #view .v2-home-next .v2-plan-card:not([hidden]) { 
   to { transform: translate3d(6%, 5%, 0) scale(1.1); }
 }
 
-body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-modules, .v2-linkrows, .v2-adapt, .v2-plan-card:not([hidden])) {
+body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-modules, .v2-linkrows, .v2-adapt) {
   position: relative;
   isolation: isolate;
   border: 1px solid #fcfdffed;
@@ -4104,7 +4060,7 @@ body.ui-v2[data-mode="today"] #view .v2-home-next .v2-hero {
 }
 
 /* 高光与边缘柔影跟随触点，所有内容和控件保持可点击。 */
-body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt, .v2-plan-card)::after,
+body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt)::after,
 .ui-v2[data-mode="today"]:has(#view[data-screen="home"]) .v2-dock::after {
   content: '';
   position: absolute;
@@ -4162,7 +4118,7 @@ body.ui-v2[data-mode="today"] #view .v2-home-next .v2-progress-orb .ring[role="i
   body.ui-v2[data-mode="today"] #view .v2-home-next .v2-progress-orb .ring[role="img"] { animation: none; }
   .ui-v2[data-mode="today"] #view .v2-home-next [data-glass-pressed],
   .ui-v2[data-mode="today"]:has(#view[data-screen="home"]) .v2-dock-btn[data-glass-pressed] { transform: none; filter: brightness(1.08); transition: none; }
-  body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt, .v2-plan-card)::after,
+  body.ui-v2[data-mode="today"] #view .v2-home-next :is(.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt)::after,
   .ui-v2[data-mode="today"]:has(#view[data-screen="home"]) .v2-dock::after { transition: none; }
 }
 
@@ -4591,11 +4547,156 @@ body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next[data-s
 body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next {
   min-height:0;
 }
-/* 小屏不能再靠滚动兜底：一档收起推荐卡，二档再收起自适应建议卡。 */
-body.ui-v2.v2-tight[data-mode="today"] #view .v2-home-next .v2-plan-card,
-body.ui-v2.v2-tight2[data-mode="today"] #view .v2-home-next .v2-plan-card {
-  display:none !important;
-}
+
+/* 小屏一档压缩自适应卡，二档整卡收起（卡片内容已经在 v2-tight 里压过一遍） */
 body.ui-v2.v2-tight2[data-mode="today"] #view .v2-home-next .v2-adapt {
   display:none !important;
+}
+
+/* §33 我的页对齐（2026-11-30）：全页统一内边距变量 / 今日目标三列 / 下拉框满宽 */
+body.ui-v2[data-mode="settings"]{
+  --lumi-set-x: var(--lumi-page-x);
+  --lumi-set-pad: 19px;
+  --lumi-goal-w: 72px;
+  --lumi-goal-unit-w: 3.5em;
+}
+/* 卡片、分隔线、按钮左边缘：都用 --lumi-set-x 这一个容器内边距 */
+body.ui-v2[data-mode="settings"] #view,
+body.ui-v2[data-mode="settings"] .v2-set-group,
+body.ui-v2[data-mode="settings"] .v2-set-details,
+body.ui-v2[data-mode="settings"] .v2-logout-sec{padding-left:var(--lumi-set-x);padding-right:var(--lumi-set-x)}
+/* 卡片内部的文字行保留 19px 内缩（与 .card 的 19px 一致） */
+body.ui-v2[data-mode="settings"] .v2-set-group .v2-set-row,
+body.ui-v2[data-mode="settings"] .v2-set-group .v2-set-title{padding-left:var(--lumi-set-pad);padding-right:var(--lumi-set-pad)}
+/* 折叠区（今日目标等）标题与行内容用同一个左边缘，行不再二次缩进 */
+body.ui-v2[data-mode="settings"] .v2-set-group{padding-left:0;padding-right:0}
+body.ui-v2[data-mode="settings"] .v2-set-details{padding-left:var(--lumi-set-pad);padding-right:var(--lumi-set-pad)}
+body.ui-v2[data-mode="settings"] .v2-set-details > .v2-set-row,
+body.ui-v2[data-mode="settings"] .v2-set-details > .v2-kv-note{padding-left:0;padding-right:0}
+/* 今日目标：标签 | 输入框 | 单位 三列，列宽全页共用，输入框左边缘严格对齐 */
+body.ui-v2[data-mode="settings"] .v2-set-details > .v2-set-row:has(.v2-goal-input){
+  display:grid;align-items:center;justify-items:start;
+  grid-template-columns:minmax(0,1fr) var(--lumi-goal-w) minmax(var(--lumi-goal-unit-w),auto);
+  column-gap:10px;
+}
+body.ui-v2[data-mode="settings"] .v2-set-details > .v2-set-row:has(.v2-goal-input) > .v2-set-value{display:contents}
+body.ui-v2[data-mode="settings"] .v2-set-details .v2-goal-input{
+  width:var(--lumi-goal-w);margin:0 !important;justify-self:stretch;text-align:center;
+}
+body.ui-v2[data-mode="settings"] .v2-set-details .v2-goal-unit{
+  margin:0;justify-self:start;text-align:left;white-space:nowrap;min-width:var(--lumi-goal-unit-w);
+}
+/* 水平测试下拉框：占满右侧可用列，与卡片内容区右边缘对齐 */
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field{
+  display:grid;grid-template-columns:minmax(4.5em,auto) minmax(0,1fr);
+  column-gap:10px;align-items:center;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field > small,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field > small{grid-column:2}
+body.ui-v2[data-mode="settings"] #difficultySettings select,
+body.ui-v2[data-mode="settings"] #difficultyPlacement select{width:100%;max-width:none;justify-self:stretch}
+/* 退出登录按钮与卡片同宽 */
+body.ui-v2[data-mode="settings"] .v2-logout-sec{width:auto}
+body.ui-v2[data-mode="settings"] .v2-logout-sec .btn{width:100%;box-sizing:border-box;margin:0}
+
+/* ---------- 34. 专项训练页：顶部安全区、页内返回、知识点列表与空状态 ---------- */
+/* #view 用的是 .v2-main，没有 .app 的内边距，卡片会贴住屏幕顶端 */
+body.ui-v2 #view.v2-main{
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(var(--lumi-dock-h,54px) + 28px + env(safe-area-inset-bottom,0px));
+}
+body.ui-v2 #view.v2-main > .card{border-radius:var(--lumi-radius)}
+/* 页内已经有「‹ 今日」这一行，不再让浮层返回键压在上面 */
+body.ui-v2:has(#view[data-page="drill"]) .v2-back-float{display:none}
+body.ui-v2 .dr-head .dr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;margin:0 0 7px}
+body.ui-v2 .dr-head .dr-back{display:inline-flex;align-items:center;min-height:26px;padding:0 9px;margin-left:-9px;border-radius:999px;font-size:13px;color:#6b5fb0;text-decoration:none}
+body.ui-v2 .dr-head .dr-back:active{background:#f1ecfd}
+body.ui-v2 .dr-state[hidden]{display:none}
+body.ui-v2 .dr-extra{display:grid;gap:12px;margin-top:12px}
+body.ui-v2 .dr-picker{padding:14px 15px}
+body.ui-v2 .dr-picker-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+body.ui-v2 .dr-picker-head h2{font-size:15px;margin:0;color:#2f2846}
+body.ui-v2 .dr-picker-head span{font-size:12px;color:#8b84a3}
+body.ui-v2 .dr-picker-list{display:grid;gap:8px}
+body.ui-v2 .dr-pick{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid #e6e1f4;background:#fff;font-family:inherit;cursor:pointer}
+body.ui-v2 .dr-pick b{font-size:14px;color:#2f2846;font-weight:650}
+body.ui-v2 .dr-pick small{font-size:12px;color:#8b84a3}
+body.ui-v2 .dr-pick.is-due{border-color:#d9cdfa;background:#f7f4ff}
+body.ui-v2 .dr-pick.is-on{border-color:#a99bf0;box-shadow:inset 0 0 0 1px #a99bf0;background:#f4f0ff}
+body.ui-v2 .dr-empty{padding:18px 16px}
+body.ui-v2 .dr-empty h2{font-size:16px;margin:0 0 8px;color:#2f2846}
+body.ui-v2 .dr-empty-act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+body.ui-v2 .dr-empty-act .btn{flex:1 1 140px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* ---------- 35. 二档压缩：不再整卡隐藏「接下来这样练」 ---------- */
+/* 这张卡是首页的主要入口，藏掉之后用户点不到里面的条目；
+   改成保留卡片、让这一列可滚动，极端小屏也拿得到入口。 */
+body.ui-v2.v2-tight2[data-mode="today"] #view .v2-home-next .v2-adapt{display:block !important}
+body.ui-v2.v2-tight2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next{overflow-y:auto !important;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:calc(var(--lumi-dock-h,54px) + 16px + env(safe-area-inset-bottom,0px))}
+/* ================= §36 我的页：字号 / 卡片高度 / 底栏指示线 ================ */
+/* iOS Safari 聚焦 input/select 时，字号 <16px 会自动放大页面 */
+body.ui-v2[data-mode="settings"] input,
+body.ui-v2[data-mode="settings"] select,
+body.ui-v2[data-mode="settings"] textarea,
+body.ui-v2[data-mode="settings"] .v2-goal-input,
+body.ui-v2[data-mode="settings"] .lumi-difficulty-field select {
+  font-size: 16px;
+  line-height: 1.3;
+}
+body.ui-v2[data-mode="settings"] .v2-goal-input { height: 34px; }
+/* 卡片高度只由内容决定：清掉残留底衬、空状态段落不占位 */
+body.ui-v2[data-mode="settings"] #difficultyPlacement.app { padding-bottom: 14px; }
+body.ui-v2[data-mode="settings"] .lumi-difficulty { margin-block: 12px 0; }
+body.ui-v2[data-mode="settings"] .lumi-difficulty p[role="status"]:empty { display: none; }
+body.ui-v2[data-mode="settings"] .lumi-difficulty .row { margin-bottom: 0; }
+body.ui-v2[data-mode="settings"] #difficultyPlacement:empty { display: none; }
+/* 字号变大后：标签列贴合内容、下拉框吃掉剩余宽度，长文案用省略号 */
+body.ui-v2[data-mode="settings"] .lumi-difficulty-field {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+body.ui-v2[data-mode="settings"] .lumi-difficulty-field > span,
+body.ui-v2[data-mode="settings"] .lumi-difficulty-field > label { white-space: nowrap; }
+body.ui-v2[data-mode="settings"] .lumi-difficulty-field select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+/* 底栏：去掉悬在胶囊上方的那条 3px 指示线，内边距左右对称 */
+body.ui-v2[data-mode="settings"] .v2-dock .v2-dock-ind { display: none; }
+body.ui-v2[data-mode="settings"] .v2-dock { padding: 6px; gap: 3px; }
+body.ui-v2[data-mode="settings"] .v2-dock-btn { padding-left: 6px; padding-right: 6px; }
+@media (max-width: 359px) {
+  body.ui-v2[data-mode="settings"] .lumi-difficulty-field { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
+}
+/* ================= §37 我的页：下拉 16px / 窄屏单列 / 省略号 ================ */
+body.ui-v2[data-mode="settings"] #difficultySettings select,
+body.ui-v2[data-mode="settings"] #difficultyPlacement select,
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field select,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field select {
+  font-size: 16px;
+  line-height: 1.3;
+  padding: 6px 6px;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field select,
+body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+@media (max-width: 359px) {
+  body.ui-v2[data-mode="settings"] #difficultySettings .lumi-difficulty-field,
+  body.ui-v2[data-mode="settings"] #difficultyPlacement .lumi-difficulty-field {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
 }

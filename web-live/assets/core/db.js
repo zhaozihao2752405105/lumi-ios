@@ -465,14 +465,14 @@ window.DB = (function () {
         }, JSON.stringify({ request_id: opts.requestId, kind: 'chat_text', payload: Object.assign({ stream: false }, payloadBase) }), 90000);
       } catch (e) {
         if (out.aborted) return out;
-        if (opts.onError) opts.onError('network', '连不上 Lumi 服务（bridge）：' + String((e && (e.message || e.name)) || e).slice(0, 120));
+        if (opts.onError) opts.onError('network', String((e && (e.message || e.name)) || e).slice(0, 120));
         return out;
       }
       if (out.aborted) return out;
       var jd = null;
       try { jd = br.text ? JSON.parse(br.text) : null; } catch (e) { jd = null; }
       if (!jd || br.status < 200 || br.status >= 300 || jd.ok !== true) {
-        if (opts.onError) opts.onError((jd && jd.code) || ('http_' + br.status), (jd && jd.message) || ('Lumi 服务返回 ' + br.status));
+        if (opts.onError) opts.onError((jd && jd.code) || ('http_' + br.status), (jd && jd.message) || ('Lumi 服务返回 ' + br.status), br.status);
         return out;
       }
       if (opts.onMeta) opts.onMeta({ via: 'bridge', meta: jd.meta || null });
@@ -513,14 +513,15 @@ window.DB = (function () {
       });
     } catch (e) {
       if (out.aborted) return out;
-      if (opts.onError) opts.onError('network', '连不上 Lumi 服务，请检查网络后重试');
+      var why = (e && (e.message || e.name)) ? String(e.message || e.name) : 'unknown';
+      if (opts.onError) opts.onError('network', why.slice(0, 120));
       return out;
     }
     var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
     if (!res.ok || ct.indexOf('text/event-stream') < 0) {
       var body = null;
       try { body = await res.json(); } catch (e) { body = null; }
-      if (opts.onError) opts.onError((body && body.code) || ('http_' + res.status), (body && body.message) || ('Lumi 服务返回 ' + res.status));
+      if (opts.onError) opts.onError((body && body.code) || ('http_' + res.status), (body && body.message) || ('Lumi 服务返回 ' + res.status), res.status);
       return out;
     }
     var reader = res.body.getReader();

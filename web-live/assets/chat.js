@@ -16,6 +16,7 @@
     stream: null,
     started: false,
     autoRead: false,      // Lumi 回复自动朗读（本机音色，localStorage 记住）
+    muted: false,         // 顶栏静音：静音时一律不自动朗读，也不自动播语音回复
     rec: null,            // 正在进行的录音句柄
     voice: 'idle',        // idle|opening|recording|recognizing|thinking|speaking
     voiceTimer: null,
@@ -33,11 +34,35 @@
     estimate_too_high: '这次内容太长，请分几次问。',
     provider_unavailable: 'Lumi 服务暂时不可用，已自动停止扣费，过一会儿重试。',
     stream_broken: '网络中断，这次回答不完整；重发一次即可。',
-    network: '连不上 Lumi 服务，请检查网络。',
+    network: '连不上 Lumi 服务（网络不通，或被跨域策略拦下）。',
+    mock_mode: '离线体验模式没有 Lumi：这是没有后端的演示页，换成线上地址再聊。',
+    bad_response: 'Lumi 返回内容无法解析，稍后重试。',
     session_required: '会话不存在，已为你新建一个。',
     session_not_owned: '会话不存在，已为你新建一个。',
     gateway_misconfigured: '服务端还没配好 Lumi 密钥，请联系管理员（见教程 B3 步）。'
   };
+  // 错误码 → 中文提示（末尾带状态码，方便定位是哪一层出的问题）
+  function errText(code, message, status) {
+    var c = String(code || '');
+    var note = message ? String(message).slice(0, 120) : '';
+    var m = /^http_(\d{3})$/.exec(c);
+    var st = String(status || (m ? m[1] : '') || '');
+    var tail = st ? '（' + st + '）' : '';
+    if (ERR[c]) return ERR[c] + (note && c === 'network' ? '（' + note + '）' : '') + tail;
+    if (m) {
+      if (st === '401') return '需要登录：登录已过期，请重新登录' + tail;
+      if (st === '403') return '这个账号没有权限用 Lumi' + tail;
+      if (st === '402') return 'Lumi 预算用完了，下个周期恢复' + tail;
+      if (st === '429') return '请求太频繁，等一分钟再试' + tail;
+      if (/^5/.test(st)) return 'Lumi 服务端出错，过一会儿重试' + tail;
+      return (note || 'Lumi 服务返回异常') + tail;
+    }
+    if (c === 'not_authenticated') return '需要登录：登录已过期，请重新登录' + (tail || '（401）');
+    if (/^5/.test(st)) return 'Lumi 服务端出错，过一会儿重试' + tail;
+    if (st) return (note || 'Lumi 服务返回异常') + tail;
+    return (note || 'Lumi 生成失败，请重试') + (c ? '（' + c.slice(0, 40) + '）' : '');
+  }
+
   function el(id) { return document.getElementById(id); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -75,7 +100,7 @@
   }
 
   /* ---------- 消息气泡 ---------- */
-  var list, inp, btnSend, btnStop, btnMode, btnHist, histPanel, histList, btnNew, btnMic, btnAuto;
+  var list, inp, btnSend, btnStop, btnMode, btnHist, histPanel, histList, btnNew, btnMic, btnAuto, btnMute;
 
   function clearList() { try { window.Voice && Voice.stop(); } catch (e) {} list.innerHTML = ''; }
   function addBubble(role, text) {
@@ -125,7 +150,9 @@
         b.textContent = '🔊 朗读';
         return;
       }
-      var h = speakAny(text, {
+      // 手动朗读不受静音影响；仍然只读英文部分，整条中文时退回原文
+      var say = speechText(text) || text;
+      var h = speakAny(say, {
         rate: 0.92,
         onState: function (st, p) {
           if (st === 'end' || st === 'error') b.textContent = '🔊 朗读';
@@ -136,6 +163,47 @@
       if (h) b.textContent = '■ 停止';
     });
     node.meta.appendChild(b);
+  }
+
+  // 朗读只读英文：去掉括注里的中文说明（苹果）、整句中文，留下英文主体。
+  function englishOnly(text) {
+    var t = String(text == null ? '' : text);
+    // 中文括注整段丢掉，英文括注保留（如 (noun)）
+    t = t.replace(/[（(][^（）()]*[）)]/g, function (m) { return /[\u4e00-\u9fff]/.test(m) ? ' ' : m; });
+    var keep = [];
+    t.split(/([\u4e00-\u9fff]+)/).forEach(function (seg) {
+      if (!seg) return;
+      if (/[\u4e00-\u9fff]/.test(seg)) return;
+      if (!/[A-Za-z]/.test(seg)) return;
+      keep.push(seg);
+    });
+    return keep.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
+  }
+
+  // 朗读用文本；整条都是中文时返回空串（调用方决定退不退回原文）
+  function speechText(text) { return englishOnly(text); }
+
+  function updateMuteBtn() {
+    if (!btnMute) return;
+    btnMute.textContent = S.muted ? '🔇' : '🔊';
+    btnMute.classList.toggle('off', !!S.muted);
+    btnMute.setAttribute('aria-pressed', S.muted ? 'false' : 'true');
+    btnMute.title = S.muted ? '已静音：不自动朗读（点击开启）' : '自动朗读：开（点击静音）';
+  }
+
+  function toggleMute() {
+    S.muted = !S.muted;
+    try { localStorage.setItem('lumi_read_muted', S.muted ? '1' : '0'); } catch (e) {}
+    updateMuteBtn();
+    if (S.muted) {
+      // 静音立刻生效：正在读的这条马上停
+      try { window.Voice && Voice.stop(); } catch (e) {}
+      if (S.speakStream) { try { S.speakStream.stop(); } catch (e) {} S.speakStream = null; }
+      setVoice('idle');
+      toast('已静音：Lumi 回复只显示文字');
+    } else {
+      toast('已开启自动朗读');
+    }
   }
 
   function updateAutoBtn() {
@@ -209,6 +277,7 @@
     else if (st === 'speaking') micLabel('打断', '打断朗读并开始录音');
     else if (st === 'recognizing' || st === 'thinking') micLabel('等待', '正在处理语音');
     else micLabel('语音', '开始语音输入');
+    if (typeof updateComposer === 'function') updateComposer();
     if (!bar) return;
     if (st === 'idle') {
       bar.classList.add('hide'); bar.innerHTML = '';
@@ -245,10 +314,15 @@
 
   // Lumi 回答的语音回复：在线语音失败时退回本机音色，并说明原因
   function speakReply(text) {
+    // 生成途中被静音：这条只显示文字（手动「🔊 朗读」不受影响）
+    if (S.muted) { setVoice('idle'); return; }
+    // 只读英文：括注里的中文说明整段丢掉；整条没有英文就不出声
+    var say = speechText(text);
+    if (!say) { setVoice('idle'); return; }
     setVoice('speaking');
     try { window.VoiceLoop && VoiceLoop.noteSpeakStart(); } catch (e) { }
     armBarge();
-    speakAny(text, {
+    speakAny(say, {
       rate: 0.92,
       onState: function (st, p) {
         if (st === 'end') {
@@ -267,7 +341,7 @@
           toast('在线语音不可用，改用本机音色');
         }
         try {
-          Voice.speak(text, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
+          Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
           setVoice('speaking');
         } catch (e) {}
       }
@@ -333,8 +407,8 @@
       if (S.busy) stop();
     }
     if (S.busy) { toast('等 Lumi 回答完再说，或点「停止」'); return; }
-    // 语音提问默认开自动朗读：否则录完只有文字回答，语音对话不成立
-    if (!S.autoRead) {
+    // 语音提问默认开自动朗读：否则录完只有文字回答，语音对话不成立；静音状态下不强行打开
+    if (!S.muted && !S.autoRead) {
       S.autoRead = true;
       try { localStorage.setItem('lumi_autoread', '1'); } catch (e) {}
       updateAutoBtn();
@@ -585,8 +659,10 @@
   }
 
   function updateComposer() {
-    if (btnSend) btnSend.classList.toggle('hide', !!S.busy);
-    if (btnStop) btnStop.classList.toggle('hide', !S.busy);
+    // 朗读中也露出「■ 停止」，否则回复读完之前没有入口停音频
+    var stopShown = !!S.busy || S.voice === 'speaking';
+    if (btnSend) btnSend.classList.toggle('hide', stopShown);
+    if (btnStop) btnStop.classList.toggle('hide', !stopShown);
     if (inp) inp.disabled = false;
   }
   function resizeInp() {
@@ -597,7 +673,8 @@
 
   async function send() {
     if (S.busy) return;
-    if ((S.voiceTurn || S.autoRead) && window.Voice && Voice.primeAudio) { try { Voice.primeAudio(); } catch (e) { } }
+    // 用户点发送就在手势里解锁一次音频，避免手机浏览器把稍后的自动朗读当自动播放拦掉
+    if (!S.muted && window.Voice && Voice.primeAudio) { try { Voice.primeAudio(); } catch (e) { } }
     var text = (inp.value || '').trim();
     if (!text) return;
     if (text.length > 1200) { text = text.slice(0, 1200); toast('单条最多 1200 字，已截断'); }
@@ -622,14 +699,15 @@
     var voiceAsk = !!S.voiceTurn;
     S.voiceTurn = false;
     if (!voiceAsk) S.contArmed = false;
-    var wantSpeech = voiceAsk || !!S.autoRead;
+    var wantSpeech = !S.muted && (voiceAsk || !!S.autoRead);
     var speakStream = null, speakStarted = false, speakFailed = false;
     try { await ensureSession(); }
     catch (e) {
       if (speakStream) { try { speakStream.stop(); } catch (_e) {} speakStream = null; S.speakStream = null; }
       S.busy = false; updateComposer();
       node.bubble.classList.remove('typing');
-      node.meta.textContent = '会话创建失败：' + (e && e.message ? e.message : '未知错误');
+      node.meta.textContent = '开会话失败：' + (e && e.message ? e.message : '未知错误') +
+        (window.__PREVIEW_MOCK ? '（离线体验模式没有云端会话，换线上地址再聊）' : '');
       node.meta.classList.add('err');
       return;
     }
@@ -712,10 +790,12 @@
           node.bubble.classList.remove('typing');
           if (!acc) setBubbleText(node, '（没有生成内容）');
           var bits = [];
+          // 费用默认不打扰用户，只在 ?debug=1 时露出
+          var dbg = /[?&]debug=1\b/.test(location.search);
           var u = (m && m.usage) || {};
-          if (u.cost_cny != null) bits.push('本次约 ' + Number(u.cost_cny).toFixed(4) + ' 元');
+          if (dbg && u.cost_cny != null) bits.push('本次约 ' + Number(u.cost_cny).toFixed(4) + ' 元');
           if (m && m.meta && m.meta.saved === false) bits.push('未保存到云端，刷新后会丢');
-          if (m && m.meta && m.meta.billing) bits.push(m.meta.billing === 'settled' ? '已结算' : m.meta.billing);
+          if (dbg && m && m.meta && m.meta.billing) bits.push(m.meta.billing === 'settled' ? '已结算' : m.meta.billing);
           node.meta.textContent = bits.join(' · ');
           attachSpeak(node, acc);
           if (speakStream) {
@@ -729,19 +809,21 @@
           S.hist.push({ role: 'assistant', content: acc });
           if (S.hist.length > 24) S.hist = S.hist.slice(-24);
         },
-        onError: function (code, message) {
+        onError: function (code, message, status) {
           if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
           if (aborted) return;
           node.bubble.classList.remove('typing');
           node.meta.classList.add('err');
-          var friendly = ERR[code] || (message || 'Lumi 生成失败，请重试');
-          node.meta.textContent = friendly;
+          node.meta.textContent = errText(code, message, status);
           if (speakStream) { try { speakStream.stop(); } catch (e) {} S.speakStream = null; }
           if (!acc) node.bubble.textContent = '（这次没有生成成功）';
           if (code === 'not_authenticated') {
             node.meta.innerHTML += ' <a href="login.html">去登录</a>';
           } else if (code === 'network' || code === 'stream_broken' || code === 'timeout') {
-            node.meta.textContent = (ERR[code] || '连不上 Lumi 服务') + '（再点一次发送即可重试）';
+            node.meta.textContent += '（再点一次发送即可重试）';
+            if (code === 'network' && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)) {
+              node.meta.textContent += ' 本地打开的页面会被后端跨域策略拦下，请在 https://zhaozihao2752405105.github.io 上试。';
+            }
           }
         }
       });
@@ -768,7 +850,14 @@
   function stop() {
     S.contArmed = false;
     if (S.contTimer) { clearTimeout(S.contTimer); S.contTimer = null; }
-    if (!S.busy) return; // 已经完成/已停止
+    // 「■ 停止」同时停朗读：回复已经生成完、正在读的时候按钮也得管用
+    var wasSpeaking = (S.voice === 'speaking') || !!(window.Voice && Voice.speaking && Voice.speaking());
+    if (wasSpeaking) {
+      try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
+      if (S.speakStream) { try { S.speakStream.stop(); } catch (e) {} S.speakStream = null; }
+      setVoice('idle');
+    }
+    if (!S.busy) { if (wasSpeaking) updateComposer(); return; } // 已经完成/已停止
     // 这条提问没有对应回答：从后续上下文里排除，避免下一条请求被"上一题没答"带偏
     for (var i = (S.hist || []).length - 1; i >= 0; i--) {
       if (S.hist[i].role === 'user') { S.hist[i].stopped = true; break; }
@@ -860,12 +949,17 @@
     btnMode = el('btnMode'); btnHist = el('btnHist'); histPanel = el('histPanel'); histList = el('histList');
     btnNew = el('btnNew');
     btnMic = el('btnMic'); btnAuto = el('btnAuto');
+    btnMute = el('btnMute');
     try {
       var _ar = localStorage.getItem('lumi_autoread');
       S.autoRead = (_ar === null) ? true : (_ar === '1');   // 默认开：文字回复同时出声，可用偏好面板关掉
     } catch (e) { S.autoRead = true; }
+    try { S.muted = localStorage.getItem('lumi_read_muted') === '1'; } catch (e) { S.muted = false; }
     try { S.cont = localStorage.getItem('lumi_cont_voice') === '1'; } catch (e) {}
     updateAutoBtn();
+    updateMuteBtn();
+    // 静音是纯本地偏好：不等登录/网关就绪，点一下就该生效
+    if (btnMute) btnMute.addEventListener('click', toggleMute);
     start().catch(function (e) {
       if (list) list.innerHTML = '<div class="card center"><p class="muted">页面初始化失败：' + esc(e && e.message ? e.message : '未知错误') + '</p></div>';
       console.error(e);

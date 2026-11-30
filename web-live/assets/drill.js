@@ -35,9 +35,15 @@
     $('drExample').textContent = info.example || '';
     var st = $('drState');
     if (st) {
-      var label = STATE_ZH[info.state] || '未掌握';
-      st.textContent = label + (info.streak ? ' · 连续 ' + info.streak + ' 次' : '');
+      var known = !!(info && (info.name || info.state || info.rule));
+      var label = STATE_ZH[info.state] || '';
+      var parts = [];
+      if (label) parts.push(label);
+      if (info.streak) parts.push('连续 ' + info.streak + ' 次');
+      // 没有状态数据时不显示这颗胶囊，避免只剩一个「—」
+      st.textContent = parts.join(' · ');
       st.className = 'dr-state st-' + (info.state || 'new');
+      if (!known || !parts.length) st.hidden = true; else st.hidden = false;
     }
   }
 
@@ -250,8 +256,14 @@
       S.info = info;
       head();
     } catch (e) {
-      $('drBody').innerHTML = '<p class="dr-note">读取知识点失败，稍后重试。</p>';
-      return;
+      if (!window.__PREVIEW_MOCK) {
+        $('drBody').innerHTML = '<p class="dr-note">读取知识点失败，稍后重试。</p>';
+        return;
+      }
+      // 离线体验没有 kp_get，用列表里已有的名字顶上，至少能看到页面结构
+      var nm = S.label || (S.names && S.names[S.kp]) || S.kp;
+      S.info = S.info || { name: nm, rule: '', example: '', state: '' };
+      head();
     }
     // 先生成/取缓存练习
     var got = null;
@@ -264,7 +276,9 @@
       got = null;
     }
     if (!got || !(got.items || []).length) {
-      $('drBody').innerHTML = '<p class="dr-note">练习生成失败（可能是 Lumi 预算用完了）。知识点讲解还在，稍后再试一次。</p>';
+      $('drBody').innerHTML = window.__PREVIEW_MOCK
+        ? '<p class="dr-note">离线体验模式没有练习内容；线上会按这个知识点现场生成 4 道题。</p>'
+        : '<p class="dr-note">练习生成失败（可能是 Lumi 预算用完了）。知识点讲解还在，稍后再试一次。</p>';
       return;
     }
     S.drill = got;
@@ -276,6 +290,12 @@
     if (!t) return;
     var act = t.getAttribute('data-act');
     if (act === 'pick') pick(t);
+    else if (act === 'pickkp') {
+      if (!S.busy) {
+        var lb = t.querySelector('b');
+        choose(t.getAttribute('data-kp'), lb ? lb.textContent : '');
+      }
+    }
     else if (act === 'submit') submit(t);
     else if (act === 'again') {
       S.answers = []; S.correct = 0; S.finished = false; S.exprDone = false; renderDrill();
@@ -288,6 +308,154 @@
     }
   });
 
+  // ---------- 知识点挑选 / 空状态 / 来源高亮 ----------
+
+  function unwrapItems(r) {
+    var a = r && (r.items ? r : (r.data || null));
+    if (a && Array.isArray(a.items)) return a.items;
+    return Array.isArray(r) ? r : [];
+  }
+
+  function kpCode(it) { return (it && (it.code || it.kp || it.kp_code)) || ''; }
+
+  // 先在「今天到期」里挑，再退到推荐顺序（kp_list 已按到期/学习中/用错次数排好）
+  async function candidates() {
+    var due = [], all = [], failed = false;
+    try {
+      due = unwrapItems(await window.DB.rpc('kp_due', { p_limit: 8 }));
+    } catch (e) { failed = true; }
+    try {
+      all = unwrapItems(await window.DB.rpc('kp_list', { p_days: 0 }));
+    } catch (e) { failed = true; }
+    var seen = {}, listDue = [], listAll = [];
+    S.names = S.names || {};
+    due.forEach(function (it) {
+      var c = kpCode(it);
+      if (c && !seen[c]) { seen[c] = 1; listDue.push(it); }
+    });
+    all.forEach(function (it) {
+      var c = kpCode(it);
+      if (c && !seen[c]) { seen[c] = 1; listAll.push(it); }
+    });
+    if (!listDue.length && !listAll.length) {
+      // 离线体验/首页推荐兜底：本地种子里每条推荐都带 kp，直接当知识点列表用
+      try {
+        var seed = JSON.parse(localStorage.getItem('preview.seed.v1') || 'null');
+        var plan = (seed && seed.adaptive_plan && seed.adaptive_plan.items) || [];
+        plan.forEach(function (it) {
+          var c = kpCode(it);
+          if (c) listAll.push({ code: c, name: it.title || c, state: '', due: !!it.due });
+        });
+        listDue = listAll.filter(function (x) { return x.due; });
+        if (listAll.length) failed = false;
+      } catch (e2) { /* 忽略 */ }
+    }
+    listDue.concat(listAll).forEach(function (it) {
+      var c = kpCode(it);
+      if (c && it.name) S.names[c] = it.name;
+    });
+    return { due: listDue, all: listAll, failed: failed && !listDue.length && !listAll.length };
+  }
+
+  function stateZh(st) { return STATE_ZH[st] || '未开始'; }
+
+  function pickerHtml(x) {
+    var rows = [];
+    var push = function (it, isDue) {
+      var c = kpCode(it);
+      var cls = 'dr-pick' + (c === S.kp ? ' is-on' : '') + (isDue ? ' is-due' : '');
+      rows.push('<button type="button" class="' + cls + '" data-act="pickkp" data-kp="' + esc(c) + '">' +
+        '<b>' + esc(it.name || c) + '</b>' +
+        '<small>' + esc(stateZh(it.state)) + (isDue ? ' · 已到期' : '') +
+        (it.use_bad ? ' · 用错 ' + Number(it.use_bad) + ' 次' : '') + '</small></button>');
+    };
+    x.due.forEach(function (it) { push(it, true); });
+    x.all.forEach(function (it) { push(it, false); });
+    if (!rows.length) return '';
+    return '<section class="card dr-picker" aria-label="选择知识点">' +
+      '<div class="dr-picker-head"><h2>换一个知识点</h2><span>' + rows.length + ' 个可练</span></div>' +
+      '<div class="dr-picker-list">' + rows.join('') + '</div></section>';
+  }
+
+  function emptyHtml(x) {
+    var why = x.failed
+      ? '没能读到你的知识点记录：可能是网络不通，或登录已过期。'
+      : '现在没有到期要复查的知识点，也没有可以推荐练习的知识点。';
+    return '<section class="card dr-empty">' +
+      '<h2>暂时没有可练的内容</h2>' +
+      '<p class="dr-note">' + esc(why) + '</p>' +
+      '<p class="dr-note">知识点会随着你在写作、练习里的表现自动积累；攒够之后这里就会出现专项练习。</p>' +
+      '<div class="dr-empty-act">' +
+      '<a class="btn" href="today.html">回到今日页</a>' +
+      '<a class="btn ghost" href="knowledge.html">看看知识点</a>' +
+      '</div></section>';
+  }
+
+  function renderExtra(html) {
+    var extra = $('drExtra');
+    if (!extra) {
+      extra = document.createElement('div');
+      extra.id = 'drExtra';
+      extra.className = 'dr-extra';
+      var view = $('view');
+      if (view) view.appendChild(extra);
+    }
+    extra.innerHTML = html || '';
+  }
+
+  function setDock(from) {
+    var map = { today: 'study', study: 'study', review: 'review', knowledge: 'review', write: 'study', drill: '' };
+    var tab = map[String(from || '')] || '';
+    Array.prototype.forEach.call(document.querySelectorAll('.v2-dock-btn'), function (a) {
+      var on = !!tab && a.getAttribute('data-tab') === tab;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  function sourceOf() {
+    var q = new URLSearchParams(location.search);
+    var from = q.get('from');
+    if (from) return from;
+    try {
+      var ref = document.referrer || '';
+      var m = ref.match(/\/([a-z0-9-]+)\.html/i);
+      if (m) return m[1].toLowerCase();
+    } catch (e) { /* 忽略 */ }
+    return '';
+  }
+
+  function withKp(code) {
+    var q = new URLSearchParams(location.search);
+    q.set('kp', code);
+    return location.pathname + '?' + q.toString();
+  }
+
+  async function choose(code, label) {
+    S.kp = code;
+    S.label = label || code;
+    S.info = null; S.drill = null; S.answers = []; S.correct = 0; S.finished = false;
+    try { history.replaceState(null, '', withKp(code)); } catch (e) { /* 忽略 */ }
+    Array.prototype.forEach.call(document.querySelectorAll('.dr-pick'), function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-kp') === code);
+    });
+    var name = $('drName'); if (name) name.textContent = '专项训练';
+    var rule = $('drRule'); if (rule) rule.textContent = '';
+    var ex = $('drExample'); if (ex) ex.textContent = '';
+    var st = $('drState'); if (st) st.hidden = true;
+    await load();
+  }
+
+  async function boot2() {
+    setDock(sourceOf());
+    var x = await candidates();
+    renderExtra(pickerHtml(x));
+    var auto = (x.due[0] || x.all[0] || null);
+    if (S.kp) { await load(); return; }
+    if (!auto) { renderExtra(emptyHtml(x) + pickerHtml(x)); $('drBody').innerHTML = ''; return; }
+    await choose(kpCode(auto), auto.name || '');
+  }
+
   (function boot() {
     var q = new URLSearchParams(location.search);
     S.kp = q.get('kp') || '';
@@ -295,8 +463,7 @@
       try {
         if (window.AppAuth && window.AppAuth.requireLogin) await window.AppAuth.requireLogin();
       } catch (e) {}
-      if (!S.kp) { loading('缺少知识点参数，从今日页的「接下来这样练」进来。'); return; }
-      await load();
+      await boot2();
     })();
   })();
 

@@ -289,10 +289,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf11">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf12">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf11">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf12">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -394,38 +394,103 @@ window.StudyUI = (function () {
     h += '<a class="v2-coach-link" href="memory.html">学习档案与教学记忆 ›</a>';
     return h;
   }
-  /* ---------- Lumi 学习建议（learning_context → 网关 plan，服务端按天缓存） ---------- */
-  var PLAN_MOD_ZH = { words: '单词', grammar: '语法', listening: '听力', reading: '阅读', speaking: '口语' };
-  var PLAN_ICO = { words: 'Aa', grammar: 'G', listening: '♪', reading: 'R', speaking: 'M' };
+  /* ---------- Lumi 学习建议（learning_context → 网关 plan，服务端按天缓存） ----------
+     只挑最值当的 1–2 条，直接并进「接下来这样练」，不再做折叠卡。 ---------- */
+  var TIP_MAX = 2;
+  var TIPS = null;        // 当前展示的建议条目（到期复查永远排第一）
+  var tipsLoad = null;
 
-  function planCardHtml(data) {
-    var list = (data && data.suggestions) || [];
+  function moduleZh(mod) {
+    return mod === 'words' ? '单词' : mod === 'listening' ? '听力' : mod === 'reading' ? '阅读'
+      : mod === 'writing' ? '写作' : mod === 'speaking' ? '口语' : mod === 'grammar' ? '语法'
+        : mod === 'review' ? '复习' : mod;
+  }
+
+  function reviewTip(n) {
+    var mins = Math.max(2, Math.round(Number(n || 0) * 1.2));
+    return {
+      action: 'review', module: 'review',
+      title: '先复查 ' + n + ' 个知识点',
+      reason: '到期了，先复查再学新词，记得更牢',
+      meta: '复习 · 约 ' + mins + ' 分钟'
+    };
+  }
+
+  // 建议条目落到具体练习页；离线演示（?mock=1）要把参数带过去
+  function tipHref(t) {
+    if (!t) return withMock('today.html');
+    if (t.action === 'review') return withMock('knowledge.html');
+    if (t.action === 'voice' || t.module === 'speaking') return withMock('chat.html?mode=voice');
+    if (t.module === 'words') return withMock('review.html');
+    return withMock('lesson.html?module=' + encodeURIComponent(t.module || 'listening'));
+  }
+
+  function planTipHtml(t) {
+    var ico = adaptIcon(t.module === 'review' ? 'words' : t.module);
+    var label = '<span class="v2-adapt-ico" aria-hidden="true">' + ico + '</span>'
+      + '<span class="v2-adapt-body"><b class="v2-adapt-title">' + esc(t.title || '') + '</b>'
+      + (t.reason ? '<i>' + esc(t.reason) + '</i>' : '')
+      + (t.meta ? '<small>' + esc(t.meta) + '</small>' : '') + '</span>'
+      + '<span class="v2-adapt-go" aria-hidden="true">›</span>';
+    if (t.action === 'study') {
+      return '<button type="button" class="v2-adapt-side" data-act="tipStart">' + label + '</button>';
+    }
+    return '<a class="v2-adapt-side" href="' + tipHref(t) + '" data-act="adaptgo">' + label + '</a>';
+  }
+
+  function tipsHtml() {
+    var list = (TIPS || []).slice(0, TIP_MAX);
     if (!list.length) return '';
-    var goal = (window.LumiPlan && window.LumiPlan.goal && window.LumiPlan.goal()) || '';
-    var h = '<details class="v2-plan-details"><summary><span>接着学这些</span><span class="v2-plan-count">' + list.length + ' 条建议 · 展开</span></summary>' +
-      '<div class="v2-plan-head"><span class="small muted">按你的真实记录推荐</span>' +
-      '<button type="button" class="v2-plan-refresh" data-act="planRefresh">换一批</button></div>' +
-      '<div class="v2-plan-goal">' +
-        (goal ? '<b>目标</b><span>' + esc(goal) + '</span>' : '<span class="small muted">还没设学习目标，设一个建议会更贴你</span>') +
-        '<button type="button" class="v2-plan-goal-btn" data-act="planGoal">' + (goal ? '改' : '设目标') + '</button>' +
-      '</div>';
-    h += '<div class="v2-plan-list">';
-    list.forEach(function (s) {
+    var h = '<div class="v2-adapt-tips">';
+    list.forEach(function (t) { h += planTipHtml(t); });
+    return h + '</div>';
+  }
+
+  // 建议异步到齐后，就地补进已经画出来的卡片
+  function refreshAdapt() {
+    var box = document.getElementById('adaptCard');
+    if (!box) return;
+    // 没有自适应数据也要画：建议条目本身能独立成立
+    box.innerHTML = adaptCardHtml(ADAPT);
+    box.hidden = false;
+  }
+
+  // 到期复查是异步角标：到了就抢一条建议位，不能被别的建议挤掉
+  function noteKpDue(n) {
+    if (!(Number(n) > 0) || !TIPS) return;
+    var has = false;
+    TIPS.forEach(function (t) { if (t.action === 'review') has = true; });
+    if (has) return;
+    TIPS = [reviewTip(n)].concat(TIPS).slice(0, TIP_MAX);
+    refreshAdapt();
+  }
+
+  async function hydrateTips() {
+    if (tipsLoad) return tipsLoad;
+    var out = [];
+    if (S.kpDueCount) out.push(reviewTip(S.kpDueCount));
+    var data = null;
+    if (window.LumiPlan && window.AI && !(window.LumiPlan.skippedToday && window.LumiPlan.skippedToday())) {
+      try { var r = await window.LumiPlan.suggestions(false); data = r && r.data; } catch (e) { data = null; }
+    }
+    ((data && data.suggestions) || []).forEach(function (s) {
+      if (out.length >= TIP_MAX) return;
       var mod = String(s.module || 'words');
-      var words = mod === 'words';
-      var open = words ? '<button type="button" class="v2-plan-item" data-act="planStart"'
-        : '<a class="v2-plan-item" href="lesson.html?module=' + encodeURIComponent(mod) + '"';
-      var close = words ? '</button>' : '</a>';
-      h += open + '>' +
-        '<span class="v2-plan-ico v2-plan-' + esc(mod) + '" aria-hidden="true">' + (PLAN_ICO[mod] || '·') + '</span>' +
-        '<span class="v2-plan-body"><b>' + esc(s.title || '') + '</b>' +
-        '<small>' + esc(s.reason || '') + (s.focus_words && s.focus_words.length ? ' · 重点词 ' + esc(s.focus_words.slice(0, 3).join(' / ')) : '') + '</small></span>' +
-        '<span class="v2-plan-meta">' + esc(PLAN_MOD_ZH[mod] || mod) + ' · L' + (Number(s.level) || 4) + ' · ' + (Number(s.estimated_minutes) || 10) + '′</span>' +
-        close;
+      var focus = (s.focus_words && s.focus_words.length) ? '重点词 ' + s.focus_words.slice(0, 3).join(' / ') : '';
+      out.push({
+        action: mod === 'words' ? 'study' : (mod === 'speaking' ? 'voice' : 'module'),
+        module: mod,
+        title: s.title || '',
+        reason: s.reason || focus,
+        meta: moduleZh(mod) + ' · L' + (Number(s.level) || 4) + ' · ' + (Number(s.estimated_minutes) || 10) + ' 分钟'
+      });
     });
-    h += '</div><div class="v2-plan-foot"><button type="button" class="link-btn" data-act="planSkip">今天不看了</button>' +
-      '<span class="small muted">建议仅供参考，时间不必照做</span></div></details>';
-    return h;
+    if (!out.length) {
+      out.push({ action: 'module', module: 'listening', title: '听一段短文', reason: '离线也能做，5 分钟就够', meta: '听力 · 约 5 分钟' });
+    }
+    TIPS = out.slice(0, TIP_MAX);
+    refreshAdapt();
+    tipsLoad = null;
   }
 
   // ---------- 自适应学习引擎（真实记录决定下一步，零 AI） ----------
@@ -444,12 +509,19 @@ window.StudyUI = (function () {
   }
 
   function adaptHref(item) {
-    if (!item) return 'today.html';
-    if (item.action === 'article') return 'article.html';
-    if (item.action === 'write') return 'write.html';
-    if (item.action === 'voice') return 'chat.html?mode=voice';
-    if (item.action === 'drill' && item.kp) return 'drill.html?kp=' + encodeURIComponent(item.kp);
-    return 'lesson.html?module=' + encodeURIComponent(item.module || 'listening');
+    if (!item) return withMock('today.html');
+    if (item.action === 'article') return withMock('article.html');
+    if (item.action === 'write') return withMock('write.html');
+    if (item.action === 'voice') return withMock('chat.html?mode=voice');
+    if (item.action === 'drill' && item.kp) return withMock('drill.html?from=today&kp=' + encodeURIComponent(item.kp));
+    return withMock('lesson.html?module=' + encodeURIComponent(item.module || 'listening'));
+  }
+
+  // 离线演示（?mock=1）下把参数带到目标页，否则点进去就掉回真实后端。
+  function withMock(href) {
+    if (!window.__PREVIEW_MOCK || !href) return href;
+    if (/([?&])mock=1\b/.test(href)) return href;
+    return href + (href.indexOf('?') > -1 ? '&' : '?') + 'mock=1';
   }
 
   function adaptIcon(module) {
@@ -497,6 +569,7 @@ window.StudyUI = (function () {
     h += '</div>';
     if (!data || !data.ready) {
       h += '<p class="v2-adapt-note">' + esc((data && data.note) || '先随便练几项，这里就会按你的记录安排。') + '</p>';
+      h += tipsHtml();
       return h;
     }
     var items = (data.items || []).slice(0, 3);
@@ -510,6 +583,7 @@ window.StudyUI = (function () {
       for (var i = 1; i < items.length; i++) h += adaptItemHtml(items[i], i, false);
       h += '</div>';
     }
+    h += tipsHtml();
     var adj = (data.adjust || [])[0];
     if (adj) {
       h += '<p class="v2-adapt-adj">' + esc(adj.why) + ' <button type="button" class="v2-adapt-adj-btn" data-act="adaptLevel" data-mod="' + esc(adj.module) + '" data-lv="' + (adj.to || 0) + '">调到 L' + adj.to + '</button></p>';
@@ -574,26 +648,10 @@ window.StudyUI = (function () {
       return v === todayStr();
     } catch (e) { return false; }
   }
-  // 计划卡里先插一条「先复查」，保证到期复查不会被学新词挤掉
-  function injectPlanReview(n) {
-    var list = document.querySelector('#planCard .v2-plan-list');
-    if (!list || list.querySelector('[data-kp-plan]')) return false;
-    var mins = Math.max(2, Math.round(n * 1.2));
-    var a = document.createElement('a');
-    a.className = 'v2-plan-item';
-    a.href = 'knowledge.html';
-    a.setAttribute('data-kp-plan', '1');
-    a.innerHTML = '<span class="v2-plan-ico v2-plan-review" aria-hidden="true">!</span>' +
-      '<span class="v2-plan-body"><b>先复查 ' + n + ' 个知识点</b>' +
-      '<small>到期了，先复查再学新词，记得更牢</small></span>' +
-      '<span class="v2-plan-meta">复查 · 约 ' + mins + '′</span>';
-    list.insertBefore(a, list.firstChild);
-    return true;
-  }
+
 
   function showKpBanner(n) {
     if (!n || kpSnoozedToday()) return;
-    if (injectPlanReview(n)) return;
     var host = document.querySelector('.v2-quicklist');
     if (!host || document.getElementById('kpDueBanner')) return;
     var mins = Math.max(2, Math.round(n * 1.2));
@@ -623,6 +681,7 @@ window.StudyUI = (function () {
     }
     S.kpDueCount = n;
     if (!badge) showKpBanner(n); // 首页已有知识点角标，不再重复占一条横幅
+    noteKpDue(n);                // 到期复查要占一条建议位
   }
   function readKpDueCache() {
     try {
@@ -643,25 +702,7 @@ window.StudyUI = (function () {
     }).catch(function () { /* 保留缓存角标，不打扰 */ }).then(function () { kpDueInFlight = null; });
   }
 
-  async function hydratePlan() {
-    var node = document.getElementById('planCard');
-    if (!node || !window.LumiPlan || !window.AI) return;
-    if (window.LumiPlan.skippedToday()) { node.hidden = true; return; }
-    var r = null;
-    try { r = await window.LumiPlan.suggestions(false); } catch (e) { r = null; }
-    var data = r && r.data;
-    if (!data) {
-      node.hidden = false;
-      node.innerHTML = '<details class="v2-plan-details"><summary><span>接着学这些</span><span class="v2-plan-count">本地建议 · 展开</span></summary>' +
-        '<div class="v2-plan-list"><a class="v2-plan-item" href="review.html"><span class="v2-plan-ico v2-plan-words" aria-hidden="true">Aa</span><span class="v2-plan-body"><b>先把到期复习做完</b><small>按你现有的复习安排</small></span><span class="v2-plan-meta">复习</span></a>' +
-        '<a class="v2-plan-item" href="lesson.html?module=listening"><span class="v2-plan-ico v2-plan-listening" aria-hidden="true">♪</span><span class="v2-plan-body"><b>听一段短文</b><small>离线也能做</small></span><span class="v2-plan-meta">听力</span></a></div></details>';
-      return;
-    }
-    var html = planCardHtml(data);
-    node.hidden = !html;
-    node.innerHTML = html;
-    if (S.kpDueCount) injectPlanReview(S.kpDueCount);
-  }
+
 
   async function hydrateCoachCard() {
     var node = document.getElementById('coachCard');
@@ -720,12 +761,11 @@ window.StudyUI = (function () {
     h += '</div></section>';
     h += renderQuickLinks(aiOn);
     h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
-    h += '<section class="card v2-plan-card" id="planCard" aria-live="polite" hidden></section>';
     h += levelCardHtml();
     h += '</div>';
     renderShell(h, 'home');
     hydrateAdaptive();
-    hydratePlan();
+    hydrateTips();
     hydrateKpDue();
   }
 
@@ -749,7 +789,7 @@ window.StudyUI = (function () {
     html += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
     html += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
     html += entryTile('knowledge.html', '待复查知识点', '到期需要回看');
-    html += entryTile('drill.html', '专项练习', '按弱点集中练');
+    html += entryTile('drill.html?from=today', '专项练习', '按弱点集中练');
     html += entryTile('test.html', '自测与周测', '整组检验');
     html += '</nav>';
     if (newAll.length) {
@@ -1282,7 +1322,7 @@ window.StudyUI = (function () {
     html += '<nav class="v2-entry-grid v2-rev-grid" aria-label="复习入口">';
     html += entryTile('mistake-book.html', '错题本', '词汇错词与题目错题');
     html += entryTile('knowledge.html', '待复查知识点', '到期需要回看');
-    html += entryTile('drill.html', '专项练习', '按弱点集中练');
+    html += entryTile('drill.html?from=review', '专项练习', '按弱点集中练');
     html += entryTile('test.html', '自测与周测', '整组检验');
     html += '</nav>';
     if (newAll.length) {
@@ -1770,32 +1810,10 @@ window.StudyUI = (function () {
     adaptgo: function () { if (window.LumiPlan) window.LumiPlan.markStart(); },
     adaptRefresh: function () { ADAPT = null; hydrateAdaptive(true); },
     adaptLevel: function (el) { adaptLevel(el.getAttribute('data-mod'), Number(el.getAttribute('data-lv') || 0)); },
-    planStart: function () {
+    tipStart: function () {
+      // 单词类建议：直接进今天的学习队列
       if (window.LumiPlan) window.LumiPlan.markStart();
       ACT.start();
-    },
-    planSkip: function () {
-      if (window.LumiPlan) window.LumiPlan.skipToday();
-      var n = document.getElementById('planCard');
-      if (n) { n.hidden = true; n.innerHTML = ''; }
-    },
-    planGoal: function () {
-      var cur = (window.LumiPlan && window.LumiPlan.goal && window.LumiPlan.goal()) || '';
-      var v = window.prompt('你想在多久内达到什么？（例如：三个月把四级词汇过一遍 / 雅思 6.5）', cur);
-      if (v == null) return;
-      v = String(v).trim().slice(0, 40);
-      if (v.length < 2) { toast('目标太短了，写两三个字以上'); return; }
-      window.DB.rpc('set_study_prefs', { p_patch: { goal: v } }).then(function () {
-        if (window.LumiPlan) { window.LumiPlan.clearContext(); }
-        toast('目标已保存');
-        hydratePlan();
-      }).catch(function () { toast('保存失败了，稍后再试'); });
-    },
-    planRefresh: function () {
-      var n = document.getElementById('planCard');
-      if (n) n.innerHTML = '<div class="v2-plan-head"><div><b>接着学这些</b><span class="small muted">正在重新看你的记录…</span></div></div>';
-      if (window.LumiPlan) window.LumiPlan.clearContext();
-      hydratePlan();
     },
     wd: function (el) {
       var id = el.getAttribute('data-id');
@@ -2238,7 +2256,7 @@ window.StudyUI = (function () {
 
   // 首页的玻璃高光随触点移动，交给浏览器处理点击、滑动和底栏链接。
   function bindTodayGlass() {
-    var surfaces = '.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt, .v2-plan-card, .v2-dock';
+    var surfaces = '.v2-hero, .v2-modules, .v2-linkrows, .v2-adapt, .v2-dock';
     var controls = 'a[href], button:not(:disabled), summary';
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     var frame = 0, clearTimer = 0, contact = null, lit = null, latest = null;
@@ -2338,7 +2356,14 @@ window.StudyUI = (function () {
       if (!el || el === view) return;
       var act = el.getAttribute('data-act');
       var fn = ACT[act];
-      if (fn) { ev.preventDefault(); fn(el); }
+      if (fn) {
+        // 带真实 href 的链接（如「接下来这样练」的专项入口）保留浏览器跳转，
+        // 只跑附带动作（记录开始），不要 preventDefault 把跳转吃掉。
+        var href = el.getAttribute && el.getAttribute('href');
+        var nav = el.tagName === 'A' && href && href !== '#';
+        if (!nav) ev.preventDefault();
+        fn(el);
+      }
     });
     view.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && S.phase === 'gspell' && ev.target === $('gspellInput')) {

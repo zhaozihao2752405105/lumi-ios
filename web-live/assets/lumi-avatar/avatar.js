@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261130perf11';
+    video.src = media + clips[name] + '.matte.mp4?v=20261130perf12';
     video.load();
   }
 
