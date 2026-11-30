@@ -201,7 +201,7 @@
       if (!/[A-Za-z]/.test(seg)) return;
       keep.push(seg);
     });
-    return keep.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
+    return keep.join(' ').replace(/[\u3000-\u303f\uff01-\uff65]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
   }
 
   // 朗读用文本；整条都是中文时返回空串（调用方决定退不退回原文）
@@ -213,7 +213,14 @@
     t = t.replace(/[（(][^（）()]*[）)]/g, function (m) { return /[\u4e00-\u9fff]/.test(m) ? ' ' : m; });
     t = t.replace(/https?:\/\/\S+/g, ' ');
     t = t.replace(/[*_#`>]+/g, ' ');
-    return t.replace(/\s+/g, ' ').trim();
+    t = t.replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    // 英文够多就只读英文：苹果的英文音色自然，中文音色读英文单词会发"机械音"。
+    // 纯中文回复（英文不足 6 个字母）才整条读中文，避免"没有声音"。
+    var en = englishOnly(t);
+    var enN = en.replace(/[^A-Za-z]/g, '').length;
+    if (en && enN >= 6) return en;
+    return t;
   }
 
   function updateMuteBtn() {
