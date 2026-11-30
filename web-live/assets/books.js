@@ -223,7 +223,7 @@
       '词条内容来自公开可核查的数据集：<b>ECDICT</b>（MIT，音标/中文释义）、<b>NGSL 1.2</b>（CC BY-SA 4.0，日常高频选词）、' +
       '<b>Tatoeba</b>（CC BY 2.0 FR / CC0，英中例句，逐句保留句子 ID 与作者）。' +
       '词表是按数据集里的考试标签筛出来的，<b>不等于官方完整考试大纲</b>（雅思本身也没有官方词表）。' +
-      '缺失的音标/例句留空显示「暂无」，没有用 AI 补齐或编造。' +
+      '缺失的音标/例句留空显示「暂无」，没有用 Lumi 补齐或编造。' +
       '</p>';
     h += '<p class="muted small" style="line-height:1.7">NGSL 选词部分属 CC BY-SA 4.0 衍生数据，署名：Browne, C., Culligan, B., and Phillips, J. — New General Service List（www.newgeneralservicelist.com）。</p>';
     h += '<p class="muted small" style="line-height:1.7">同一个单词在多本词书里只存一份资料（共用音标、释义、例句），学习记录也跟着这一份走，不会重复扣学习量。</p>';
@@ -391,7 +391,7 @@
     rpc('wordbook_preview', { p_book_id: id, p_limit: 10 }).then(function (res) {
       var ws = res.words || [];
       var h = '<p class="muted small" style="margin:0 0 6px">按词频从高到低的前 ' + ws.length +
-        ' 个词（真实词条，没让 AI 补写）：</p><ul class="bk-peek-list">';
+        ' 个词（真实词条，没让 Lumi 补写）：</p><ul class="bk-peek-list">';
       for (var i = 0; i < ws.length; i++) {
         var w = ws[i];
         h += '<li><b>' + esc(w.word) + '</b>' +

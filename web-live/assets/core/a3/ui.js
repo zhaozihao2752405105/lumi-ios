@@ -30,7 +30,7 @@
     reconnect_audio_limit: '接续耗时过长。请点继续并重说刚才那句话。',
     voice_forbidden: '当前账号未开通实时语音。',
     daily_limit: '今日语音配额已用完。',
-    month_limit: '本月 AI 预算已用完。',
+    month_limit: '本月 Lumi 预算已用完。',
     site_limit: '当前语音额度已用完。',
     budget_denied: '本次实时语音额度未能确认。可先用普通语音聊天。',
     session_unavailable: '实时语音服务暂时无法连接。请稍后重试，或返回普通语音聊天。',
@@ -202,7 +202,7 @@
       try { localStorage.setItem('lumi.a3-language.' + user.id, selected); } catch {}
       call ||= root.LumiA3.createRealtimeCall({
         context, endpoint, onState: state, onChange: render, onAudioFrame: draw,
-        workletUrl: 'assets/core/a3/pcm-capture-worklet.js?v=20261130perf3',
+        workletUrl: 'assets/core/a3/pcm-capture-worklet.js?v=20261130perf4',
         getAccessToken: () => root.DB.auth.getAccessToken(),
         capture: () => audio.capture({
           audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }

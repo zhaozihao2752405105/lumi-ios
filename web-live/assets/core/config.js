@@ -22,7 +22,7 @@ window.APP_CONFIG = {
   // ④ 功能开关：与线上实际能力保持一致（2026-11-27 核对）。
   FEATURES: {
     AI_GENERATE: true,
-    AI_CHAT: true,     // 第 14 步 P1：AI 英语老师（聊天）
+    AI_CHAT: true,     // 第 14 步 P1：Lumi 英语老师（聊天）
     SPEECH_TTS: true,      // 本机朗读默认可用；服务端付费 TTS 另受 VOICE_SERVER + 白名单控制
     VOICE_REALTIME: true,
     VOICE_SERVER: true,    // 服务端真实语音（付费）：仅 voice_allowlist 内的账号可用，其余自动回退本机语音
@@ -34,5 +34,5 @@ window.APP_CONFIG = {
   },
 
   // 每日学习量由词书中心的用户偏好及服务端任务规则决定，不设固定时长。
-  APP_VERSION: 'v52.99.58'
+  APP_VERSION: 'v52.99.59'
 };

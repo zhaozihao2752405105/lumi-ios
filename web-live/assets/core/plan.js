@@ -1,6 +1,6 @@
-/* Lumi Words · 统一学习上下文 + AI 学习建议（客户端）
+/* Lumi Words · 统一学习上下文 + Lumi 学习建议（客户端）
  * 说明：
- *   1) learning_context() 是只读 RPC，零 AI 调用；这里只在本地缓存 30 分钟，避免每次进首页都打库。
+ *   1) learning_context() 是只读 RPC，零 Lumi 调用；这里只在本地缓存 30 分钟，避免每次进首页都打库。
  *   2) 学习建议走网关 plan 动作，服务端同一天同上下文只生成一次；客户端再缓存当天结果。
  *   3) focus_words 由本地规则挑选（60% 未掌握 + 40% 近期学过），不额外调用模型。
  */
@@ -119,7 +119,7 @@
 
   // 拉建议：force=true 时带 refresh 让服务端重算（仍受预算限制）。
   // 同一次页面初始化可能从「本地快照」和「最新任务」各触发一次 renderHome；
-  // 这里合并进行中的请求，避免重复 AI 调用与重复计费。
+  // 这里合并进行中的请求，避免重复 Lumi 调用与重复计费。
   var sugInFlight = null;
   function suggestions(force) {
     if (!force) {

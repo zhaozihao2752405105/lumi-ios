@@ -1,8 +1,8 @@
-/* Shared by the browser, AI gateway and realtime tutor. */
+/* Shared by the browser, Lumi gateway and realtime tutor. */
 (function (root) {
   'use strict';
   const VERSION = 'lumi-d1';
-  const modules = Object.freeze({ words: '单词', grammar: '语法', listening: '听力', reading: '阅读', writing: '写作', speaking: 'AI 口语' });
+  const modules = Object.freeze({ words: '单词', grammar: '语法', listening: '听力', reading: '阅读', writing: '写作', speaking: 'Lumi 口语' });
   const rows = [
     ['小学英语', 'everyday concrete words', 'short simple present sentences', 'basic statements and short stories; literal facts', 'slow, clear everyday instructions or a brief exchange', 'listen for names, numbers and concrete details', 'describe a familiar person or object in short sentences', 65, 100, 40, 70, .72, 3],
     ['初中英语', 'frequent words for school and daily life', 'simple past/future, modals and basic conjunctions', 'daily-life articles; identify explicitly stated facts and sequence', 'school or daily-life dialogues in the style of lower-secondary practice', 'identify time, place, purpose and direct details', 'write a brief message or recount a familiar event', 100, 160, 70, 115, .80, 3],

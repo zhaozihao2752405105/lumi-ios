@@ -1,5 +1,5 @@
 /* ============================================================
- * assets/core/ai.js —— AI 网关客户端（唯一调用入口）
+ * assets/core/ai.js —— Lumi 网关客户端（唯一调用入口）
  * 设计要点：
  *  1) 同一个 request_id 重试 = 服务端幂等：网关发现已有 attempt 就递增 attempt_no 复用历史，
  *     不会重复计费；所以网络抖动时重试不换 ID。
@@ -12,7 +12,7 @@
  *   var r = await AI.invoke('word', { count: 15, level: 1, domain: 'gen' });
  *   if (r.ok) use(r.data, r.meta, r.usage); else show(r.code, r.message);
  * ============================================================ */
-window.AI = (function () {
+window.Lumi = (function () {
   var MAX_ATTEMPTS = 3;
   var BACKOFF_MS = [700, 1400];
   var budgetBlock = null;
@@ -88,7 +88,7 @@ window.AI = (function () {
         return last;
       }
       if (isBudgetCode(last.code) || last.status === 402) {
-        budgetBlock = { code: last.code || 'month_limit', message: last.message || '本月 AI 预算已用完', at: Date.now() };
+        budgetBlock = { code: last.code || 'month_limit', message: last.message || '本月 Lumi 预算已用完', at: Date.now() };
         last.budgetBlocked = true;
         stats.failed++;
         if (window.console) console.log('[AI]', kind, '预算闸门', last.code);
@@ -110,7 +110,7 @@ window.AI = (function () {
   async function data(kind, payload, opts) {
     var r = await invoke(kind, payload, opts);
     if (r.ok) return r;
-    var err = new Error(r.message || ('AI 调用失败：' + r.code));
+    var err = new Error(r.message || ('Lumi 调用失败：' + r.code));
     err.code = r.code;
     err.status = r.status;
     err.budgetBlocked = !!r.budgetBlocked;

@@ -1,6 +1,6 @@
 /* ============================================================
  * Lumi Words · SoundManager (v52.97)
- * 纯 Web Audio 合成，不加载外部音频，不产生网络/AI 请求。
+ * 纯 Web Audio 合成，不加载外部音频，不产生网络/Lumi 请求。
  * 声音设计：冰晶 + 轻玻璃 + 温暖木质泛音，短促、克制、上扬。
  * 三种风格：A 苹果玻璃 / B 冰晶未来 / C 温暖治愈（默认 A）。
  * 公开：Sound.play / answer / combo / complete / goal / connect /
@@ -434,7 +434,7 @@
       '<button type="button" class="btn ghost sm" data-snd-preview="correct">▶ 试听</button></div>';
     h += '<div class="v2-set-row"><div class="v2-set-txt"><b>全部音效</b><small>12 个事件、三套风格与 WAV 导出</small></div>' +
       '<a class="btn ghost sm" href="sound-lab.html">声音实验室</a></div>';
-    h += '<p class="v2-set-note">音效只影响界面反馈，不会关闭单词发音、听力材料或 AI 语音。检测到听力、发音或实时语音时，低优先级音效会自动让路。</p>';
+    h += '<p class="v2-set-note">音效只影响界面反馈，不会关闭单词发音、听力材料或 Lumi 语音。检测到听力、发音或实时语音时，低优先级音效会自动让路。</p>';
     h += '</div>';
     return h;
   }

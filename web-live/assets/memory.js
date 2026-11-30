@@ -41,21 +41,21 @@
   /* ---------------- 渲染 ---------------- */
   function headerHtml() {
     var on = !!(S.prof && S.prof.memory_enabled !== false);
-    var h = '<div class="v2-pagehead"><p class="v2-eyebrow">Learning profile</p><h1 class="v2-h1">学习档案</h1><p>AI 老师参考什么、记住什么，都由你决定。</p></div>';
+    var h = '<div class="v2-pagehead"><p class="v2-eyebrow">Learning profile</p><h1 class="v2-h1">学习档案</h1><p>Lumi 老师参考什么、记住什么，都由你决定。</p></div>';
     h += '<section class="card v2-mem-switch' + (on ? '' : ' is-off') + '">' +
-      '<div class="v2-mem-switch-row"><div><h3>' + (on ? 'AI 可以参考我的学习记录' : '学习档案已关闭') + '</h3>' +
+      '<div class="v2-mem-switch-row"><div><h3>' + (on ? 'Lumi 可以参考我的学习记录' : '学习档案已关闭') + '</h3>' +
       '<p class="small muted">' + (on
-        ? '开启时，AI 老师会看到下面的统计和「生效」记忆，用来调整讲解与练习难度。'
+        ? '开启时，Lumi 老师会看到下面的统计和「生效」记忆，用来调整讲解与练习难度。'
         : '现在不会把你的学习统计或记忆发给 AI。聊天和学习功能仍然正常，只是老师不了解你的进度。') + '</p></div>' +
       '<button type="button" class="btn ' + (on ? 'ghost' : '') + ' sm v2-mem-toggle" data-act="toggle" aria-pressed="' + on + '">' + (on ? '关闭' : '开启') + '</button></div>' +
       '<div class="v2-mem-state"><span class="dot" aria-hidden="true"></span>' + (on ? '正在参考 · 可随时关闭' : '已停止参考 · 数据仍保存在你的账号里') + '</div>' +
       '</section>';
-    h += '<section class="card v2-mem-about"><h3>AI 会看到什么</h3><ul>' +
+    h += '<section class="card v2-mem-about"><h3>Lumi 会看到什么</h3><ul>' +
       '<li><b>学习统计</b>：到期词数量、近 14 天正确率、薄弱词、最近未解决错题。</li>' +
       '<li><b>教学记忆</b>：下面状态为「生效」的条目（你写的，或你确认过的观察）。</li>' +
       '<li><b>不会看到</b>：聊天原文、邮箱、密码、预算；也不会把一次错题当成整体能力结论。</li></ul>' +
-      '<p class="small muted">关闭后，AI 请求里不会附带任何档案。你仍可以在这个页面查看自己的数据。</p>' +
-      '<div class="v2-actions"><a class="btn ghost sm" href="chat.html">去问 AI 老师</a><a class="btn ghost sm" href="settings.html">返回设置</a></div></section>';
+      '<p class="small muted">关闭后，Lumi 请求里不会附带任何档案。你仍可以在这个页面查看自己的数据。</p>' +
+      '<div class="v2-actions"><a class="btn ghost sm" href="chat.html">去问 Lumi 老师</a><a class="btn ghost sm" href="settings.html">返回设置</a></div></section>';
     return h;
   }
 
@@ -88,7 +88,7 @@
   function pendingHtml() {
     var list = S.list.filter(function (m) { return m.status === 'pending'; });
     var h = '<section class="card v2-mem-pending"><div class="v2-section-head"><h3>待确认的观察</h3><span class="v2-mem-count">' + list.length + ' 条</span></div>' +
-      '<p class="small muted">这些是系统根据你的答题记录推断的，<b>还没有生效</b>。确认后才进入 AI 上下文；忽略会归档。</p>';
+      '<p class="small muted">这些是系统根据你的答题记录推断的，<b>还没有生效</b>。确认后才进入 Lumi 上下文；忽略会归档。</p>';
     if (!list.length) h += '<p class="v2-mem-empty">现在没有待确认的观察。</p>';
     list.forEach(function (m) {
       h += '<article class="v2-mem-item is-pending" data-id="' + esc(m.id) + '">' +
@@ -213,7 +213,7 @@
       await window.DB.update('profiles', { memory_enabled: next }, { id: S.uid });
       S.prof.memory_enabled = next;
       if (window.Adaptive) window.Adaptive.invalidate(S.uid);
-      toast(next ? '已开启：AI 会参考学习记录' : '已关闭：AI 不再读取学习档案');
+      toast(next ? '已开启：Lumi 会参考学习记录' : '已关闭：Lumi 不再读取学习档案');
       render();
     } catch (e) {
       toast('保存失败：' + ((e && e.message) || '未知错误'));
@@ -259,7 +259,7 @@
   }
 
   function confirmMemory(m) {
-    patch(m, { status: 'active', confirmed_at: new Date().toISOString() }, '已确认，AI 之后会参考');
+    patch(m, { status: 'active', confirmed_at: new Date().toISOString() }, '已确认，Lumi 之后会参考');
   }
   function ignoreMemory(m) {
     patch(m, { status: 'archived' }, '已忽略并归档');

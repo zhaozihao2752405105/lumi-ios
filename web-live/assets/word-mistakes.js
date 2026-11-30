@@ -2,7 +2,7 @@
  * word-mistakes.js — 错词本 / 收藏（单词维度）
  * 数据：RPC list_word_mistakes / list_word_favorites / set_word_mistake_mastered
  *       / toggle_word_favorite / list_wordbooks
- * 纯本地排序与筛选，不消耗 AI 额度。
+ * 纯本地排序与筛选，不消耗 Lumi 额度。
  * ============================================================ */
 (function () {
   'use strict';
@@ -17,7 +17,7 @@
     q: '',
     busy: false,
     loaded: { mistakes: false, favs: false },
-    coach: null,        // AI 错词分析结果（缓存）
+    coach: null,        // Lumi 错词分析结果（缓存）
     coachKey: '',
     coachBusy: false
   };
@@ -263,7 +263,7 @@
     } catch (e) { toast('没有保存成功，稍后再试'); return false; }
   }
 
-  /* ---------------- AI 错词分析（可选，只在用户主动点击时调用一次） ---------------- */
+  /* ---------------- Lumi 错词分析（可选，只在用户主动点击时调用一次） ---------------- */
   var COACH_KEY = 'lumi.coach.v1';
   var COACH_TTL = 12 * 3600 * 1000;
 
@@ -349,7 +349,7 @@
 
   async function runCoach() {
     if (S.coachBusy) return;
-    if (!window.AI || typeof window.AI.invoke !== 'function') { toast('AI 暂时不可用'); return; }
+    if (!window.Lumi || typeof window.AI.invoke !== 'function') { toast('Lumi 暂时不可用'); return; }
     var list = S.items.slice().sort(function (a, b) { return (b.misses || 1) - (a.misses || 1); }).slice(0, 20);
     if (list.length < 3) { toast('错词太少，攒到 3 个再分析'); return; }
     var key = coachSig(list);

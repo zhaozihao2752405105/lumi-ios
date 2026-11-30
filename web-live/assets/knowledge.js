@@ -1,4 +1,4 @@
-/* 知识点掌握页：只展示规则数据（状态、用对/用错、下次检查），不调 AI */
+/* 知识点掌握页：只展示规则数据（状态、用对/用错、下次检查），不调 Lumi */
 (function () {
   'use strict';
   var S = { list: [], due: [], filter: 'all', busy: false };

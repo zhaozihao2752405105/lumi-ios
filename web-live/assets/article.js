@@ -1,7 +1,7 @@
 /* ============================================================
  * article.js — 读文章：逐句跟写 / 听写 / 点词查义 / 生词收藏
  * 语料来自 public.articles（Simple English Wikipedia，CC BY-SA 4.0），
- * 句子为原文原句，未做 AI 改写；点词查义只查本地词库，不耗 AI。
+ * 句子为原文原句，未做 Lumi 改写；点词查义只查本地词库，不耗 AI。
  * 阅读不动复习安排：只有「收进阅读生词」会写个人词书。
  * ============================================================ */
 (function () {
@@ -31,7 +31,7 @@
 
   var LS_PROG = 'lumi.article.v1';
   var LS_BOOK = 'lumi.readbook.v1';
-  var LS_AI = 'lumi.articlex.v1';
+  var LS_Lumi = 'lumi.articlex.v1';
   var LS_TRI = 'lumi.art.tri.v1';
   var LS_OFF = 'lumi.art.offline.v1';
   var CAT_ZH = { daily: '日常', story: '故事', science: '科普', news: '新闻', mine: '我的' };
@@ -128,7 +128,7 @@
     S.list.forEach(function (a) { if (a.level >= 1) seen[a.level] = 1; });
     var lv = [0].concat(Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }));
     var h = '<section class="v2-welcome"><div class="v2-welcome-date">读文章</div><h1>读一篇，写一遍。</h1><p>逐句跟写和听写，遇到生词点一下就能查，收进「阅读生词」再练。</p></section>';
-    h += '<div class="card v2-levels"><div class="v2-levels-tip">语料：Simple English Wikipedia（CC BY-SA 4.0）。句子是原文原句，没有 AI 改写。</div>';
+    h += '<div class="card v2-levels"><div class="v2-levels-tip">语料：Simple English Wikipedia（CC BY-SA 4.0）。句子是原文原句，没有 Lumi 改写。</div>';
     h += '<div class="v2-seg art-seg">';
     lv.forEach(function (n) {
       var on = S.level === n ? ' aria-pressed="true"' : ' aria-pressed="false"';
@@ -350,7 +350,7 @@
       return;
     }
     h += '<section class="card art-ai">' +
-      '<div class="art-ai-head"><b>AI 讲解</b><span class="small muted">中文讲清这篇在说什么，再挑几个文中短语</span></div>' +
+      '<div class="art-ai-head"><b>Lumi 讲解</b><span class="small muted">中文讲清这篇在说什么，再挑几个文中短语</span></div>' +
       '<button type="button" class="btn sm art-ai-btn" data-act="explain">让 Lumi 讲讲这篇</button>' +
       '<button type="button" class="btn ghost sm art-ai-btn" data-act="transall">全文翻译</button>' +
       '<button type="button" class="btn ghost sm art-ai-btn" data-act="rundict">整篇听写</button>' +

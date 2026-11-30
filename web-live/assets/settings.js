@@ -32,7 +32,7 @@
       '<div class="kv"><span class="muted small">语速</span><span><button class="btn ghost sm" id="spRate" data-act="sp-rate">正常 1.0×</button></span></div>' +
       '<div class="kv"><span class="muted small">答题前自动朗读</span><span><button class="btn ghost sm" id="spAuto" data-act="sp-auto">关</button></span></div>' +
       '<div class="kv"><span class="muted small">连续语音对话</span><span><button class="btn ghost sm" id="contOn" data-act="cont-toggle">关</button></span></div>' +
-      '<p class="muted small">开启后，在 AI 英语老师里用语音提问，回答播完会自动重新打开麦克风，可以连续对话。安静 8 秒会自动退出；再点 🎤 也能结束。</p>' +
+      '<p class="muted small">开启后，在 Lumi 英语老师里用语音提问，回答播完会自动重新打开麦克风，可以连续对话。安静 8 秒会自动退出；再点 🎤 也能结束。</p>' +
       '<div class="row mt12"><button class="btn ghost block" data-act="sp-test">🔊 试听一句</button></div>' +
       '<div id="spInfo" class="muted small mt8"></div>' +
       '</div>';
@@ -91,7 +91,7 @@
   function reminderCard() {
     var t = reminderTime();
     return '<div class="card"><h3 style="margin:0 0 8px">每天提醒</h3>' +
-      '<p class="muted small">选一个固定时间，添加到手机或电脑日历。到点由系统日历提醒，关掉 Lumi Words 也会响；不申请通知权限，也不花 AI 费用。</p>' +
+      '<p class="muted small">选一个固定时间，添加到手机或电脑日历。到点由系统日历提醒，关掉 Lumi Words 也会响；不申请通知权限，也不花 Lumi 费用。</p>' +
       '<div class="kv"><span class="muted small">提醒时间</span><span><input id="rmTime" type="time" step="300" value="' + t + '" style="max-width:132px"></span></div>' +
       '<div class="row mt12"><button class="btn block" data-act="rm-ics">添加到日历（每天重复）</button></div>' +
       '<p class="muted small mt8">iPhone 下载后点「添加」；安卓用日历打开下载的文件。提醒时间以添加时的选择为准。</p>' +
@@ -159,7 +159,7 @@
     lastProf = prof; lastBudget = budget; lastPending = pending;
     var f = (window.APP_CONFIG && window.APP_CONFIG.FEATURES) || {};
     var labels = {
-      AI_GENERATE: 'AI 生成学习内容', AI_CHAT: 'AI 对话', SPEECH_TTS: '语音朗读（TTS）',
+      AI_GENERATE: 'Lumi 生成学习内容', AI_CHAT: 'Lumi 对话', SPEECH_TTS: '语音朗读（TTS）',
       SPEECH_ASR: '语音识别（ASR）', WEEKLY_TEST: '每周测试', NEWS_MATERIAL: '新闻素材'
     };
     var h = [];
@@ -172,7 +172,7 @@
     h.push('<nav class="v2-entry-grid" aria-label="学习入口">' +
       entryCard('stats.html', '学习统计', '时长 · 掌握度 · 趋势') +
       entryCard('memory.html', '学习档案', (prof && prof.memory_enabled !== false) ? '记忆开启' : '记忆关闭') +
-      entryCard('usage.html', 'AI 用量', budget && budget.limit_cny ? ('本月 ' + (Number(budget.spent_cny || 0) + Number(budget.reserved_cny || 0)).toFixed(2) + ' / ' + Number(budget.limit_cny).toFixed(0) + ' 元') : '本月无记录') +
+      entryCard('usage.html', 'Lumi 用量', budget && budget.limit_cny ? ('本月 ' + (Number(budget.spent_cny || 0) + Number(budget.reserved_cny || 0)).toFixed(2) + ' / ' + Number(budget.limit_cny).toFixed(0) + ' 元') : '本月无记录') +
       entryCard('books.html', '词书中心', '换书不重置进度') +
       '</nav>');
 
@@ -198,18 +198,18 @@
     var t = reminderTime();
     var rem = srow('提醒时间', '<input id="rmTime" type="time" step="300" value="' + t + '">', '由系统日历提醒，关闭应用也会响');
     rem += '<div class="v2-set-action"><button class="btn block" data-act="rm-ics">添加到日历（每天重复）</button></div>';
-    rem += '<p class="v2-set-note">不申请通知权限，也不花 AI 费用。iPhone 下载后点「添加」。</p>';
+    rem += '<p class="v2-set-note">不申请通知权限，也不花 Lumi 费用。iPhone 下载后点「添加」。</p>';
 
-    /* AI 与记忆 */
+    /* Lumi 与记忆 */
     var ai = '';
-    // AI 英语老师入口由 dock 的「Lumi」承担，这里不再重复
+    // Lumi 英语老师入口由 dock 的「Lumi」承担，这里不再重复
     var memOn = !!(prof && prof.memory_enabled !== false);
     var feat = '';
     Object.keys(labels).forEach(function (k) {
       feat += srow(labels[k], f[k] === true ? '开' : '关');
     });
     ai += '<details class="v2-set-details"><summary>功能开关（本版本预置）</summary>' + feat +
-      '<p class="v2-kv-note">语音优先用设备自带能力，不花 AI 费用；服务端付费语音只对测试白名单开放。AI 生成与对话受每月预算上限限制。</p></details>';
+      '<p class="v2-kv-note">语音优先用设备自带能力，不花 Lumi 费用；服务端付费语音只对测试白名单开放。Lumi 生成与对话受每月预算上限限制。</p></details>';
     var bud = '';
     if (prof) {
       bud += srow('每月上限', (prof.monthly_budget_cny != null ? prof.monthly_budget_cny : 30) + ' 元');
@@ -224,10 +224,10 @@
       bud += srow('已用 / 上限', (spent + resv).toFixed(4) + ' / ' + lim.toFixed(2) + ' 元');
       bud += '<div class="v2-set-note"><div class="meter ' + (pct >= 100 ? 'danger' : pct >= 80 ? 'warn' : '') + '"><span style="width:' + pct + '%"></span></div></div>';
     } else {
-      bud += '<p class="v2-set-note">本月还没有 AI 调用记录。</p>';
+      bud += '<p class="v2-set-note">本月还没有 Lumi 调用记录。</p>';
     }
     ai += '<details class="v2-set-details"><summary>预算（只读）</summary>' + bud +
-      '<p class="v2-kv-note">达到月上限后 AI 会自动停止，内置内容照常可用；下月 1 日恢复。</p></details>';
+      '<p class="v2-kv-note">达到月上限后 Lumi 会自动停止，内置内容照常可用；下月 1 日恢复。</p></details>';
 
     /* 学习记录 */
     var data = '';
@@ -238,7 +238,7 @@
     data += '<input type="file" id="restoreFile" accept="application/json,.json" style="display:none">';
     data += '<div id="restoreReport"></div>';
     data += '<div class="v2-set-action" style="padding-top:0"><button class="btn ghost block" data-act="flush">立即补交本机记录</button></div>';
-    data += '<details class="v2-set-details"><summary>导出与恢复说明</summary><p class="v2-kv-note">导出：词进度、学习会话、答题事件、四模块内容与成绩、错题、周测、AI 用量；不含密码和密钥。恢复只补当前账号缺的错题、周测和模块进度，已存在或较新的跳过；词进度与答题记录不恢复，避免复习安排错乱。</p></details>';
+    data += '<details class="v2-set-details"><summary>导出与恢复说明</summary><p class="v2-kv-note">导出：词进度、学习会话、答题事件、四模块内容与成绩、错题、周测、Lumi 用量；不含密码和密钥。恢复只补当前账号缺的错题、周测和模块进度，已存在或较新的跳过；词进度与答题记录不恢复，避免复习安排错乱。</p></details>';
     /* 学习资源 */
     var res = '';
     res += srow('待复查知识点', '<a class="btn ghost sm" href="knowledge.html">查看</a>', '语法 · 拼写 · 搭配的状态与证据');

@@ -2,7 +2,7 @@
  * assets/study.js —— 今日学习 / 到期复习 共享控制器
  * 依赖：app.css、config.js、supabase CDN、db.js、auth.js、queue.js、learning.js
  * 页面用法：<body data-mode="today"> ... StudyUI.boot()
- * 本阶段零 AI 调用：内容全部来自 get_or_create_daily_task 返回的任务条目。
+ * 本阶段零 Lumi 调用：内容全部来自 get_or_create_daily_task 返回的任务条目。
  * 记录三态：提交成功后显示 sent/dead，离线排队显示 queued（不得显示成已保存）。
  * ============================================================ */
 window.StudyUI = (function () {
@@ -158,7 +158,7 @@ window.StudyUI = (function () {
     // .v2-home-next 是 flex 列且带底部留白，scrollHeight 常常假阳性，导致明明有空位还压到最紧档。
     var overflows = function () {
       var dock = document.querySelector('.v2-dock');
-      var limit = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 6;
+      var limit = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 12;
       var kids = Array.prototype.slice.call(home.children).filter(function (el) {
         return el && !el.hidden && el.getBoundingClientRect().height > 2;
       });
@@ -279,10 +279,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf3">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf4">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf3">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf4">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -346,7 +346,7 @@ window.StudyUI = (function () {
     return '<div class="field mt8"><input id="typeInput" aria-label="输入英文单词" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="' + esc(placeholder || '输入英文单词') + '"></div>';
   }
 
-  // ---------- 031 模块难度：听力 / 阅读各自一档，写进 study_prefs，AI 生成按此档位出题
+  // ---------- 031 模块难度：听力 / 阅读各自一档，写进 study_prefs，Lumi 生成按此档位出题
   function levelCardHtml() { return '<section id="lumi-home-difficulty"></section>'; }
 
   function loadLevels() {
@@ -365,7 +365,7 @@ window.StudyUI = (function () {
     }
     if (p.enabled === false) {
       return '<div class="v2-coach-head"><span class="v2-coach-orb" aria-hidden="true">✦</span><div><b>今日建议</b><small>学习档案已关闭</small></div></div>' +
-        '<p class="v2-coach-advice">你关闭了「学习档案与教学记忆」，AI 老师和今日建议都不会读取你的学习记录。</p>' +
+        '<p class="v2-coach-advice">你关闭了「学习档案与教学记忆」，Lumi 老师和今日建议都不会读取你的学习记录。</p>' +
         '<a class="v2-coach-link" href="memory.html">去重新开启 ›</a>';
     }
     var lv = p.level || {};
@@ -384,7 +384,7 @@ window.StudyUI = (function () {
     h += '<a class="v2-coach-link" href="memory.html">学习档案与教学记忆 ›</a>';
     return h;
   }
-  /* ---------- AI 学习建议（learning_context → 网关 plan，服务端按天缓存） ---------- */
+  /* ---------- Lumi 学习建议（learning_context → 网关 plan，服务端按天缓存） ---------- */
   var PLAN_MOD_ZH = { words: '单词', grammar: '语法', listening: '听力', reading: '阅读', speaking: '口语' };
   var PLAN_ICO = { words: 'Aa', grammar: 'G', listening: '♪', reading: 'R', speaking: 'M' };
 
@@ -846,16 +846,18 @@ window.StudyUI = (function () {
     return out.length ? '<div class="word-phr-box"><div class="wd-k">固定搭配</div>' + out.join('') + '</div>' : '';
   }
 
-  // 卡片上只露「搭配名」（一行小字），完整释义放详情折叠里，避免卡片太满
+  // 卡片上只露「搭配名」，两列对齐、最多三行；完整释义放详情折叠里，避免卡片太满
   function phrasesTeaser(list) {
     if (!list || !list.length) return '';
     var out = [];
-    for (var i = 0; i < list.length && i < 3; i++) {
+    for (var i = 0; i < list.length && i < 6; i++) {
       var p = list[i] || {};
-      if (p.phrase) out.push('<span class="phr-chip">' + esc(p.phrase) + '</span>');
+      var ph = p.phrase ? String(p.phrase) : '';
+      if (!ph) continue;
+      out.push('<span class="phr-chip" title="' + esc(ph + (p.meaning ? ' · ' + p.meaning : '')) + '">' + esc(ph) + '</span>');
     }
     if (!out.length) return '';
-    return '<div class="word-phr-line"><span class="wd-k">搭配</span>' + out.join('') + '</div>';
+    return '<div class="word-phr-line"><span class="wd-k">搭配</span><span class="phr-wrap">' + out.join('') + '</span></div>';
   }
 
   function fillPhrases() {

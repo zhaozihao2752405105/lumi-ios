@@ -55,7 +55,7 @@
       var offlineNow = (typeof navigator !== 'undefined' && navigator.onLine === false);
       if (offlineNow) {
         h += '<section class="card tight" style="margin-bottom:10px"><b>离线模式</b>' +
-          '<p class="muted small" style="margin:6px 0 0">现在没有网络：已缓存的模块可以直接看和练，新内容、AI 生成要等联网。答题记录先存在本机，联网后自动补交。</p></section>';
+          '<p class="muted small" style="margin:6px 0 0">现在没有网络：已缓存的模块可以直接看和练，新内容、Lumi 生成要等联网。答题记录先存在本机，联网后自动补交。</p></section>';
       }
       var total = window.Lesson.MODULES.length;
       var count = Math.max(0, Math.min(total, Number(prog.done_count) || 0));
@@ -68,7 +68,7 @@
       h += '<div class="row v2-course-meta">';
       h += '<span class="pill">第 ' + (info.dayIndex + 1) + ' 天</span>';
       h += '<span class="pill grey">' + esc(domainLabel(info.domain)) + '</span>';
-      h += '<span class="pill grey">' + (window.APP_CONFIG.FEATURES.AI_GENERATE ? 'AI 生成 + 内置备用' : '内置内容库') + '</span>';
+      h += '<span class="pill grey">' + (window.APP_CONFIG.FEATURES.AI_GENERATE ? 'Lumi 生成 + 内置备用' : '内置内容库') + '</span>';
       h += '</div></section>';
       if (info.aiBlocked && info.blockMessage) {
         h += '<section class="card tight" style="margin-top:10px"><p class="warn-text">' + esc(info.blockMessage) + '</p><p class="muted small">其它功能照常可用，内置内容不花钱。</p></section>';
@@ -84,7 +84,7 @@
         h += '<span class="task-arrow" aria-hidden="true">' + (done ? '✓' : '›') + '</span></button>';
       });
       h += '</div>';
-      h += '<section class="card tight v2-course-note"><p class="muted small">同一天的同档内容跨设备复用。更改难度后，新打开的课程按新等级准备。断网或 AI 不可用时使用内置内容或缓存，学习记录按原机制补交。</p></section>';
+      h += '<section class="card tight v2-course-note"><p class="muted small">同一天的同档内容跨设备复用。更改难度后，新打开的课程按新等级准备。断网或 Lumi 不可用时使用内置内容或缓存，学习记录按原机制补交。</p></section>';
       h += '<div class="row v2-course-footer"><a class="btn ghost" href="today.html">返回今日学习</a></div>';
       screen('home');
       view.innerHTML = h;
@@ -124,7 +124,7 @@
       S.transcriptSeen = false;
       Listen.i = 0;
       Listen.rate = window.LumiDifficulty.level(window.Lesson.difficultyOf(row, module)).rate;
-      if (row.degraded) toast('AI 暂时不可用，已用内置内容继续');
+      if (row.degraded) toast('Lumi 暂时不可用，已用内置内容继续');
       renderModule();
     } catch (e) {
       // 内容没打开就不该留下学习会话（空会话修复）
@@ -135,7 +135,7 @@
 
   function headerHtml(title, sub) {
     var actualLevel = window.Lesson.difficultyOf(S.row, S.module);
-    var src = S.row?.source === 'ai' ? 'AI 模拟练习' : (S.row?.content?.lumi_fallback_band ? '内置备用材料' : '内置内容');
+    var src = S.row?.source === 'ai' ? 'Lumi 模拟练习' : (S.row?.content?.lumi_fallback_band ? '内置备用材料' : '内置内容');
     return '<header class="v2-course-head v2-module--' + S.module + '"><div class="v2-course-head-main">' +
       '<span class="v2-module-icon">' + courseIcon(S.module) + '</span><h1>' + esc(title) + '</h1>' +
       '<button class="btn sm ghost" data-act="back">返回课程</button></div>' +
@@ -429,7 +429,7 @@
     h += '<button class="btn" data-act="speakstart">▶ 开始说</button>';
     h += '<button class="btn ghost" data-act="speakstop">说完了</button>';
     h += '</div>';
-    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。说完点「试着说一遍」，录音会先转成文字，再交给 AI 阅卷给分和指点（录音不上传保存）。</p>';
+    h += '<p class="muted small" style="margin:8px 0 0">倒计时只是提醒，时间到也可以继续说。说完点「试着说一遍」，录音会先转成文字，再交给 Lumi 阅卷给分和指点（录音不上传保存）。</p>';
     h += '</section>';
     h += '<section id="speakScoreHost"></section>';
     h += '<section class="card v2-course-checklist">';
@@ -687,7 +687,7 @@
     if (sc && S.speak) S.speak.score = sc;
   }
 
-  // ---------- 口语：语音输入 → AI 阅卷评分 + 指点（不再本地自评） ----------
+  // ---------- 口语：语音输入 → Lumi 阅卷评分 + 指点（不再本地自评） ----------
   var GRADE_BUSY = false, GRADE_LAST = null;
 
   function pickJsonObject(text) {
@@ -697,18 +697,18 @@
     try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
   }
 
-  // 自测钩子：口语 AI 阅卷（只读入口，不改状态机）
+  // 自测钩子：口语 Lumi 阅卷（只读入口，不改状态机）
   function __exposeJudge() { if (typeof window !== 'undefined') window.__aiJudgeSpeaking = aiJudgeSpeaking; }
 
   function speakGradeHtml(g, transcript, errText) {
     if (!g) {
-      var h0 = '<section class="card v2-course-score"><div class="rowline"><b>AI 阅卷没连上</b>' +
+      var h0 = '<section class="card v2-course-score"><div class="rowline"><b>Lumi 阅卷没连上</b>' +
         '<span class="muted small">' + esc(errText || '稍后重试') + '</span></div>';
       h0 += '<p class="small muted mt8">这句话已经识别成文字：' + esc(transcript || '（空）') + '</p>';
       h0 += '<div class="row mt8"><button type="button" class="btn ghost sm" data-act="regrade">重新阅卷</button></div></section>';
       return h0;
     }
-    var h = '<section class="card v2-course-score"><div class="rowline"><b>AI 阅卷 ' + esc(String(g.score)) + ' 分</b>' +
+    var h = '<section class="card v2-course-score"><div class="rowline"><b>Lumi 阅卷 ' + esc(String(g.score)) + ' 分</b>' +
       '<span class="muted small">按识别到的内容评分，不是音素级</span></div>';
     (g.dims || []).forEach(function (x) {
       h += '<div class="w-score"><span class="w-score-k">' + esc(x.k || '') + '</span>' +
@@ -745,7 +745,7 @@
     if (!text) { paintSpeakGrade(null, '', '没有识别到内容，先说一句完整的英文。'); return; }
     if (GRADE_BUSY) return;
     GRADE_BUSY = true;
-    host.innerHTML = '<section class="card v2-course-score"><div class="rowline"><b>AI 正在阅卷…</b>' +
+    host.innerHTML = '<section class="card v2-course-score"><div class="rowline"><b>Lumi 正在阅卷…</b>' +
       '<span class="muted small">' + esc(text.slice(0, 60)) + '</span></div>' +
       '<p class="small muted mt8">按「内容切题 / 语法准确 / 词汇丰富 / 连贯自然」四项点评，再给一版更自然的说法。</p></section>';
     var sys = 'You are a strict but encouraging speaking examiner for a Chinese learner of English. '
@@ -762,7 +762,7 @@
     function fail(why) {
       if (finished) return;
       finished = true; GRADE_BUSY = false;
-      paintSpeakGrade(null, text, why || 'AI 服务没有响应');
+      paintSpeakGrade(null, text, why || 'Lumi 服务没有响应');
     }
     try {
       window.DB.chatStream({
@@ -1025,7 +1025,7 @@
           SpeakRec.active = false; SpeakRec.h = null;
           if (!box) return;
           if (!text) { box.textContent = '这次没有识别到内容，可以再说一次。'; return; }
-          box.textContent = '识别到：' + text + ' · 正在交给 AI 阅卷…';
+          box.textContent = '识别到：' + text + ' · 正在交给 Lumi 阅卷…';
           aiJudgeSpeaking(text, target, c3);
         },
         onError: function (code, message) {

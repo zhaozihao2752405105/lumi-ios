@@ -3667,3 +3667,38 @@ body.ui-v2[data-mode="today"] .v2-module,
 body.ui-v2[data-mode="review"] .v2-module{overflow:visible;min-height:92px;padding:11px 2px 10px}
 body.v2-tight[data-mode="today"] .v2-module{min-height:84px;padding:9px 2px 8px}
 body.v2-tight2[data-mode="today"] .v2-module{min-height:76px;padding:7px 2px 6px}
+
+/* 单词卡：搭配区两列对齐、最多三行；空内容不占位（避免卡片前半段空一大块） */
+body.ui-v2 .v2-study-card .word-phr{margin:4px 0 0;padding:0}
+body.ui-v2 .v2-study-card .word-phr:empty{display:none;margin:0}
+body.ui-v2 .v2-study-card .word-phr-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:8px;row-gap:0;flex-wrap:nowrap;margin:2px 0 0}
+body.ui-v2 .v2-study-card .word-phr-line .wd-k{margin-top:4px;white-space:nowrap;line-height:1.4}
+body.ui-v2 .v2-study-card .word-phr-line .phr-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;min-width:0}
+body.ui-v2 .v2-study-card .word-phr-line .phr-chip{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5;text-align:left}
+
+/* 二级页面返回键 */
+body.ui-v2 .v2-topbar .v2-back{width:34px;height:34px;min-width:34px;border-radius:12px;margin-right:6px;display:inline-flex;align-items:center;justify-content:center;color:#3d4463;background:rgba(255,255,255,.82);border:1px solid rgba(120,140,190,.28)}
+body.ui-v2 .v2-topbar .v2-back svg{width:19px;height:19px}
+body.ui-v2 .v2-topbar .v2-back:active{transform:scale(.94)}
+body.ui-v2 .v2-topbar .brand{display:flex;align-items:center;gap:8px;min-width:0}
+
+/* 返回键统一到左上角，和品牌名同排不重叠（覆盖 .icon-btn 默认尺寸） */
+body.ui-v2 .v2-topbar{display:flex;align-items:center;gap:8px}
+body.ui-v2 .v2-topbar .v2-back.icon-btn{width:34px;height:34px;min-width:34px;flex:0 0 34px;border-radius:12px;margin:0;padding:0}
+body.ui-v2 .v2-topbar .brand{flex:1 1 auto;min-width:0;overflow:hidden}
+body.ui-v2 .v2-topbar .brand .logo{flex:0 0 auto}
+body.ui-v2 .v2-topbar .top-right{flex:0 0 auto;margin-left:auto}
+
+/* 进度环放大一点，100% 三个字符不再压到环上（学习页/复习页同一套） */
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb .ring,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring{width:68px;height:68px;flex-basis:68px}
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb .ring span,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring span{font-size:20px}
+body.ui-v2[data-mode="today"] .v2-hero .ring span.ring-sm,
+body.ui-v2[data-mode="review"] .v2-hero .ring span.ring-sm,
+body.ui-v2[data-mode="today"] .v2-hero .v2-progress-orb .ring span.ring-sm,
+body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring span.ring-sm{font-size:16px;letter-spacing:-.06em}
+
+/* 返回键做成正方形，不与品牌/退出键冲突 */
+body.ui-v2 .v2-topbar .v2-back.icon-btn{height:34px;aspect-ratio:1/1;align-self:center}
+

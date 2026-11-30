@@ -184,7 +184,7 @@ window.DB = (function () {
       var ses = res && res.data && res.data.session;
       return (ses && ses.user && ses.user.id) || null;
     },
-    // 只读本地令牌（不联网）：AI 网关调用需要带用户 JWT
+    // 只读本地令牌（不联网）：Lumi 网关调用需要带用户 JWT
     getAccessToken: async function () {
       if (isMock) return null;
       var res = await getClient().auth.getSession();
@@ -286,7 +286,7 @@ window.DB = (function () {
   }
 
   async function rpc(fnName, args) {
-    if (isMock) throw new Error('离线体验模式没有 AI 与预算功能');
+    if (isMock) throw new Error('离线体验模式没有 Lumi 与预算功能');
     var res = await getClient().rpc(fnName, args || {});
     if (res.error) throw wrapError(res.error, '调用失败');
     return res.data;
@@ -305,7 +305,7 @@ window.DB = (function () {
   // ── 统一 HTTP 出口 ─────────────────────────────────────────────
   // iOS 安装版把页面装在 http://127.0.0.1:51820 上，而 Supabase 的 CORS 只放行
   // https://zhaozihao2752405105.github.io，所以页面里的 fetch 一定 Failed to fetch
-  // （不只是语音，AI 网关、TTS、ASR 全部一样）。原生壳注入 window.LumiNet 时改走
+  // （不只是语音，Lumi 网关、TTS、ASR 全部一样）。原生壳注入 window.LumiNet 时改走
   // URLSession；没有桥（桌面浏览器 / 线上域名）才直连。所有跨域请求都必须经过这里。
   function netBridgeReady() {
     return !!(window.LumiNet && typeof window.LumiNet.request === 'function');
@@ -329,11 +329,11 @@ window.DB = (function () {
   }
   function netVia() { return netBridgeReady() ? 'bridge' : 'fetch'; }
 
-  // AI 网关唯一出口：业务代码不写地址、不带密钥，只给 kind + payload + request_id。
+  // Lumi 网关唯一出口：业务代码不写地址、不带密钥，只给 kind + payload + request_id。
   // 不用 supabase-js 的 functions.invoke（它把非 2xx 变成异常，丢掉状态码），这里直接 fetch 拿原始状态码，
   // 让上层按「网络 / 5xx / 429 / 402 / 4xx / 401」分类重试。失败不抛异常，统一返回 {status, body}。
   async function aiInvoke(kind, payload, requestId) {
-    if (isMock) return { status: 0, body: { ok: false, code: 'mock_mode', message: '离线体验模式没有 AI 功能' } };
+    if (isMock) return { status: 0, body: { ok: false, code: 'mock_mode', message: '离线体验模式没有 Lumi 功能' } };
     var token = null;
     try { token = await auth.getAccessToken(); } catch (e) { token = null; }
     if (!token) return { status: 401, body: { ok: false, code: 'not_authenticated', message: '登录已过期，请重新登录' } };
@@ -348,11 +348,11 @@ window.DB = (function () {
       text = res.text;
     } catch (e) {
       var why = (e && (e.message || e.name)) ? String(e.message || e.name) : 'unknown';
-      return { status: 0, body: { ok: false, code: 'network', message: '连不上 AI 服务（' + netVia() + '）：' + why.slice(0, 120) } };
+      return { status: 0, body: { ok: false, code: 'network', message: '连不上 Lumi 服务（' + netVia() + '）：' + why.slice(0, 120) } };
     }
     var data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) {
-      data = { ok: false, code: 'bad_response', message: 'AI 返回内容无法解析' };
+      data = { ok: false, code: 'bad_response', message: 'Lumi 返回内容无法解析' };
     }
     return { status: res.status, body: data };
   }
@@ -370,9 +370,9 @@ window.DB = (function () {
     d.setDate(d.getDate() + days);
     return localDateOf(d);
   }
-  // B1+B2/B3：给 AI 老师的学习档案。
+  // B1+B2/B3：给 Lumi 老师的学习档案。
   // 【严格】没有登录、关闭了教学记忆、任何一张表读失败 → 返回 null，让调用方按「没有档案」处理；
-  // 绝不把查询失败当成 0 个到期词、0 个错题（那会让 AI 编造“你最近没学习”）。
+  // 绝不把查询失败当成 0 个到期词、0 个错题（那会让 Lumi 编造“你最近没学习”）。
   async function learnerProfile() {
     if (isMock) return null;
     var uid = null;
@@ -432,7 +432,7 @@ window.DB = (function () {
       if (out._ctrl) { try { out._ctrl.abort(); } catch (e) {} }
     } };
     out.promise = (async function run() {
-    if (isMock) { if (opts.onError) opts.onError('mock_mode', '离线体验模式没有 AI 功能'); return out; }
+    if (isMock) { if (opts.onError) opts.onError('mock_mode', '离线体验模式没有 Lumi 功能'); return out; }
     var token = null;
     try { token = await auth.getAccessToken(); } catch (e) { token = null; }
     if (!token) { if (opts.onError) opts.onError('not_authenticated', '登录已过期，请重新登录'); return out; }
@@ -458,14 +458,14 @@ window.DB = (function () {
         }, JSON.stringify({ request_id: opts.requestId, kind: 'chat_text', payload: Object.assign({ stream: false }, payloadBase) }), 90000);
       } catch (e) {
         if (out.aborted) return out;
-        if (opts.onError) opts.onError('network', '连不上 AI 服务（bridge）：' + String((e && (e.message || e.name)) || e).slice(0, 120));
+        if (opts.onError) opts.onError('network', '连不上 Lumi 服务（bridge）：' + String((e && (e.message || e.name)) || e).slice(0, 120));
         return out;
       }
       if (out.aborted) return out;
       var jd = null;
       try { jd = br.text ? JSON.parse(br.text) : null; } catch (e) { jd = null; }
       if (!jd || br.status < 200 || br.status >= 300 || jd.ok !== true) {
-        if (opts.onError) opts.onError((jd && jd.code) || ('http_' + br.status), (jd && jd.message) || ('AI 服务返回 ' + br.status));
+        if (opts.onError) opts.onError((jd && jd.code) || ('http_' + br.status), (jd && jd.message) || ('Lumi 服务返回 ' + br.status));
         return out;
       }
       if (opts.onMeta) opts.onMeta({ via: 'bridge', meta: jd.meta || null });
@@ -506,14 +506,14 @@ window.DB = (function () {
       });
     } catch (e) {
       if (out.aborted) return out;
-      if (opts.onError) opts.onError('network', '连不上 AI 服务，请检查网络后重试');
+      if (opts.onError) opts.onError('network', '连不上 Lumi 服务，请检查网络后重试');
       return out;
     }
     var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
     if (!res.ok || ct.indexOf('text/event-stream') < 0) {
       var body = null;
       try { body = await res.json(); } catch (e) { body = null; }
-      if (opts.onError) opts.onError((body && body.code) || ('http_' + res.status), (body && body.message) || ('AI 服务返回 ' + res.status));
+      if (opts.onError) opts.onError((body && body.code) || ('http_' + res.status), (body && body.message) || ('Lumi 服务返回 ' + res.status));
       return out;
     }
     var reader = res.body.getReader();
@@ -540,7 +540,7 @@ window.DB = (function () {
           else if (msg.t === 'delta') { if (msg.d && opts.onDelta) opts.onDelta(msg.d); }
           else if (msg.t === 'done') { if (opts.onDone) opts.onDone(msg); }
           else if (msg.t === 'error') {
-            if (opts.onError) opts.onError(msg.code || 'stream_error', msg.message || 'AI 生成失败');
+            if (opts.onError) opts.onError(msg.code || 'stream_error', msg.message || 'Lumi 生成失败');
           }
         }
       }
@@ -562,7 +562,7 @@ window.DB = (function () {
       if (out._ctrl) { try { out._ctrl.abort(); } catch (e) {} }
     } };
     out.promise = (async function run() {
-      if (isMock) { if (opts.onError) opts.onError('mock_mode', '离线体验模式没有 AI 功能'); return out; }
+      if (isMock) { if (opts.onError) opts.onError('mock_mode', '离线体验模式没有 Lumi 功能'); return out; }
       var token = null;
       try { token = await auth.getAccessToken(); } catch (e) { token = null; }
       if (!token) { if (opts.onError) opts.onError('not_authenticated', '登录已过期，请重新登录'); return out; }

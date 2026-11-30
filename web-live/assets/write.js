@@ -1,5 +1,5 @@
 /* ============================================================
- * write.js — 写作训练：按九级难度出题 + AI 批改（error/style/acceptable）
+ * write.js — 写作训练：按九级难度出题 + Lumi 批改（error/style/acceptable）
  * 批改只标记客观错误并按 confidence>=0.90 入「语法错题本」，
  * 不因与参考答案不同就判错；查词/统计不耗 AI。
  * ============================================================ */
@@ -112,7 +112,7 @@
     var items = Array.isArray(r.items) ? r.items : [];
     var h = '<section class="card w-res">' +
       '<div class="w-res-head"><b>' + (r.local ? '本机规则检查' : '批改结果') + '</b><span class="small muted">' +
-      (r.local ? 'AI 批改未连上，只标规则能判断的问题' : (S.saved ? ('已记入语法错题本 ' + S.saved + ' 条') : '只标客观错误，写法差异不扣分')) +
+      (r.local ? 'Lumi 批改未连上，只标规则能判断的问题' : (S.saved ? ('已记入语法错题本 ' + S.saved + ' 条') : '只标客观错误，写法差异不扣分')) +
       '</span></div>' +
       '<p class="w-overall">' + esc(r.overall_zh || '') + '</p>';
     var rev = r.review || {};
@@ -352,7 +352,7 @@
     }, 1600);
   }
 
-  /* ---------- 本地规则评分：AI 不可用（断网/额度）时的兜底，不调模型 ---------- */
+  /* ---------- 本地规则评分：Lumi 不可用（断网/额度）时的兜底，不调模型 ---------- */
   function localGrade(raw) {
     var t = String(raw || '').replace(/[ \t]+/g, ' ').replace(/\s+\n/g, '\n').trim();
     var items = [];
@@ -419,7 +419,7 @@
     if (/[A-Za-z0-9]$/.test(fix)) fix += '.';
     return {
       local: true,
-      overall_zh: '这是本机规则检查：AI 批改这次没连上（网络或额度），所以只标出能靠规则判断的问题。改完再点一次「让 Lumi 批改」可以拿到完整点评。',
+      overall_zh: '这是本机规则检查：Lumi 批改这次没连上（网络或额度），所以只标出能靠规则判断的问题。改完再点一次「让 Lumi 批改」可以拿到完整点评。',
       rewrite_en: fix,
       items: items,
       review: { scores: scores, focus: errN ? '先把标红的硬错误改掉，再看风格建议' : '已经没有硬错误，可以试着把句子写得更具体' }

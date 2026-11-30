@@ -14,7 +14,7 @@
  *   代价是「一问一答」而不是随时打断，作为实时语音失败后的保底，让用户还能练。
  *
  * 对外接口：
- *   A4Dialog.available()      → 当前环境能不能跑（麦克风 + MediaRecorder + AI 网关）
+ *   A4Dialog.available()      → 当前环境能不能跑（麦克风 + MediaRecorder + Lumi 网关）
  *   A4Dialog.hook({...})      → 由 a4/voice.js 注入 UI 回调
  *   A4Dialog.start(opts)      → 开始逐句对话
  *   A4Dialog.stop(reason)     → 停止并释放麦克风

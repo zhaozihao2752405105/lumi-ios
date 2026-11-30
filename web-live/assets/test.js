@@ -45,7 +45,7 @@
     if (S.existing) {
       h.push('<p class="mt8">本周已经测过：<b>' + S.existing.score + ' 分</b>' + (S.existing.detail && S.existing.detail.total ? '（' + S.existing.detail.total + ' 题）' : '') + '。再测一次会覆盖本周成绩。</p>');
     } else {
-      h.push('<p class="mt8 muted">按你最近学的词出 ' + TOTAL + ' 道题，四选一（AI 出题；AI 不可用时自动从学过的单词里抽）。答错的题会自动进错题本。每周测一次，周日复盘用。</p>');
+      h.push('<p class="mt8 muted">按你最近学的词出 ' + TOTAL + ' 道题，四选一（Lumi 出题；Lumi 不可用时自动从学过的单词里抽）。答错的题会自动进错题本。每周测一次，周日复盘用。</p>');
     }
     h.push('<div class="row mt16"><button class="btn block" data-act="start">' + (S.existing ? '再测一次' : '开始本周测试') + '</button></div>');
     h.push('<div class="row mt8"><a class="btn ghost block" href="today.html">先去学几个词</a></div>');
@@ -69,7 +69,7 @@
     h.push('<div class="study-head"><div class="rowline"><span class="muted small">第 ' + (S.idx + 1) + ' / ' + S.items.length + ' 题</span><span class="muted small">答对 ' + S.correct + '</span></div>');
     h.push('<div class="bar"><span style="width:' + Math.round(S.idx * 100 / S.items.length) + '%"></span></div></div>');
     if (it.kind === 'ai') {
-      h.push('<div class="card"><div class="rowline"><span class="pill">AI 出题</span><span class="muted small">' + esc(catLabel(it.category)) + '</span></div>');
+      h.push('<div class="card"><div class="rowline"><span class="pill">Lumi 出题</span><span class="muted small">' + esc(catLabel(it.category)) + '</span></div>');
       h.push('<div class="qtext">' + esc(it.question) + '</div>');
       h.push('<p class="muted small mt8">选出正确答案</p></div>');
     } else {
@@ -156,7 +156,7 @@
     if (S.phase === 'quiz') return renderQuiz();
     if (S.phase === 'done') return renderDone();
     if (S.phase === 'loading') {
-      el('view').innerHTML = '<div class="card"><p class="muted">正在准备题目…</p><p class="muted small mt8">会先让 AI 按你最近学过的词出题；如果 AI 生成失败，会自动改用本机从学过的单词里抽题，不影响继续测试。</p></div>';
+      el('view').innerHTML = '<div class="card"><p class="muted">正在准备题目…</p><p class="muted small mt8">会先让 Lumi 按你最近学过的词出题；如果 Lumi 生成失败，会自动改用本机从学过的单词里抽题，不影响继续测试。</p></div>';
       return;
     }
     if (S.phase === 'empty') {
@@ -184,7 +184,7 @@
     }
   }
 
-  // AI 优先：让 AI 按最近学的词出一套题（混合词汇与语法）。
+  // Lumi 优先：让 Lumi 按最近学的词出一套题（混合词汇与语法）。
   // 任何一步不满足就返回 null，走原来的「学过的词抽 10 个」本地出题，不影响测试。
   function aiDbg(s) { try { localStorage.setItem('eng45.ai_test_dbg', String(s)); } catch (e) {} }
 
@@ -192,7 +192,7 @@
     try {
       var on = window.APP_CONFIG && APP_CONFIG.FEATURES && APP_CONFIG.FEATURES.AI_GENERATE === true;
       if (!on) { aiDbg('flag_off'); return null; }
-      if (!window.AI || !window.DB || typeof window.AI.invoke !== 'function') { aiDbg('ai_or_db_missing'); return null; }
+      if (!window.Lumi || !window.DB || typeof window.AI.invoke !== 'function') { aiDbg('ai_or_db_missing'); return null; }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) { aiDbg('offline'); return null; }
       var scope = [];
       var ids = (wp || []).slice(0, 6).map(function (r) { return r.word_id; }).filter(Boolean);
@@ -241,7 +241,7 @@
       wp = (wp || []).filter(function (r) { return r.word_id; });
       if (!wp.length) { S.phase = 'empty'; render(); return; }
 
-      // 先试 AI 出题（要花极少的钱，失败就退回本地出题）
+      // 先试 Lumi 出题（要花极少的钱，失败就退回本地出题）
       var aiItems = await aiTest(wp);
       if (aiItems) {
         S.aiMode = true;
@@ -299,7 +299,7 @@
     try {
       var q = (it.kind === 'ai' ? it.question : (it.word + ' ' + (it.ipa || ''))).trim();
       // 确定性 id = 同一题只留一行；离线时入队，联网后自动补交
-      // 阶段 2：AI 题同时存原题快照（周测题刷新后会重新生成，不存快照错题本里就无法追问）
+      // 阶段 2：Lumi 题同时存原题快照（周测题刷新后会重新生成，不存快照错题本里就无法追问）
       var mctx = it.kind === 'ai' ? {
         text: askText(it, true),
         title: '周测第 ' + (S.idx + 1) + ' 题',
@@ -318,7 +318,7 @@
   async function finish() {
     var score = Math.round(S.correct * 100 / S.items.length);
     try {
-      // 错题摘要：单词题记单词，AI 题记题干（截短），保证统计页能看懂
+      // 错题摘要：单词题记单词，Lumi 题记题干（截短），保证统计页能看懂
       var detail = { total: S.items.length, correct: S.correct, wrong: S.wrong.map(function (w) {
         return w.kind === 'ai' ? String(w.question || '').slice(0, 80) : (w.word || '');
       }) };

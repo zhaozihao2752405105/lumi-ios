@@ -1,11 +1,11 @@
 /* Lumi A3 免提连续对话（第一版）
  *
  * 目标：让语音对话像 ChatGPT 语音模式一样——不用每轮点麦克风；
- * AI 正在说话时用户直接开口就能打断。
+ * Lumi 正在说话时用户直接开口就能打断。
  *
  * 设计约束（与项目既有约定一致）：
  * - 只用浏览器本机能力（getUserMedia + AnalyserNode），不新增付费接口、不上传音频；
- * - 只在「AI 正在朗读」时占用麦克风，AI 停下来就释放，避免两路麦克风同时开；
+ * - 只在「Lumi 正在朗读」时占用麦克风，Lumi 停下来就释放，避免两路麦克风同时开；
  * - 任何异常都静默降级：本模块失败不影响原有的点按麦克风流程。
  *
  * 开关：localStorage['lumi_rtv'] === '1'（或地址栏加 ?rtv=1）
@@ -64,7 +64,7 @@
     release();
   }
 
-  /* 只在 AI 朗读期间挂麦克风监听；检测到用户开口就回调 onBarge。 */
+  /* 只在 Lumi 朗读期间挂麦克风监听；检测到用户开口就回调 onBarge。 */
   function arm(opts) {
     if (!supported() || ST.active) return false;
     ST.opts = opts || {};

@@ -150,7 +150,7 @@
         '</div>';
     });
     h += '</div>';
-    h += '<p class="muted small" style="margin:10px 0 0">这一页只用你自己的学习记录算分，没有让 AI 打分；数据不足就写「暂未评估」。</p>';
+    h += '<p class="muted small" style="margin:10px 0 0">这一页只用你自己的学习记录算分，没有让 Lumi 打分；数据不足就写「暂未评估」。</p>';
     if (Number(kn.due)) {
       h += '<p class="muted small" style="margin:6px 0 0">有 ' + kn.due + ' 个知识点到复查时间了，<a href="knowledge.html">去知识点页复查</a>。</p>';
     }
@@ -221,7 +221,7 @@
     h.push(kpi(d.totalMin, '累计时长', '分钟'));
     h.push(kpi(d.learned, '学过的词', '个'));
     h.push(kpi(d.rate + '%', '词量正确率', d.finals + ' 次判定'));
-    h.push(kpi(d.monthCost, '本月 AI 花费', '元'));
+    h.push(kpi(d.monthCost, '本月 Lumi 花费', '元'));
     h.push('</div></div>');
 
     var hasStudy = d.activeDays > 0;

@@ -1,7 +1,7 @@
 /* ============================================================
  * assets/core/companion.js —— Q 版 Lumi 角色接口（只留接口，不含素材/动画实现）
  * 目的：STAGE 12 只定义契约与事件，真实 Q 版动画由 Codex/ChatGPT 独立制作后挂载。
- * 约束：零 AI 调用、零网络请求、不遮挡点击、失败不得影响学习主流程。
+ * 约束：零 Lumi 调用、零网络请求、不遮挡点击、失败不得影响学习主流程。
  * 对外：window.LumiCompanion
  *   init(cfg) / mount(adapter) / release()
  *   show() / hide() / play(name) / bubble(text,opts) / pause() / resume() / state()

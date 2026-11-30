@@ -1,6 +1,6 @@
 /* ============================================================
- * assets/chat.js —— 第 14 步 P1：AI 英语老师（独立聊天页）
- * 约束：唯一 AI 出口是 DB.chatStream（底层仍是 ai-gateway）；B1 起按需附带本人学习档案（DB.learnerProfile），不读取他人数据。
+ * assets/chat.js —— 第 14 步 P1：Lumi 英语老师（独立聊天页）
+ * 约束：唯一 Lumi 出口是 DB.chatStream（底层仍是 ai-gateway）；B1 起按需附带本人学习档案（DB.learnerProfile），不读取他人数据。
  * 消息由网关写入 conversation_messages，前端只读；前端只写 conversation_sessions。
  * ============================================================ */
 (function () {
@@ -15,7 +15,7 @@
     busy: false,
     stream: null,
     started: false,
-    autoRead: false,      // AI 回复自动朗读（本机音色，localStorage 记住）
+    autoRead: false,      // Lumi 回复自动朗读（本机音色，localStorage 记住）
     rec: null,            // 正在进行的录音句柄
     voice: 'idle',        // idle|opening|recording|recognizing|thinking|speaking
     voiceTimer: null,
@@ -26,17 +26,17 @@
   };
   var ERR = {
     not_authenticated: '登录已过期，请回登录页重新登录。',
-    month_limit: '本月 AI 预算已用完，下月 1 日自动恢复。学习记录不受影响。',
-    daily_limit: '今天的 AI 额度已用完，明天会自动恢复；可以先做单词和学习内容。',
+    month_limit: '本月 Lumi 预算已用完，下月 1 日自动恢复。学习记录不受影响。',
+    daily_limit: '今天的 Lumi 额度已用完，明天会自动恢复；可以先做单词和学习内容。',
     rate_limited: '刚才调用太频繁，等 1 分钟再问。',
     in_progress: '上一条还在生成，稍等一下。',
     estimate_too_high: '这次内容太长，请分几次问。',
-    provider_unavailable: 'AI 服务暂时不可用，已自动停止扣费，过一会儿重试。',
+    provider_unavailable: 'Lumi 服务暂时不可用，已自动停止扣费，过一会儿重试。',
     stream_broken: '网络中断，这次回答不完整；重发一次即可。',
-    network: '连不上 AI 服务，请检查网络。',
+    network: '连不上 Lumi 服务，请检查网络。',
     session_required: '会话不存在，已为你新建一个。',
     session_not_owned: '会话不存在，已为你新建一个。',
-    gateway_misconfigured: '服务端还没配好 AI 密钥，请联系管理员（见教程 B3 步）。'
+    gateway_misconfigured: '服务端还没配好 Lumi 密钥，请联系管理员（见教程 B3 步）。'
   };
   function el(id) { return document.getElementById(id); }
   function esc(s) {
@@ -143,8 +143,8 @@
     btnAuto.textContent = S.autoRead ? '朗读：开' : '朗读：关';
     btnAuto.classList.toggle('on', !!S.autoRead);
     btnAuto.title = S.autoRead
-      ? 'AI 回复会自动朗读（点击关闭）'
-      : 'AI 回复不自动朗读（点击打开；用浏览器本机音色，不花钱）';
+      ? 'Lumi 回复会自动朗读（点击关闭）'
+      : 'Lumi 回复不自动朗读（点击打开；用浏览器本机音色，不花钱）';
   }
 
   function toggleAuto() {
@@ -152,7 +152,7 @@
     try { localStorage.setItem('lumi_autoread', S.autoRead ? '1' : '0'); } catch (e) {}
     updateAutoBtn();
     if (!S.autoRead) { try { window.Voice && Voice.stop(); } catch (e) {} }
-    toast(S.autoRead ? '以后 AI 回复会自动朗读' : '已关闭自动朗读');
+    toast(S.autoRead ? '以后 Lumi 回复会自动朗读' : '已关闭自动朗读');
   }
 
   function micLabel(label, description) {
@@ -231,7 +231,7 @@
       return;
     }
     if (st === 'recognizing') { bar.innerHTML = '<span>' + esc(msg || '正在识别这段语音…') + '</span>'; return; }
-    if (st === 'thinking') { bar.innerHTML = '<span>' + esc(msg || 'AI 正在想，稍等…') + '</span> <button type="button" class="linkbtn" data-vact="stop">停止</button>'; return; }
+    if (st === 'thinking') { bar.innerHTML = '<span>' + esc(msg || 'Lumi 正在想，稍等…') + '</span> <button type="button" class="linkbtn" data-vact="stop">停止</button>'; return; }
     if (st === 'speaking') { bar.innerHTML = '<span>' + esc(msg || '正在朗读回复…') + '</span> <button type="button" class="linkbtn" data-vact="stopvoice">停止朗读</button>'; return; }
   }
 
@@ -243,7 +243,7 @@
     setVoice('idle');
   }
 
-  // AI 回答的语音回复：在线语音失败时退回本机音色，并说明原因
+  // Lumi 回答的语音回复：在线语音失败时退回本机音色，并说明原因
   function speakReply(text) {
     setVoice('speaking');
     try { window.VoiceLoop && VoiceLoop.noteSpeakStart(); } catch (e) { }
@@ -323,7 +323,7 @@
     if (!(window.Voice && Voice.serverASRReady && Voice.serverASRReady())) return legacyMic();
     if (S.voice === 'opening') { cancelVoice(); return; }
     if (S.voice === 'recording') { try { S.rec.stop(); } catch (e) {} return; }
-    if (S.voice === 'thinking') { toast('等 AI 回答完，或点「停止」'); return; }
+    if (S.voice === 'thinking') { toast('等 Lumi 回答完，或点「停止」'); return; }
     if (S.voice === 'recognizing') { toast('还在识别上一段，稍等'); return; }
     // 打断：朗读中点麦克风 = 停掉当前音频（如果还在生成就一并停掉），然后直接开始录音。
     // 不在这里 return，否则用户要再点一次才能说话。
@@ -332,7 +332,7 @@
       setVoice('idle');
       if (S.busy) stop();
     }
-    if (S.busy) { toast('等 AI 回答完再说，或点「停止」'); return; }
+    if (S.busy) { toast('等 Lumi 回答完再说，或点「停止」'); return; }
     // 语音提问默认开自动朗读：否则录完只有文字回答，语音对话不成立
     if (!S.autoRead) {
       S.autoRead = true;
@@ -413,7 +413,7 @@
     clearList();
     var box = document.createElement('div');
     box.className = 'card chat-welcome';
-    box.innerHTML = '<h3 style="margin:0 0 6px">我是你的 AI 英语老师</h3>' +
+    box.innerHTML = '<h3 style="margin:0 0 6px">我是你的 Lumi 英语老师</h3>' +
       '<p class="muted small" style="margin:0 0 10px">可以直接用中文或英文问我：解释单词和句子、陪我练口语、分析我的问题、讲语法。' +
       (window.Voice && Voice.serverASRReady && Voice.serverASRReady()
         ? '点输入框旁的「语音」开始对话，说完稍作停顿即可发送，也可以点「说完」。朗读时点「打断」可以继续说。<br>'
@@ -441,7 +441,7 @@
         var on = !VoiceLoop.enabled();
         VoiceLoop.setEnabled(on);
         rtv.textContent = '免提模式：' + (on ? '开' : '关');
-        toast(on ? '免提模式已开：AI 说话时直接开口就能打断，播完自动接着听' : '免提模式已关');
+        toast(on ? '免提模式已开：Lumi 说话时直接开口就能打断，播完自动接着听' : '免提模式已关');
       });
     }
     scrollBottom(true);
@@ -679,7 +679,7 @@
         node.bubble.classList.remove('typing');
         node.bubble.textContent = acc || '（没有收到回复）';
         node.meta.classList.add('err');
-        node.meta.textContent = '等待超时：90 秒没有收到 AI 回复，请检查网络后重试。';
+        node.meta.textContent = '等待超时：90 秒没有收到 Lumi 回复，请检查网络后重试。';
         S.busy = false; updateComposer();
       }, 90000);
     };
@@ -734,14 +734,14 @@
           if (aborted) return;
           node.bubble.classList.remove('typing');
           node.meta.classList.add('err');
-          var friendly = ERR[code] || (message || 'AI 生成失败，请重试');
+          var friendly = ERR[code] || (message || 'Lumi 生成失败，请重试');
           node.meta.textContent = friendly;
           if (speakStream) { try { speakStream.stop(); } catch (e) {} S.speakStream = null; }
           if (!acc) node.bubble.textContent = '（这次没有生成成功）';
           if (code === 'not_authenticated') {
             node.meta.innerHTML += ' <a href="login.html">去登录</a>';
           } else if (code === 'network' || code === 'stream_broken' || code === 'timeout') {
-            node.meta.textContent = (ERR[code] || '连不上 AI 服务') + '（再点一次发送即可重试）';
+            node.meta.textContent = (ERR[code] || '连不上 Lumi 服务') + '（再点一次发送即可重试）';
           }
         }
       });
@@ -875,7 +875,7 @@
   async function start() {
     var cfg = window.APP_CONFIG || {};
     if (!(cfg.FEATURES && cfg.FEATURES.AI_CHAT === true)) {
-      list.innerHTML = '<div class="card center"><h3>AI 英语老师还没开启</h3>' +
+      list.innerHTML = '<div class="card center"><h3>Lumi 英语老师还没开启</h3>' +
         '<p class="muted small">需要先在 assets/core/config.js 里把 FEATURES.AI_CHAT 设为 true。</p></div>';
       return;
     }

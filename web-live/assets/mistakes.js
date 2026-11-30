@@ -5,7 +5,7 @@
  *   user_answer     当时选错的答案
  *   correct_answer  正确答案（单词题是中文释义）
  *   explain_zh      解析（可能为空）
- *   context         阶段 2 的题目快照（问 AI 用）
+ *   context         阶段 2 的题目快照（问 Lumi 用）
  *   resolved        是否在错题本里「已掌握/毕业」
  *
  * 阶段 3：复习调度走独立表 mistake_review（assets/core/mistake-review.js）
@@ -32,7 +32,7 @@
     answers: [],
     feedback: null,     // { ok, chosen, saved, note, attemptInDay, reps, dueDate, graduated }
     revealed: false,
-    detail: null,       // 阶段 2：正在看详情的错题（问 AI 用）
+    detail: null,       // 阶段 2：正在看详情的错题（问 Lumi 用）
     due: { total: 0, items: [] },
     dueMap: {},
     dueErr: null,
@@ -136,7 +136,7 @@
   }
 
   /* ---------- 阶段 2：错题追问上下文 ----------
-   * 只允许语法/阅读/听力/周测 AI 题追问（单词题不提供入口）。
+   * 只允许语法/阅读/听力/周测 Lumi 题追问（单词题不提供入口）。
    * 新记录带 mistakes.context 快照（原题/选项/答案/解析）；旧记录没快照时只能用已保存的
    * 题面/你的答案/正确答案/解析，页面必须明确提示「原题原文未保存」，不能伪造原文或匹配别的题。
    */
@@ -194,7 +194,7 @@
   function openAsk(id) {
     var m = findMistake(id);
     if (!m) { toast('没找到这条错题'); return; }
-    if (!askable(m)) { toast('这类错题暂不支持 AI 追问'); return; }
+    if (!askable(m)) { toast('这类错题暂不支持 Lumi 追问'); return; }
     S.detail = m; S.phase = 'detail';
     renderDetail();
   }

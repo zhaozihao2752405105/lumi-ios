@@ -65,7 +65,7 @@
       if (!S.busy) return;
       S.busy = false;
       if (S.stream) { try { S.stream.abort(); } catch (e) {} }
-      setMeta(b, '等待超时：90 秒没有收到 AI 回复，请检查网络后重试。', true);
+      setMeta(b, '等待超时：90 秒没有收到 Lumi 回复，请检查网络后重试。', true);
       updateBtns();
     }, 90000);
   }
@@ -127,8 +127,8 @@
           // 会话在服务端已不存在（被清理/换账号）时，本地记住的会话 id 就成了死链：
           // 自动清掉它，用户再发一次就会新建会话，不会一直卡在「会话已失效」。
           if (code === 'session_not_owned') { S.sid = null; saveSid(null); }
-          var map = { month_limit: '本月 AI 预算已用完，下月 1 日恢复', daily_limit: '今天 AI 额度已用完，明天再试', rate_limited: '调用太频繁，请稍后再试', not_authenticated: '登录已过期，请重新登录', network: '连不上 AI 服务，请检查网络', session_not_owned: '会话已失效，已自动重置，请再发一次' };
-          setMeta(b, map[code] || msg || 'AI 生成失败，请重试', true);
+          var map = { month_limit: '本月 Lumi 预算已用完，下月 1 日恢复', daily_limit: '今天 Lumi 额度已用完，明天再试', rate_limited: '调用太频繁，请稍后再试', not_authenticated: '登录已过期，请重新登录', network: '连不上 Lumi 服务，请检查网络', session_not_owned: '会话已失效，已自动重置，请再发一次' };
+          setMeta(b, map[code] || msg || 'Lumi 生成失败，请重试', true);
           if (!acc) setText(b, '（这次没有生成成功）');
         }
       });
@@ -141,7 +141,7 @@
     if (S.gen !== myGen) return;
     if (S.idle) { clearTimeout(S.idle); S.idle = null; }
     // 已经显示过具体错误（网络/预算/限流等）时，不要用笼统文案覆盖它
-    if (!done && !aborted && !acc && !errored) setMeta(b, navigator.onLine === false ? '连不上 AI 服务，请检查网络后重试' : '没有收到回复，请重试。', true);
+    if (!done && !aborted && !acc && !errored) setMeta(b, navigator.onLine === false ? '连不上 Lumi 服务，请检查网络后重试' : '没有收到回复，请重试。', true);
     S.busy = false; S.stream = null; updateBtns();
   }
 
@@ -156,7 +156,7 @@
     if (last) setMeta(last, '已停止生成（这条不会保存成完整回答）');
   }
 
-  /* ---------- 语音输入（浏览器自带识别，不经过 AI 网关、不产生 AI 费用） ----------
+  /* ---------- 语音输入（浏览器自带识别，不经过 Lumi 网关、不产生 Lumi 费用） ----------
    * 能力范围：Chrome/Edge 桌面与部分安卓浏览器可用；Safari、内嵌浏览器可能不支持。
    * 识别由浏览器/系统的语音服务完成，因此需要联网；麦克风录音不进入本系统数据库。
    */

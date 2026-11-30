@@ -1,7 +1,7 @@
 /* ============================================================
  * assets/core/library.js —— 离线词库（IndexedDB）
  * 目的：把一本真实词书的词条存到本机，断网也能查词、看释义与例句。
- * 数据来源：只走 window.DB.rpc('wordbook_preview')，不写死、不 AI 生成。
+ * 数据来源：只走 window.DB.rpc('wordbook_preview')，不写死、不 Lumi 生成。
  * 键：DB `lumi-library` v1，store `books`（key = book_id）
  * 记录：{book_id, name, ver, at, limit, truncated, count, words:[{word,phonetic,meaning,example}]}
  * 说明：这里存的是“词条内容”，离线答题任务仍由学习队列负责；两者不混。

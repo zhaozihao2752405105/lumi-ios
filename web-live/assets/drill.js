@@ -185,7 +185,7 @@
       grade = r && r.data;
     } catch (e) { grade = null; }
     if (!grade) {
-      if (fb) fb.innerHTML = '<p class="dr-note">批改暂时不可用（可能是 AI 预算用完了），这句话先不算证据。</p>';
+      if (fb) fb.innerHTML = '<p class="dr-note">批改暂时不可用（可能是 Lumi 预算用完了），这句话先不算证据。</p>';
       return;
     }
     var items = (grade.items || []).filter(function (it) {
@@ -264,7 +264,7 @@
       got = null;
     }
     if (!got || !(got.items || []).length) {
-      $('drBody').innerHTML = '<p class="dr-note">练习生成失败（可能是 AI 预算用完了）。知识点讲解还在，稍后再试一次。</p>';
+      $('drBody').innerHTML = '<p class="dr-note">练习生成失败（可能是 Lumi 预算用完了）。知识点讲解还在，稍后再试一次。</p>';
       return;
     }
     S.drill = got;

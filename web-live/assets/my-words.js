@@ -65,7 +65,7 @@
     var p = S.preview;
     return '<section class="card"><h3 style="margin:0 0 6px">上传资料，生成我的词书</h3>' +
       '<p class="muted small">支持 .txt / .csv / .md，或者直接粘贴文本。只抽取英文单词，' +
-      '再逐个到词典里核对；词典里没有的词会跳过，不会编造释义。全程在浏览器解析，不花 AI 费用。</p>' +
+      '再逐个到词典里核对；词典里没有的词会跳过，不会编造释义。全程在浏览器解析，不花 Lumi 费用。</p>' +
       '<div class="row mt12"><input id="mwFile" type="file" accept=".txt,.csv,.md,text/plain" class="mw-file"></div>' +
       '<p class="muted small mt8">或者直接粘贴一段英文（比如课文、文章、生词表）：</p>' +
       '<textarea id="mwText" class="mw-area" rows="6" placeholder="Paste English text here…"></textarea>' +

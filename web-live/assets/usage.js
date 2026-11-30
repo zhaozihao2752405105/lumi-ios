@@ -1,5 +1,5 @@
 /* ============================================================
- * assets/usage.js —— AI 用量与预算面板（第 3 步）
+ * assets/usage.js —— Lumi 用量与预算面板（第 3 步）
  * 只读三张表：budget_monthly（月度预算账本）、daily_ai_usage（每日汇总）、
  *             ai_usage_reservations（请求级明细，含预留/结算状态）
  * RLS 已限定「只能读自己的行」，这里仍显式带 user_id，多一层保险。
@@ -57,7 +57,7 @@
 
   function budgetCard(b) {
     if (!b) {
-      return '<section class="card"><h2>本月 AI 预算</h2><p class="muted">还没有消耗记录。开始学习后这里会显示本月已用金额。</p></section>';
+      return '<section class="card"><h2>本月 Lumi 预算</h2><p class="muted">还没有消耗记录。开始学习后这里会显示本月已用金额。</p></section>';
     }
     var limit = Number(b.limit_cny || 0);
     var spent = Number(b.spent_cny || 0);
@@ -67,10 +67,10 @@
     var tone = pct >= 100 ? 'danger' : (pct >= 80 ? 'warn' : '');
     var left = Math.max(0, limit - used);
     var note = '';
-    if (limit > 0 && used >= limit) note = '<p class="warn-text">已达本月上限，AI 内容暂停，下月 1 日自动恢复；单词/语法/听力/阅读的内置内容照常可用。</p>';
-    else if (pct >= 80) note = '<p class="warn-text">已用超过 80%，系统会自动压缩 AI 用量（减少生成、多用内置内容）。</p>';
+    if (limit > 0 && used >= limit) note = '<p class="warn-text">已达本月上限，Lumi 内容暂停，下月 1 日自动恢复；单词/语法/听力/阅读的内置内容照常可用。</p>';
+    else if (pct >= 80) note = '<p class="warn-text">已用超过 80%，系统会自动压缩 Lumi 用量（减少生成、多用内置内容）。</p>';
     return '<section class="card">' +
-      '<h2>本月 AI 预算 <span class="muted small">' + esc(b.month_key || '') + '</span></h2>' +
+      '<h2>本月 Lumi 预算 <span class="muted small">' + esc(b.month_key || '') + '</span></h2>' +
       '<p class="big">' + money(used) + ' <span class="muted small">/ ' + money(limit) + ' 元</span></p>' +
       meter(pct, tone) +
       '<p class="muted small">已结算 ' + money(spent) + ' 元' + (reserved > 0 ? ' · 进行中预留 ' + money(reserved) + ' 元' : '') + ' · 剩余 ' + money(left) + ' 元</p>' +
@@ -89,7 +89,7 @@
       '<h2>今天 <span class="muted small">' + esc(todayStr) + '</span></h2>' +
       '<p class="big">' + money(cost) + ' <span class="muted small">元</span></p>' +
       '<div class="kv">' +
-      '<div><span>AI 请求</span><b>' + int(callCount) + ' 次</b></div>' +
+      '<div><span>Lumi 请求</span><b>' + int(callCount) + ' 次</b></div>' +
       '<div><span>输入 Tokens</span><b>' + int(tin) + '</b></div>' +
       '<div><span>输出 Tokens</span><b>' + int(tout) + '</b></div>' +
       '</div></section>';
@@ -110,7 +110,7 @@
   }
 
   function reqTable(rows) {
-    if (!rows.length) return '<section class="card"><h2>最近请求</h2><p class="muted">还没有 AI 请求记录。</p></section>';
+    if (!rows.length) return '<section class="card"><h2>最近请求</h2><p class="muted">还没有 Lumi 请求记录。</p></section>';
     var body = rows.map(function (r) {
       var st = STATUS_LABEL[r.status] || r.status || '';
       var cost = r.actual_cost == null ? '—' : money(r.actual_cost);
@@ -124,10 +124,10 @@
 
   function explainCard() {
     return '<section class="card muted small"><h2>说明</h2>' +
-      '<p>1. 金额来自 AI 服务商实际返回的用量，保留 6 位小数；「实付」为空表示该请求还没结算（预留中或结果未知）。</p>' +
+      '<p>1. 金额来自 Lumi 服务商实际返回的用量，保留 6 位小数；「实付」为空表示该请求还没结算（预留中或结果未知）。</p>' +
       '<p>2. 请求先「预留」再「结算」：预留金额会在预算里占位，所以「已用」= 已结算 + 进行中预留。</p>' +
       '<p>3. 网络失败会自动重试，同一请求重试不重复计费。</p>' +
-      '<p>4. 每月上限 30 元，达到后 AI 内容暂停，但内置内容与学习记录照常，下月 1 日自动恢复。</p></section>';
+      '<p>4. 每月上限 30 元，达到后 Lumi 内容暂停，但内置内容与学习记录照常，下月 1 日自动恢复。</p></section>';
   }
 
   async function load() {
@@ -151,7 +151,7 @@
       return;
     }
     var html = '';
-    html += '<div class="v2-pagehead"><p class="v2-eyebrow">AI usage</p><h1 class="v2-h1">AI 用量</h1><p>本月预算、每天消耗和最近请求，每一笔都能对上。</p></div>';
+    html += '<div class="v2-pagehead"><p class="v2-eyebrow">Lumi usage</p><h1 class="v2-h1">Lumi 用量</h1><p>本月预算、每天消耗和最近请求，每一笔都能对上。</p></div>';
     html += topBack();
     html += budgetCard(budget);
     html += todayCard(days, todayStr, reqs);

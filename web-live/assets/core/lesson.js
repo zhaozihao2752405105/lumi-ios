@@ -208,7 +208,7 @@
     }
   }
 
-  // AI 内容本地修补：选项去重 + answer_index 重映射 + 坏题剔除（见 content-repair.js）
+  // Lumi 内容本地修补：选项去重 + answer_index 重映射 + 坏题剔除（见 content-repair.js）
   function repairRow(module, row) {
     if (!row || !window.ContentRepair) return row;
     var fixed = window.ContentRepair.repair(module, row.content);
@@ -256,10 +256,10 @@
       if (gotSnap) return gotSnap;
     }
 
-    // ② 调 AI 生成（402/断网/未登录都降级，不抛到页面）
+    // ② 调 Lumi 生成（402/断网/未登录都降级，不抛到页面）
     var source = 'ai', reqId = null;
     var aiOn = !!(window.APP_CONFIG && window.APP_CONFIG.FEATURES && window.APP_CONFIG.FEATURES.AI_GENERATE === true);
-    if (module !== 'writing' && aiOn && !state.aiBlocked && window.AI && !offlineNow) {
+    if (module !== 'writing' && aiOn && !state.aiBlocked && window.Lumi && !offlineNow) {
       var payload = variant === 'legacy' ? { level: selected } : window.Difficulty.contentParams(selected);
       if (module === 'grammar') {
         payload.point = await prevGrammarPoint(uid);
@@ -292,7 +292,7 @@
         state.lastError = 'ai_content_repair_failed';
       } else if (res && res.budgetBlocked) {
         state.aiBlocked = true;
-        state.blockMessage = res.message || '本月 AI 预算已用完，先用内置内容继续学';
+        state.blockMessage = res.message || '本月 Lumi 预算已用完，先用内置内容继续学';
       } else {
         state.lastError = (res && (res.code || res.message)) || 'ai_failed';
       }
@@ -319,7 +319,7 @@
       throw new Error('内容保存失败，请刷新重试');
     }
     saved.cached = false;
-    saved.degraded = aiOn && module !== 'writing'; // 只有本应调用 AI 却失败时才提示降级
+    saved.degraded = aiOn && module !== 'writing'; // 只有本应调用 Lumi 却失败时才提示降级
     state.cache[module] = saved;
     return saved;
   }
