@@ -281,10 +281,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf5">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf6">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf5">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf6">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -696,8 +696,9 @@ window.StudyUI = (function () {
     h += '</section>';
     h += '<section class="card v2-adapt" id="adaptCard" aria-live="polite" hidden></section>';
     h += '<section class="v2-modules" aria-labelledby="v2-mod-title"><div class="v2-section-head"><h2 id="v2-mod-title">学习模块</h2><a href="lesson.html">全部课程 ›</a></div><div class="v2-module-grid">';
-    var wordHref = rev.length ? 'review.html' : 'lesson.html?module=words';
-    h += (canStart ? '<button type="button" class="v2-module v2-module--word" data-act="start">' : '<a class="v2-module v2-module--word" href="' + wordHref + '">') + '<span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>词汇</small>' + (canStart ? '</button>' : '</a>');
+    // 单词格永远是「开始学习」按钮：没队列时也点它，交给 startSession 去拉词/给失败原因，
+    // 不再跳到 lesson.html?module=words —— 那个模块名不存在，只会落回课程首页，看起来像「进不去」。
+    h += '<button type="button" class="v2-module v2-module--word" data-act="start"><span class="v2-module-icon">' + ico('word') + '</span><b>单词</b><small>' + (canStart ? '词汇' : (rev.length ? '去复习' : '词汇')) + '</small></button>';
     [['grammar','语法','规则'],['listening','听力','听懂'],['reading','阅读','理解'],['speaking','口语','表达']].forEach(function (m) {
       h += '<a class="v2-module v2-module--' + m[0] + '" href="lesson.html?module=' + m[0] + '"><span class="v2-module-icon">' + ico(m[0]) + '</span><b>' + m[1] + '</b><small>' + m[2] + '</small></a>';
     });
