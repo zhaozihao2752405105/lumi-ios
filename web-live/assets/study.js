@@ -157,6 +157,8 @@ window.StudyUI = (function () {
     // 判定标准用「最后一块可见内容的底边是否越过浮层底栏」，比 scrollHeight 差值可靠：
     // .v2-home-next 是 flex 列且带底部留白，scrollHeight 常常假阳性，导致明明有空位还压到最紧档。
     var overflows = function () {
+      // 主判据：内容区真的比可视区高（底部 padding 已收口到 96px，这个差值不再假阳性）
+      if (home.scrollHeight - home.clientHeight > 2) return true;
       var dock = document.querySelector('.v2-dock');
       var limit = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 12;
       var kids = Array.prototype.slice.call(home.children).filter(function (el) {
@@ -279,10 +281,10 @@ window.StudyUI = (function () {
   function renderQuickLinks(aiOn) {
     // 学习页只留两条细横条入口：词书中心 / 知识点掌握（自由练习入口已按用户要求删除）
     var h = '<div class="v2-linkrows">';
-    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf4">'
+    h += '<a class="v2-linkrow v2-books" href="books.html?v=20261130perf5">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14"/><path d="m9 12 2.5-6L14 12M10 10h3"/></svg></span>'
       + '<b>词书中心</b><small>选词书 · 每日词量</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
-    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf4">'
+    h += '<a class="v2-linkrow" id="kpQuick" href="knowledge.html?v=20261130perf5">'
       + '<span class="v2-lr-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.2-2.8 4"/><path d="M12 17.4v.4"/></svg></span>'
       + '<b>知识点掌握</b><small class="v2-lr-kp" id="kpQuickBadge" hidden></small><small>到期复查</small><i class="v2-lr-go" aria-hidden="true">›</i></a>';
     h += '</div>';
@@ -846,11 +848,11 @@ window.StudyUI = (function () {
     return out.length ? '<div class="word-phr-box"><div class="wd-k">固定搭配</div>' + out.join('') + '</div>' : '';
   }
 
-  // 卡片上只露「搭配名」，两列对齐、最多三行；完整释义放详情折叠里，避免卡片太满
+  // 卡片上只露「搭配名」，一行一个、最多三行；完整释义放详情折叠里，避免卡片太满
   function phrasesTeaser(list) {
     if (!list || !list.length) return '';
     var out = [];
-    for (var i = 0; i < list.length && i < 6; i++) {
+    for (var i = 0; i < list.length && i < 3; i++) {
       var p = list[i] || {};
       var ph = p.phrase ? String(p.phrase) : '';
       if (!ph) continue;

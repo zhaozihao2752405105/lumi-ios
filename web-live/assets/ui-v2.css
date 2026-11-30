@@ -3673,7 +3673,7 @@ body.ui-v2 .v2-study-card .word-phr{margin:4px 0 0;padding:0}
 body.ui-v2 .v2-study-card .word-phr:empty{display:none;margin:0}
 body.ui-v2 .v2-study-card .word-phr-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:8px;row-gap:0;flex-wrap:nowrap;margin:2px 0 0}
 body.ui-v2 .v2-study-card .word-phr-line .wd-k{margin-top:4px;white-space:nowrap;line-height:1.4}
-body.ui-v2 .v2-study-card .word-phr-line .phr-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;min-width:0}
+body.ui-v2 .v2-study-card .word-phr-line .phr-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
 body.ui-v2 .v2-study-card .word-phr-line .phr-chip{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5;text-align:left}
 
 /* 二级页面返回键 */
@@ -3701,4 +3701,50 @@ body.ui-v2[data-mode="review"] .v2-hero .v2-progress-orb .ring span.ring-sm{font
 
 /* 返回键做成正方形，不与品牌/退出键冲突 */
 body.ui-v2 .v2-topbar .v2-back.icon-btn{height:34px;aspect-ratio:1/1;align-self:center}
+
+/* 学习页：不是滚动页，就不要底部渐变遮罩压住最后一行；余量收进内容区，避免出现一大块「留白」 */
+body.ui-v2[data-mode="today"] .v2-scrim,
+body.ui-v2[data-mode="review"] .v2-scrim{display:none}
+body.ui-v2[data-mode="today"] .app{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+/* 内容比一屏矮时，把最后一行的位置压到底栏上方，不在中间/底下留大片空白 */
+body.ui-v2[data-mode="today"]:not(.v2-tight2) .v2-home-next{flex:1 1 auto}
+body.ui-v2[data-mode="today"]:not(.v2-tight2) .v2-today-line{margin-top:auto}
+/* 确实不让滑：连橡皮筋也关掉 */
+body.ui-v2[data-mode="today"], body.ui-v2[data-mode="review"]{overscroll-behavior:none;touch-action:pan-y}
+
+/* 只有「首页」这一屏才把内容拉满一屏，做题屏照旧按内容排（做题屏允许内部滚动） */
+body.ui-v2[data-mode="today"] #view.app[data-screen="home"],
+body.ui-v2[data-mode="review"] #view.app[data-screen="home"]{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-home-next,
+body.ui-v2[data-mode="review"] #view.app[data-screen="home"] .v2-review-home{flex:1 1 auto;min-height:0}
+body.ui-v2[data-mode="today"] #view.app[data-screen="home"] .v2-today-line,
+body.ui-v2[data-mode="review"] #view.app[data-screen="home"] .v2-rev-foot{margin-top:auto}
+
+/* 首页撑满一屏：内容按可用高度均匀分布，底部不再留一块空白 */
+body.ui-v2[data-mode="today"] #view.app,
+body.ui-v2[data-mode="review"] #view.app{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+body.ui-v2[data-mode="today"] #view.app .v2-home-next,
+body.ui-v2[data-mode="review"] #view.app .v2-review-home{flex:1 1 auto;min-height:0;justify-content:space-between}
+body.ui-v2[data-mode="today"] #view.app[data-screen="study"]{display:block;flex:0 0 auto}
+
+/* 底衬只按 dock 真实高度留，不再吃 196px（:has 规则的优先级更高，这里补等权覆盖） */
+body.ui-v2[data-mode="today"]:has(.v2-dock) #view.app,
+body.ui-v2[data-mode="review"]:has(.v2-dock) #view.app{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+body.ui-v2[data-mode="today"]:has(.v2-dock) #view.app[data-screen="study"],
+body.ui-v2[data-mode="review"]:has(.v2-dock) #view.app[data-screen="study"]{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+
+/* 二档再收一点：极矮屏（<=680 高）也能一屏放下，不出现内部滚动 */
+body.v2-tight2[data-mode="today"] .v2-dayline,
+body.v2-tight2[data-mode="review"] .v2-dayline{display:none}
+body.v2-tight2[data-mode="today"] .v2-module{min-height:72px;padding:6px 2px 5px}
+body.v2-tight2[data-mode="today"] .v2-module .v2-module-icon{width:24px;height:24px}
+body.v2-tight2[data-mode="today"] .v2-linkrow{min-height:42px}
+body.v2-tight2[data-mode="today"] .v2-today-line{padding:7px 11px}
+body.v2-tight2[data-mode="today"] .v2-hero-actions{gap:6px}
+body.v2-tight2[data-mode="today"] .v2-hero-actions .btn{min-height:34px}
+
+/* 一档微调：常见机型（390×844）只差几像素就能保住「接下来这样练」这张卡 */
+body.v2-tight[data-mode="today"] .v2-home-next{gap:7px}
+body.v2-tight[data-mode="today"] .v2-module{min-height:82px;padding:8px 2px 7px}
+body.v2-tight[data-mode="today"] .v2-linkrow{min-height:44px}
 
