@@ -609,8 +609,13 @@
   function arm() {
     parked = false;
     if (!renderer) setupRenderer();
+    // 若先前在 #faceView.hide 期间残留过未就绪 pending，展开时立刻作废重来
+    if (pending) cancelPending();
     unlock();
-    if (!active && !pending) switchTo(emotionState || baseState || 'idle');
+    var target = emotionState || baseState || 'idle';
+    if (!active || active.paused || active.dataset.clip !== target) {
+      switchTo(target, { duration: 220 });
+    }
     startRenderLoop();
   }
 
@@ -683,8 +688,8 @@
     wake();
   });
 
-  // 初始启动待机
-  switchTo('idle', { duration: 220 });
+  // 仅当舞台当前可见时才自动启动待机（chat.html 默认 #faceView.hide，等用户展开时由 arm() 在手势内同步启动）
+  if (stage.offsetParent !== null) switchTo('idle', { duration: 220 });
 
   function debug() {
     return {

@@ -233,7 +233,7 @@
   /* ---------- 服务端语音（付费：走网关鉴权/限流/预算，Key 不进前端） ---------- */
   var HAS_AUDIO = typeof window !== 'undefined' && typeof window.Audio === 'function';
   var BT = String.fromCharCode(96);
-  var A = { token: 0, el: null, onState: null, q: [], i: 0, t0: 0, pending: 0,
+  var A = { token: 0, el: null, onState: null, q: [], i: 0, t0: 0, pending: 0, streamOpen: false,
     stats: { asrMs: 0, asrSeconds: 0, asrCost: 0, ttsMs: 0, ttsChunks: 0, ttsCost: 0, lastError: '' } };
   var TTS_CACHE = {}, TTS_ORDER = [], TTS_MAX = 16;
   // 服务端语音灰度：初始一律关闭，登录后由 initServerAccess() 向服务端确认。
@@ -319,7 +319,7 @@
   }
 
   function stopServerAudio() {
-    A.token++; A.q = []; A.i = 0;
+    A.token++; A.q = []; A.i = 0; A.streamOpen = false;
     if (A.el) {
       try { A.el.onended = null; A.el.onerror = null; A.el.pause(); } catch (e) { }
       try { A.el.src = ''; } catch (e) { }
@@ -443,7 +443,7 @@
 
   function nextChunk(token) {
     if (token !== A.token) return;
-    if (A.i >= A.q.length) { A.el = null; emitA('end'); return; }
+    if (A.i >= A.q.length) { A.el = null; if (!A.streamOpen) emitA('end'); return; }
     var say = A.q[A.i];
     var hit = cacheGet(say);
     if (hit) { emitA('start', { index: A.i + 1, total: A.q.length }); playChunk(hit, token); return; }
@@ -497,10 +497,44 @@
     if (!chunks.length) return null;
     var token = ++A.token;
     A.onState = opts.onState || null;
+    A.streamOpen = false;
     A.q = chunks; A.i = 0;
     emitA('begin', { total: chunks.length });
     nextChunk(token);
     return { stop: function () { stopServerAudio(); emitA('end'); }, total: chunks.length };
+  }
+
+  // 流式按句服务端朗读：边出字边把完整句子送 TTS，首句不用等整段生成完
+  function serverStream(opts) {
+    opts = opts || {};
+    stop();
+    stopServerAudio();
+    A.t0 = Date.now();
+    var token = ++A.token;
+    A.onState = opts.onState || null;
+    A.q = []; A.i = 0; A.streamOpen = true;
+    var begun = false;
+    return {
+      push: function (text) {
+        if (token !== A.token || !A.streamOpen) return 0;
+        var chunks = chunksForSpeech(text);
+        if (!chunks.length) return 0;
+        var wasIdle = (A.i >= A.q.length) && A.pending === 0 && !serverSpeaking();
+        for (var k = 0; k < chunks.length; k++) A.q.push(chunks[k]);
+        if (!begun) { begun = true; emitA('begin', { total: A.q.length }); }
+        if (wasIdle) nextChunk(token);
+        return chunks.length;
+      },
+      finish: function () {
+        if (token !== A.token) return;
+        A.streamOpen = false;
+        if (A.i >= A.q.length && A.pending === 0 && !serverSpeaking()) {
+          A.el = null;
+          emitA('end');
+        }
+      },
+      stop: function () { stopServerAudio(); emitA('end'); }
+    };
   }
 
   /* ---------- 音频解锁（服务端 TTS 复用同一个 audio 元素与 AudioContext） ---------- */
@@ -725,6 +759,7 @@
     initServerAccess: initServerAccess,
     serverAccess: function () { return ACCESS.on; },
     serverSpeak: serverSpeak,
+    serverStream: serverStream,
     serverPending: serverPending,
     primeAudio: primeAudio,
     serverRecord: serverRecord,

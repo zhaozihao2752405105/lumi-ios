@@ -783,8 +783,9 @@
   }
 
   function updateComposer() {
-    // 朗读中也露出「■ 停止」，否则回复读完之前没有入口停音频
-    var stopShown = !!S.busy || S.voice === 'speaking';
+    // 输入框有字时始终允许直接点「↑ 发送」（发送时自动打断上一轮，不再逼用户先点 ■）
+    var hasText = !!(inp && (inp.value || '').trim().length);
+    var stopShown = !hasText && (!!S.busy || S.voice === 'speaking');
     if (btnSend) btnSend.classList.toggle('hide', stopShown);
     if (btnStop) btnStop.classList.toggle('hide', !stopShown);
     if (inp) inp.disabled = false;
@@ -796,7 +797,8 @@
   }
 
   async function send() {
-    if (S.busy) return;
+    // 上一段还没生成完或还在朗读：直接自动打断并立刻发新消息
+    if (S.busy) { try { stop(); } catch (e0) {} }
     // 用户点发送就在手势里解锁一次音频，避免手机浏览器把稍后的自动朗读当自动播放拦掉
     if (!S.muted && window.Voice && Voice.primeAudio) { try { Voice.primeAudio(); } catch (e) { } }
     // iOS Safari：第一次 speechSynthesis 必须在手势里发起，否则回复生成完再读是静音
@@ -832,6 +834,58 @@
     var moodParser = createMoodParser(function (m) {
       try { if (window.LumiAvatar && LumiAvatar.triggerMood) LumiAvatar.triggerMood(m, { source: 'ai', turnId: myTurn }); } catch (e1) {}
     });
+    // 流式按句 TTS：首句完整标点一到就立刻送云端合成，不等整段生成完（省 2~4 秒延迟）
+    var ttsStream = null, ttsCursor = 0, ttsStreamed = false;
+    function ensureTtsStream() {
+      if (ttsStream || !wantSpeech || S.muted || inLiveCall()) return ttsStream;
+      if (!(window.Voice && Voice.serverTTSReady && Voice.serverTTSReady() && Voice.serverStream)) return null;
+      setVoice('speaking');
+      ttsStream = Voice.serverStream({
+        onState: function (st) {
+          if (st === 'start') {
+            try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(true, acc); } catch (e0) {}
+          } else if (st === 'end') {
+            try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false, acc); } catch (e0) {}
+            setVoice('idle');
+            maybeContinue();
+          } else if (st === 'error') {
+            setVoice('idle');
+          }
+        }
+      });
+      return ttsStream;
+    }
+    function feedTtsStream(finalFlush) {
+      if (!wantSpeech || S.muted || inLiveCall()) return;
+      var rem = acc.slice(ttsCursor);
+      if (!rem) { if (finalFlush && ttsStream) ttsStream.finish(); return; }
+      if (!finalFlush) {
+        // 找完整句子边界（. ! ? 。 ！ ？ 或换行），且括号已闭合
+        var cut = -1;
+        var m = rem.match(/^[\s\S]*?[.!?。！？\n](?=\s|$)/);
+        if (m && m[0]) {
+          var cand = m[0];
+          var openP = (cand.match(/[（(]/g) || []).length;
+          var closeP = (cand.match(/[）)]/g) || []).length;
+          if (openP <= closeP && speechText(cand).length >= 8) cut = cand.length;
+        }
+        if (cut > 0) {
+          var seg = rem.slice(0, cut);
+          ttsCursor += cut;
+          var saySeg = speechText(seg);
+          if (saySeg) {
+            var h = ensureTtsStream();
+            if (h) { h.push(saySeg); ttsStreamed = true; }
+          }
+        }
+      } else {
+        if (ttsStream) {
+          var sayRest = speechText(rem);
+          if (sayRest) ttsStream.push(sayRest);
+          ttsStream.finish();
+        }
+      }
+    }
     // 语音提问 / 自动朗读：在生成开始时就建流式朗读句柄，边生成边按句合成。
     // 旧路径只在 onDone 整段朗读，首句要等整段生成完。
     var voiceAsk = !!S.voiceTurn;
@@ -895,6 +949,7 @@
             acc += clean;
             node.bubble.classList.remove('typing');
             setBubbleText(node, acc);
+            feedTtsStream(false);
           }
         },
         onDone: function (m) {
@@ -916,8 +971,11 @@
           if (dbg && m && m.meta && m.meta.billing) bits.push(m.meta.billing === 'settled' ? '已结算' : m.meta.billing);
           node.meta.textContent = bits.join(' · ');
           ttsLog('done', { chars: acc.length, wantSpeech: wantSpeech, english: String(speechText(acc) || '').length });
-          // 语音提问或自动朗读：整段朗读（服务端语音不可用时自动退回本机音色）
-          if (wantSpeech) speakReply(acc);
+          // 若已在流式生成中按句送完，补发尾句即可；否则整段朗读（含本机音色兜底）
+          if (wantSpeech) {
+            if (ttsStreamed && ttsStream) feedTtsStream(true);
+            else speakReply(acc);
+          }
           S.hist.push({ role: 'assistant', content: acc });
           if (S.hist.length > 24) S.hist = S.hist.slice(-24);
         },
@@ -1025,7 +1083,7 @@
         if (item && item.getAttribute('data-id')) { closeHistPanel(); openSession(item.getAttribute('data-id')); }
       });
     }
-    inp.addEventListener('input', resizeInp);
+    inp.addEventListener('input', function () { resizeInp(); updateComposer(); });
     var composing = false;
     inp.addEventListener('compositionstart', function () { composing = true; });
     inp.addEventListener('compositionend', function () { composing = false; });
