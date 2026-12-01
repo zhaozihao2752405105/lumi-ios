@@ -4669,6 +4669,17 @@ body.ui-v2[data-mode="settings"] .v2-dock-btn { padding-left: 6px; padding-right
   body.ui-v2[data-mode="settings"] .lumi-difficulty-field { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   body.ui-v2[data-mode="settings"] .lumi-difficulty-field small { grid-column: 1; }
 }
+/* 水平测试区的按钮：占满卡片内容宽度，左右边缘与上面的下拉框、下面的「退出登录」对齐
+   （原来按文字宽度靠左缩着）。答题时的选项、「退出测试」等按钮同样整行显示。 */
+body.ui-v2[data-mode="settings"] #difficultyPlacement .btn {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
 /* ---------- 38. 首帧稳定（切页不再「先靠上再下移」） ---------- */
 /* 入场动画只改透明度：起点终点位置一致，动画结束不再残留 transform。 */
 /* 复习页顶部固定从上往下排，剩余空间不参与分配（否则内容高度一变整块平移）。 */

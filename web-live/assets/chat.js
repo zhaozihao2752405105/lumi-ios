@@ -159,33 +159,7 @@
     return h;
   }
 
-  function attachSpeak(node, text) {
-    if (!node || !node.meta || !text || !canSpeak()) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'speak-btn';
-    b.textContent = '🔊 朗读';
-    b.addEventListener('click', function () {
-      if (window.Voice.speaking()) {
-        Voice.stop();
-        b.textContent = '🔊 朗读';
-        return;
-      }
-      // 手动朗读不受静音影响；仍然只读英文部分，整条中文时退回原文
-      var say = speechText(text) || text;
-      ttsLog('manual', { chars: String(text || '').length, spoken: String(say || '').length });
-      var h = speakAny(say, {
-        rate: 0.92,
-        onState: function (st, p) {
-          if (st === 'end' || st === 'error') b.textContent = '🔊 朗读';
-          if (st === 'start' && b.textContent !== '■ 停止') b.textContent = '■ 停止';
-          if (st === 'error' && p && p.code === 'blocked') toast('浏览器拦截了播放，请再点一次');
-        }
-      });
-      if (h) b.textContent = '■ 停止';
-    });
-    node.meta.appendChild(b);
-  }
+  // 每条回复下面的「🔊 朗读」按钮已取消：回复默认自动朗读，顶栏 🔊/🔇 控制开关，输入框右边的 ■ 可随时停止。
 
   // 朗读只读英文：去掉括注里的中文说明（苹果）、整句中文，留下英文主体。
   function englishOnly(text) {
@@ -319,6 +293,12 @@
     if (st === 'idle') {
       bar.classList.add('hide'); bar.innerHTML = '';
       var tt = el('toast'); if (tt) tt.style.bottom = '';
+      return;
+    }
+    if (st === 'speaking') {
+      // 输入框右边的红色 ■ 就是停止键，不再单独弹状态条（它会压在输入框后面，露出一层多余的框）
+      bar.classList.add('hide'); bar.innerHTML = '';
+      var tt3 = el('toast'); if (tt3) tt3.style.bottom = '';
       return;
     }
     bar.classList.remove('hide');
@@ -657,7 +637,6 @@
         if (!m || !m.content) return;
         if (m.role !== 'user' && m.role !== 'assistant') return;
         var bn = addBubble(m.role, m.content);
-        if (m.role === 'assistant') attachSpeak(bn, m.content);
         S.hist.push({ role: m.role, content: m.content });
         shown++;
       });
@@ -845,7 +824,6 @@
           if (m && m.meta && m.meta.saved === false) bits.push('未保存到云端，刷新后会丢');
           if (dbg && m && m.meta && m.meta.billing) bits.push(m.meta.billing === 'settled' ? '已结算' : m.meta.billing);
           node.meta.textContent = bits.join(' · ');
-          attachSpeak(node, acc);
           ttsLog('done', { chars: acc.length, wantSpeech: wantSpeech, english: String(speechText(acc) || '').length });
           // 语音提问或自动朗读：整段朗读（服务端语音不可用时自动退回本机音色）
           if (wantSpeech) speakReply(acc);

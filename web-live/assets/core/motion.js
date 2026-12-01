@@ -76,12 +76,7 @@ window.LumiMotion = (function () {
       var bar = docks[d];
       var btns = bar.querySelectorAll('.v2-dock-btn');
       if (!btns.length) continue;
-      if (!bar.querySelector('.v2-dock-ind')) {
-        var ind = document.createElement('span');
-        ind.className = 'v2-dock-ind';
-        ind.setAttribute('aria-hidden', 'true');
-        bar.appendChild(ind);
-      }
+      /* 导航栏上方的深色细线已取消：选中项本身有高亮胶囊，这条线只会悬在导航栏外面 */
       var active = -1;
       for (var i = 0; i < btns.length; i++) if (btns[i].classList.contains('is-active')) active = i;
       bar.style.setProperty('--v2-dock-n', String(btns.length));
