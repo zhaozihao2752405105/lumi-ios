@@ -25,6 +25,60 @@
 
   function stateOf(it) { return (STATE[it.state] || STATE.new); }
 
+  /* ---------- 首屏稳定 ----------
+   * 以前：先画「正在读取…」，数据回来后上方再插入「该复查了」整张卡，下面的卡片被推下 300+px（真机反馈「从上往下跳一下」）。
+   * 现在：① 有本机缓存就先按缓存画出最终结构，再后台刷新；② 没缓存时内容区先透明，数据到了一次性画完再淡入（最多等 1.5 秒）。 */
+  var CACHE_KEY = 'lumi.kp.cache.v1';
+  function uid() {
+    try {
+      if (window.AppAuth && AppAuth.user && AppAuth.user.id) return String(AppAuth.user.id);
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^sb-.*-auth-token$/.test(k)) {
+          var o = JSON.parse(localStorage.getItem(k) || '{}');
+          var u = (o && o.user) || (o && o.currentSession && o.currentSession.user);
+          if (u && u.id) return String(u.id);
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+    return 'anon';
+  }
+  function readCache() {
+    try {
+      var o = JSON.parse(localStorage.getItem(CACHE_KEY + ':' + uid()) || 'null');
+      if (o && Array.isArray(o.list) && Date.now() - Number(o.t || 0) < 7 * 86400000) return o.list;
+    } catch (e) { /* 忽略 */ }
+    return null;
+  }
+  function writeCache(list) {
+    try { localStorage.setItem(CACHE_KEY + ':' + uid(), JSON.stringify({ t: Date.now(), list: list || [] })); } catch (e) { /* 忽略 */ }
+  }
+  var revealed = false, revealTimer = 0;
+  // 用 class + !important：motion.js 的进场动画会改内联 opacity，内联写 0 会被覆盖
+  function hideView() {
+    var v = document.getElementById('view');
+    if (!v || revealed) return;
+    if (!document.getElementById('kpWaitCss')) {
+      var st = document.createElement('style');
+      st.id = 'kpWaitCss';
+      st.textContent = '#view.kp-wait{opacity:0 !important;transition:none !important}' +
+        '#view.kp-in{animation:kpIn .18s ease-out both}@keyframes kpIn{from{opacity:0}to{opacity:1}}';
+      document.head.appendChild(st);
+    }
+    v.classList.add('kp-wait');
+    revealTimer = setTimeout(reveal, 1500);
+  }
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = 0; }
+    var v = document.getElementById('view');
+    if (!v || !v.classList.contains('kp-wait')) return;
+    v.classList.remove('kp-wait');
+    v.classList.add('kp-in');
+    setTimeout(function () { v.classList.remove('kp-in'); }, 260);
+  }
+
   function itemHtml(it) {
     var st = stateOf(it);
     var parts = [];
@@ -99,6 +153,7 @@
       sub.textContent = due.length + ' 个知识点到了该复查的时间';
       lst.innerHTML = due.map(itemHtml).join('');
     }
+    reveal();
   }
 
   function load() {
@@ -110,7 +165,10 @@
     ]).then(function (res) {
       S.err = res[0] ? '' : [S.errMsg, S.errMsg2].filter(Boolean).join(' / ') || '读取失败（可能是登录过期或网络中断）';
       var a = res[0] && (res[0].items ? res[0] : (res[0].data || null));
-      if (a && Array.isArray(a.items)) S.list = a.items.filter(function (x) { return !(x && x.due && isSkipped(x.code)); });
+      if (a && Array.isArray(a.items)) {
+        writeCache(a.items);
+        S.list = a.items.filter(function (x) { return !(x && x.due && isSkipped(x.code)); });
+      }
       var b = res[1] && (res[1].items ? res[1] : (res[1].data || null));
       S.due = (b && b.items) || [];
       S.busy = false;
@@ -118,6 +176,7 @@
     }).catch(function () {
       S.busy = false;
       $('#kpList').innerHTML = '<p class="muted">暂时读不到记录，稍后再试。</p>';
+      reveal();
     });
   }
 
@@ -166,12 +225,24 @@
     }
   });
 
+  function boot() {
+    var cached = readCache();
+    if (cached) {
+      S.list = cached.filter(function (x) { return !(x && x.due && isSkipped(x.code)); });
+      render();
+    } else {
+      hideView();
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', function () {
+    boot();
     if (!window.AppAuth || !window.AppAuth.requireLogin) { load(); return; }
     try {
       if (window.AppAuth.requireLogin() === false) {
         $('#kpList').innerHTML = '<p class="muted">请先登录，再查看知识点状态。</p>' +
           '<p><a class="btn sm" href="login.html">去登录</a></p>';
+        reveal();
         return;
       }
     } catch (e) { /* 忽略：继续尝试读取 */ }

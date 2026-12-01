@@ -185,6 +185,9 @@
     t = t.replace(/[（(][^（）()]*[）)]/g, function (m) { return /[\u4e00-\u9fff]/.test(m) ? ' ' : m; });
     t = t.replace(/https?:\/\/\S+/g, ' ');
     t = t.replace(/[*_#`>]+/g, ' ');
+    // 正文（括号外）有中文：括号里的英文是对照注释，读了就是「中文说一遍、英文再说一遍」→ 一起去掉
+    var outside = t.replace(/[（(][^（）()]*[）)]/g, ' ');
+    if (/[\u4e00-\u9fff]/.test(outside) && outside.replace(/\s+/g, '')) t = outside;
     t = t.replace(/\s+/g, ' ').trim();
     if (!t) return '';
     // 英文够多就只读英文：苹果的英文音色自然，中文音色读英文单词会发"机械音"。

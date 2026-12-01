@@ -199,7 +199,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf18';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf19';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -217,7 +217,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261130perf18';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf19';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -391,7 +391,45 @@
     return h;
   }
 
+  /* ---------- 通话字幕 ----------
+   * liveLumi：本轮正在流式填字的 Lumi 气泡；turnLumi：本轮（用户开口之后）Lumi 的气泡，
+   * 用户转写比 Lumi 回复晚到时插到它前面，保证「我 → Lumi」的顺序。 */
+  var liveLumi = null, turnLumi = null;
+  function lumiStream(text) {
+    if (!text) return;
+    if (liveLumi && liveLumi.parentNode) {
+      var b = liveLumi.querySelector('.bubble');
+      if (b && b.textContent !== text) b.textContent = text;
+      scrollBottom();
+      return;
+    }
+    liveLumi = lumiBubble('lumi', text);
+    turnLumi = liveLumi;
+  }
+  function onCallCaption(who, text) {
+    if (who === 'me') {
+      var node = lumiBubble('me', text);
+      // Lumi 已经先开口了：把我的这句挪到本轮 Lumi 气泡前面
+      if (node && turnLumi && turnLumi.parentNode && turnLumi.parentNode === node.parentNode) {
+        node.parentNode.insertBefore(node, turnLumi);
+      }
+      turnLumi = null;
+      setDraft('');
+      return;
+    }
+    if (liveLumi && liveLumi.parentNode) {
+      var b = liveLumi.querySelector('.bubble');
+      if (b) b.textContent = text;
+      liveLumi = null;
+      scrollBottom();
+      return;
+    }
+    turnLumi = lumiBubble('lumi', text);
+    liveLumi = null;
+  }
+
   function onStatus(text, state) {
+    if (state === 'listening') { liveLumi = null; turnLumi = null; }
     if (state === 'live') { callState = 'live'; setHint(''); }
     if (state === 'connecting') callState = 'connecting';
     if (state === 'idle') callState = 'idle';
@@ -430,11 +468,10 @@
           });
         },
         onEvent: avatarEvent,
-        onCaption: function (who, text) {
-          lumiBubble(who, text);
-          logLine(who, text);
-          setDraft('');
-        },
+        // 字幕卡（lfLog）由 watchList 的 MutationObserver 从聊天列表镜像，这里不能再 logLine，否则每句出现两次
+        onCaption: onCallCaption,
+        onLumiDraft: lumiStream,
+        onNotice: function (m) { setHint(m); },
         onError: function (info) {
           var m = (info && info.message) || '连接出了问题';
           setHint(m, true);
@@ -475,6 +512,18 @@
 
   function bindVoice() {
     var talk = el('btnTalk'), mic = el('btnVoice');
+    // 轻点「Lumi 在说…」那一行就打断（外放时不方便开口打断的兜底）
+    var dr = el('lfDraft');
+    if (dr) dr.addEventListener('click', function () {
+      try { if (window.LumiVoice && LumiVoice.interrupt && LumiVoice.interrupt()) { liveLumi = null; } } catch (e) {}
+    });
+    // 普通聊天视图：轻点正在说的那条 Lumi 气泡同样打断
+    var ml = el('msgList');
+    if (ml) ml.addEventListener('click', function (ev) {
+      var m = ev.target && ev.target.closest ? ev.target.closest('.msg.ai') : null;
+      if (!m || !window.LumiVoice || !LumiVoice.speaking || !LumiVoice.speaking()) return;
+      try { if (LumiVoice.interrupt()) liveLumi = null; } catch (e) {}
+    });
     if (talk) talk.addEventListener('click', function () {
       try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
       toggleCall();
@@ -622,10 +671,14 @@
           if (n.classList.contains('chat-welcome')) shapeWelcome(n);
         });
       });
-      // 回复是「先建空气泡、再逐段填字」，只在 addedNodes 时镜像会永远拿到空串，
-      // 所以这里按当前文本再同步一次（characterData 也一起监听）。
-      mirrorRecent();
-      scrollBottom();
+      // 回复是「先建空气泡、再逐段填字」，按帧合并同步，避免每来一个字就强制重排 scrollHeight
+      if (!obs._raf) {
+        obs._raf = requestAnimationFrame(function () {
+          obs._raf = 0;
+          mirrorRecent();
+          scrollBottom();
+        });
+      }
     });
     obs.observe(list, { childList: true, subtree: true, characterData: true });
     mirrorRecentRef = mirrorRecent;

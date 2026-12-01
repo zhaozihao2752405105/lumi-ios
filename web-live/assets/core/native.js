@@ -15,7 +15,7 @@
   // 设置页永远是长页面（语言偏好 + 学习难度 + 目标 + 退出），不能被一屏锁定
   function mustScroll() {
     var mode = document.body.getAttribute('data-mode') || '';
-    return mode === 'settings' || mode === 'words' || mode === 'write';
+    return mode === 'settings' || mode === 'words' || mode === 'write' || mode === 'stats';
   }
   function measure() {
     // 先临时解锁再量：body 一旦 overflow:hidden，scrollHeight 会被裁到视口高度，
@@ -50,15 +50,30 @@
     } catch (e) { /* 忽略 */ }
   }
 
+  // 防抖合并：流式输出或批量渲染时，不要每次 DOM 变动都同步强排整页
+  var schedTimer = 0;
+  function scheduleApply() {
+    if (mustScroll() || schedTimer) return;
+    schedTimer = setTimeout(function () {
+      schedTimer = 0;
+      if (window.requestAnimationFrame) requestAnimationFrame(apply);
+      else apply();
+    }, 180);
+  }
   window.addEventListener('load', apply);
-  window.addEventListener('resize', apply);
+  window.addEventListener('resize', scheduleApply);
   window.addEventListener('orientationchange', function () { setTimeout(apply, 120); });
-  if (window.MutationObserver && document.body) {
-    new MutationObserver(function () { apply(); })
+  var mode0 = (document.body && document.body.getAttribute('data-mode')) || '';
+  if (window.MutationObserver && document.body && !mustScroll() && mode0 !== 'chat') {
+    new MutationObserver(scheduleApply)
       .observe(document.body, { childList: true, subtree: true });
   }
-  // 数据是异步渲染的：几个时间点再量一次
-  [200, 600, 1200, 2400].forEach(function (ms) { setTimeout(apply, ms); });
+  // 数据是异步渲染的：必滚页不必定时强排；一屏页只补量两次
+  if (!mustScroll()) {
+    [250, 900].forEach(function (ms) { setTimeout(apply, ms); });
+  } else {
+    apply();
+  }
 
   window.LumiNativeFit = { apply: apply, fits: fitsOneScreen };
 })();

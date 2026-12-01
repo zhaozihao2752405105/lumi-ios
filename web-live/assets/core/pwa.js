@@ -79,6 +79,7 @@
     // 1.2s/3s 各测一次；尺寸真正变化时由 ResizeObserver 立即修正。
   }
   function watchNetlifyBadge() {
+    if (window.LumiNative || /[?&]native=/.test(location.search)) return;
     var f = document.getElementById('nl-badge-frame');
     if (f) { trackBadge(f); return; }
     var tries = 0;

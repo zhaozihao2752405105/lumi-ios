@@ -26,7 +26,8 @@
     pc: null, dc: null, mic: null, sender: null, lease: null,
     connected: false, starting: false, sessionReady: false, updateSent: false,
     reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
-    audioEl: null, hooks: {}, draft: '', say: [], last: null
+    audioEl: null, hooks: {}, draft: '', say: [], last: null,
+    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0
   };
   var NET = { mode: 'fetch', last: '' };
 
@@ -186,10 +187,13 @@
     var base = S.hooks.instructions
       ? String(S.hooks.instructions)
       : ('You are Lumi, a warm bilingual conversation partner for a Chinese learner of English. ' +
-        'Always match the learner\'s language: if the learner speaks or writes Chinese, answer in natural spoken Chinese ' +
-        '(1-2 short sentences) and add the English expression for the key phrase in brackets; ' +
-        'if the learner speaks English, answer in short spoken English (1-2 sentences) and add one very short Chinese hint ' +
-        'in brackets only when the learner seems stuck. ' +
+        'This is a live spoken voice call, so everything you output is read aloud: never use brackets or parentheses, ' +
+        'never add written notes, lists or translations, and never say the same thing twice in two languages. ' +
+        'Always match the learner\'s language: if the learner speaks Chinese, answer in natural spoken Chinese (1-2 short sentences); ' +
+        'when it helps, teach at most one short English expression by saying it once naturally inside the Chinese sentence, ' +
+        'for example: 累坏了可以说 I\'m exhausted. ' +
+        'If the learner speaks English, answer only in short spoken English (1-2 sentences); ' +
+        'switch to one short Chinese sentence only when the learner is clearly stuck. ' +
         'Never insist on English-only, never say you cannot speak Chinese, and never answer a Chinese question in English only. ' +
         'Keep the conversation going with one simple question.');
     if (!follow) {
@@ -245,6 +249,109 @@
     try { S.mic.getAudioTracks().forEach(function (t) { t.enabled = !off; }); } catch (e) {}
   }
 
+  /* ---------- 开口打断 ----------
+   * 上行麦克风在 Lumi 出声时仍然闭着（防外放回声），这里克隆一路麦克风轨只在本机量音量：
+   * 克隆轨与原轨同源，iOS 上同样经过系统回声消除，Lumi 自己的声音大部分会被消掉。
+   * 判据：Lumi 开口 0.5 秒后，音量持续超过 max(0.045, 环境底噪×4, 回声基线×2.5) 约 0.3 秒。 */
+  var BARGE = { ctx: null, src: null, an: null, clone: null, timer: 0, buf: null,
+    floor: 0.01, echo: 0, hot: 0, auto: true, falseHits: 0, checkTimer: 0, last: null };
+  function bargeAllowed() {
+    try { return localStorage.getItem('lumi.barge') !== '0'; } catch (e) { return true; }
+  }
+  // 必须在用户手势的同步阶段调用，否则 iOS 上 AudioContext 起不来
+  function bargePrime() {
+    try {
+      if (!BARGE.ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) BARGE.ctx = new AC();
+      }
+      if (BARGE.ctx && BARGE.ctx.state === 'suspended') BARGE.ctx.resume().catch(function () {});
+    } catch (e) {}
+  }
+  function bargeDetach() {
+    if (BARGE.timer) { clearInterval(BARGE.timer); BARGE.timer = 0; }
+    if (BARGE.checkTimer) { clearTimeout(BARGE.checkTimer); BARGE.checkTimer = 0; }
+    try { if (BARGE.src) BARGE.src.disconnect(); } catch (e) {}
+    try { if (BARGE.clone) BARGE.clone.stop(); } catch (e) {}
+    BARGE.src = null; BARGE.an = null; BARGE.clone = null; BARGE.hot = 0;
+  }
+  function bargeAttach(mic) {
+    bargeDetach();
+    BARGE.auto = bargeAllowed(); BARGE.falseHits = 0;
+    if (!BARGE.ctx || !BARGE.auto) return;
+    try {
+      var tr = mic.getAudioTracks()[0];
+      if (!tr) return;
+      BARGE.clone = tr.clone();
+      BARGE.clone.enabled = true;
+      BARGE.src = BARGE.ctx.createMediaStreamSource(new MediaStream([BARGE.clone]));
+      BARGE.an = BARGE.ctx.createAnalyser();
+      BARGE.an.fftSize = 1024;
+      BARGE.src.connect(BARGE.an);
+      BARGE.buf = new Float32Array(BARGE.an.fftSize);
+      if (BARGE.ctx.state === 'suspended') BARGE.ctx.resume().catch(function () {});
+      BARGE.timer = setInterval(bargeTick, 50);
+    } catch (e) { bargeDetach(); }
+  }
+  function rms() {
+    var a = BARGE.an, b = BARGE.buf;
+    if (!a || !b) return 0;
+    if (a.getFloatTimeDomainData) a.getFloatTimeDomainData(b);
+    else {
+      var u = new Uint8Array(b.length); a.getByteTimeDomainData(u);
+      for (var j = 0; j < u.length; j++) b[j] = (u[j] - 128) / 128;
+    }
+    var s = 0;
+    for (var i = 0; i < b.length; i++) s += b[i] * b[i];
+    return Math.sqrt(s / b.length);
+  }
+  function bargeTick() {
+    if (!BARGE.an || !BARGE.auto) return;
+    var v = rms();
+    if (!S.speaking) {
+      // 没在说话时学习环境底噪（上限 0.05，避免用户自己说话把底噪抬高）
+      BARGE.floor = Math.min(0.05, Math.max(0.002, BARGE.floor * 0.95 + v * 0.05));
+      BARGE.hot = 0; BARGE.echo = 0;
+      return;
+    }
+    var since = Date.now() - S.speakAt;
+    if (since < 500) { BARGE.echo = Math.max(BARGE.echo, v); return; }   // 开口前 0.5 秒只记回声基线
+    var thr = Math.max(0.045, BARGE.floor * 4, BARGE.echo * 2.5);
+    BARGE.hot = v > thr ? BARGE.hot + 50 : Math.max(0, BARGE.hot - 25);
+    BARGE.last = { v: Math.round(v * 1000) / 1000, thr: Math.round(thr * 1000) / 1000, hot: BARGE.hot };
+    if (BARGE.hot >= 300) interrupt('voice');
+  }
+  // 打断 Lumi：停掉这一轮回复、静音残余音频、开麦让服务端听用户说
+  function interrupt(reason) {
+    if (!S.speaking) return false;
+    S.speaking = false;
+    S.dropLumi = true;
+    S.cancelAt = Date.now();
+    BARGE.hot = 0;
+    send({ type: 'response.cancel' });
+    try { if (S.audioEl) S.audioEl.muted = true; } catch (e) {}
+    micGate(false);
+    var partial = String(S.lumiDraft || '').trim();
+    S.lumiDraft = '';
+    if (partial) hook('onCaption', 'lumi', partial + ' …');
+    hook('onStatus', '在听你说…', 'listening');
+    if (reason === 'voice') {
+      // 打断后 1.8 秒内服务端没听到人声 → 多半是外放回声误触发；连续 2 次就关掉开口打断
+      var mark = S.cancelAt;
+      if (BARGE.checkTimer) clearTimeout(BARGE.checkTimer);
+      BARGE.checkTimer = setTimeout(function () {
+        BARGE.checkTimer = 0;
+        if (S.lastSpeechAt >= mark) { BARGE.falseHits = 0; return; }
+        BARGE.falseHits += 1;
+        if (BARGE.falseHits >= 2) {
+          BARGE.auto = false;
+          hook('onNotice', '外放回声较大，已改为轻点「Lumi 在说…」那一行来打断（戴耳机可以直接开口打断）。');
+        }
+      }, 1800);
+    }
+    return true;
+  }
+
   function rawEvent(e) {
     try { if (typeof S.hooks.onEvent === 'function') S.hooks.onEvent(e); } catch (err) {}
   }
@@ -254,7 +361,12 @@
     var type = e.type;
     if (type === 'session.created') { S.sessionReady = true; sendUpdate(); return; }
     if (type === 'session.updated') { hook('onStatus', '可以开始说了。', 'live'); return; }
-    if (type === 'input_audio_buffer.speech_started') { S.draft = ''; hook('onDraft', ''); hook('onStatus', '在听你说…', 'listening'); return; }
+    if (type === 'input_audio_buffer.speech_started') {
+      S.lastSpeechAt = Date.now();
+      // 服务端 VAD 也会在用户开口时自动打断；本机同步收尾，避免字幕与静音状态不一致
+      if (S.speaking) interrupt('server');
+      S.draft = ''; hook('onDraft', ''); hook('onStatus', '在听你说…', 'listening'); return;
+    }
     if (type === 'input_audio_buffer.speech_stopped') { hook('onStatus', 'Lumi 在想…', 'thinking'); return; }
     if (type === 'conversation.item.input_audio_transcription.delta') {
       S.draft = (S.draft || '') + (e.delta || '');
@@ -267,21 +379,31 @@
       if (said) { S.say.push(said); hook('onCaption', 'me', said); }
       return;
     }
-    if (type === 'response.created') { micGate(true); hook('onStatus', 'Lumi 在说…', 'speaking'); return; }
-    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') { micGate(true); return; }
-    if (type === 'response.audio_transcript.delta') {
-      S.draft = (S.draft || '') + (e.delta || '');
-      hook('onDraft', S.draft);
+    if (type === 'response.created') {
+      S.speaking = true; S.speakAt = Date.now(); S.dropLumi = false; S.lumiDraft = '';
+      try { if (S.audioEl) S.audioEl.muted = false; } catch (e1) {}
+      micGate(true);
+      hook('onStatus', BARGE.auto && BARGE.an ? 'Lumi 在说…（直接开口或轻点这里可以打断）' : 'Lumi 在说…（轻点这里可以打断）', 'speaking');
       return;
     }
-    if (type === 'response.audio_transcript.done') {
-      var said2 = String(e.transcript || S.draft || '').trim();
-      S.draft = ''; hook('onDraft', '');
+    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') { if (!S.dropLumi) micGate(true); return; }
+    // Lumi 字幕：以前只在整段 done 才出，真机上要等它说完才看到；改为边说边出（独立草稿，不和用户转写混在一起）
+    if (type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
+      if (S.dropLumi) return;
+      S.lumiDraft = (S.lumiDraft || '') + (e.delta || '');
+      hook('onLumiDraft', S.lumiDraft);
+      return;
+    }
+    if (type === 'response.audio_transcript.done' || type === 'response.output_audio_transcript.done') {
+      if (S.dropLumi) { S.lumiDraft = ''; return; }
+      var said2 = String(e.transcript || S.lumiDraft || '').trim();
+      S.lumiDraft = '';
       if (said2) hook('onCaption', 'lumi', said2);
       return;
     }
-    if (type === 'response.output_audio.done' || type === 'response.audio.done') { micGate(false); return; }
+    if (type === 'response.output_audio.done' || type === 'response.audio.done') { S.speaking = false; micGate(false); return; }
     if (type === 'response.done') {
+      S.speaking = false;
       setTimeout(function () { micGate(false); }, 250); micGate(false); hook('onStatus', '可以开始说了。', 'live'); return; }
     if (type === 'error') {
       var msg = (e.error && e.error.message) || '';
@@ -291,6 +413,8 @@
         return;
       }
       if (/already active|conversation/i.test(msg)) return;
+      // 刚发过 response.cancel：「没有进行中的回复」之类的提示不打扰用户
+      if (Date.now() - S.cancelAt < 3000) return;
       hook('onError', { code: code || 'server', message: msg || '服务端提示' }, 'event');
     }
   }
@@ -355,6 +479,9 @@
     stopRenew();
     try { if (S.pc) S.pc.close(); } catch (e) {}
     MUTED = false;
+    bargeDetach();
+    S.speaking = false; S.dropLumi = false; S.lumiDraft = '';
+    try { if (S.audioEl) S.audioEl.muted = false; } catch (e) {}
     try { if (S.mic) S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     try { if (S.audioEl && !keepAudio) S.audioEl.srcObject = null; } catch (e) {}
     S.pc = null; S.dc = null; S.mic = null; S.sender = null;
@@ -365,8 +492,9 @@
     opts = opts || {};
     if (opts.audioEl) S.audioEl = opts.audioEl;
     if (opts.instructions) S.hooks.instructions = opts.instructions;
-    ['onStatus', 'onCaption', 'onDraft', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
+    ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
+    bargePrime();
     if (!supabaseUrl()) {
       var e0 = new Error('no_supabase');
       e0.detail = 'config.SUPABASE_URL 为空';
@@ -406,6 +534,7 @@
       throw wrapped;
     }
     S.mic = mic;
+    bargeAttach(mic);
     try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(mic); } catch (e2) {}
 
     var pc = new RTCPeerConnection({
@@ -500,6 +629,12 @@
         dc: S.dc ? S.dc.readyState : 'none', reconnects: S.reconnects
       };
     },
-    langPref: prefLang
+    langPref: prefLang,
+    // 轻点打断（界面入口）；返回 false 表示 Lumi 当前没在说
+    interrupt: function () { return interrupt('tap'); },
+    speaking: function () { return !!S.speaking; },
+    bargeInfo: function () { return { auto: BARGE.auto, attached: !!BARGE.an, floor: BARGE.floor, echo: BARGE.echo, falseHits: BARGE.falseHits, last: BARGE.last }; },
+    // 测试用：直接喂一条服务端事件
+    _feed: function (e) { onEvent(e); }
   };
 })();
