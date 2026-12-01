@@ -236,26 +236,39 @@
   var A = { token: 0, el: null, onState: null, q: [], i: 0, t0: 0, pending: 0, streamOpen: false,
     stats: { asrMs: 0, asrSeconds: 0, asrCost: 0, ttsMs: 0, ttsChunks: 0, ttsCost: 0, lastError: '' } };
   var TTS_CACHE = {}, TTS_ORDER = [], TTS_MAX = 16;
-  // 服务端语音灰度：初始一律关闭，登录后由 initServerAccess() 向服务端确认。
-  // 只有 voice_access() 返回 allowed=true 的账号才走付费的 asr/tts；
-  // 其他账号继续用浏览器本机音色/听写，不产生费用。
-  var ACCESS = { on: false, checked: false, p: null };
+  // 服务端语音灰度：本地缓存已开通状态（进页 0ms 即走云端 Lumi 音色，避免刚进页发消息误掉进本机机械音），后台仍静默校验更新
+  var ACCESS_CACHE_KEY = 'lumi_voice_access_v1';
+  var ACCESS = (function () {
+    var cachedOn = false;
+    try {
+      var raw = JSON.parse(localStorage.getItem(ACCESS_CACHE_KEY) || 'null');
+      if (raw && raw.on === true && (!raw.at || (Date.now() - raw.at) < 7 * 86400 * 1000)) cachedOn = true;
+    } catch (e) {}
+    return { on: cachedOn, checked: false, p: null };
+  })();
 
   function featOn() {
     try { return !!(window.APP_CONFIG && window.APP_CONFIG.FEATURES && window.APP_CONFIG.FEATURES.VOICE_SERVER === true); } catch (e) { return false; }
+  }
+  function saveAccessCache(on) {
+    try { localStorage.setItem(ACCESS_CACHE_KEY, JSON.stringify({ on: !!on, at: Date.now() })); } catch (e) {}
   }
   function initServerAccess(force) {
     if (!featOn()) { ACCESS.on = false; ACCESS.checked = true; return Promise.resolve(false); }
     if (ACCESS.p && !force) return ACCESS.p;
     ACCESS.p = new Promise(function (resolve) {
-      if (!(window.DB && window.DB.rpc)) { ACCESS.on = false; ACCESS.checked = true; resolve(false); return; }
+      if (!(window.DB && window.DB.rpc)) { ACCESS.checked = true; resolve(ACCESS.on); return; }
       window.DB.rpc('voice_access', {}).then(function (r) {
         var row = Array.isArray(r) ? r[0] : r;
-        ACCESS.on = !!(row && row.ok === true && row.allowed === true);
+        if (row && typeof row.allowed === 'boolean') {
+          ACCESS.on = !!(row.ok === true && row.allowed === true);
+          saveAccessCache(ACCESS.on);
+        }
         ACCESS.checked = true;
         resolve(ACCESS.on);
       }).catch(function () {
-        ACCESS.on = false; ACCESS.checked = true; resolve(false);
+        // 偶发网络抖动不抹掉已缓存的开通态，避免退回本机机械音
+        ACCESS.checked = true; resolve(ACCESS.on);
       });
     });
     return ACCESS.p;
@@ -322,7 +335,7 @@
     A.token++; A.q = []; A.i = 0; A.streamOpen = false;
     if (A.el) {
       try { A.el.onended = null; A.el.onerror = null; A.el.pause(); } catch (e) { }
-      try { A.el.src = ''; } catch (e) { }
+      try { A.el.removeAttribute('src'); } catch (e) { }
       A.el = null;
     }
   }
@@ -455,6 +468,7 @@
     }, 40000);
     A.pending++;
     window.DB.aiInvoke('tts', { text: say, voice: 'loongbella_v3.1', format: 'mp3' }, newRid()).then(function (r) {
+      clearTimeout(wd);
       if (token !== A.token) return;
       var body = (r && r.body) || {};
       var d = body.data || {};
@@ -481,8 +495,10 @@
       emitA('start', { index: A.i + 1, total: A.q.length });
       playChunk(url, token);
     }).catch(function (e) {
+      clearTimeout(wd);
       if (token === A.token) emitA('error', { code: 'network', message: String((e && e.message) || e) });
     }).then(function () {
+      clearTimeout(wd);
       A.pending = Math.max(0, A.pending - 1);
     });
   }
@@ -758,6 +774,7 @@
     serverASRReady: serverASRReady,
     initServerAccess: initServerAccess,
     serverAccess: function () { return ACCESS.on; },
+    serverAccessChecked: function () { return ACCESS.checked; },
     serverSpeak: serverSpeak,
     serverStream: serverStream,
     serverPending: serverPending,

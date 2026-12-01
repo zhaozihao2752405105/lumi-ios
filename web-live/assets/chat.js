@@ -139,7 +139,7 @@
 
   function canSpeak() { return !!(window.Voice && Voice.ttsSupported); }
 
-  // 统一朗读入口：在线语音可用就走网关（真人音色、中英混读），否则用本机音色
+  // 统一朗读入口：Lumi 页仅使用云端 Lumi 真人音色，彻底移除本机 speechSynthesis 机械音
   function inLiveCall() {
     try { return !!(window.LumiVoice && window.LumiVoice.running && window.LumiVoice.running()); } catch (e) { return false; }
   }
@@ -148,15 +148,11 @@
     opts = opts || {};
     // 通话中由 WebRTC 这一路出声，文字回复再叠一遍 TTS 会变成两路同时响（听着就是杂音）
     if (inLiveCall()) { ttsLog('speak.skip', { why: 'livecall' }); setVoice('idle'); return null; }
-    var hasVoice = !!(window.Voice && typeof window.Voice.speak === 'function');
     var server = false;
-    try { server = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
-    ttsLog('speak.start', { chars: String(text || '').length, channel: server ? 'server' : 'speechSynthesis', ttsSupported: !!canSpeak(), hasVoice: hasVoice });
-    if (server) return Voice.serverSpeak(text, opts);
-    if (!hasVoice) return null;
-    var h = Voice.speak(text, opts) ? { total: 1 } : null;
-    ttsLog('speak.return', { handle: !!h });
-    return h;
+    try { server = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady() && window.Voice.serverSpeak); } catch (e) {}
+    ttsLog('speak.start', { chars: String(text || '').length, channel: server ? 'server' : 'none' });
+    if (!server) return null;
+    return Voice.serverSpeak(text, opts);
   }
 
   // 每条回复下面的「🔊 朗读」按钮已取消：回复默认自动朗读，顶栏 🔊/🔇 控制开关，输入框右边的 ■ 可随时停止。
@@ -293,7 +289,7 @@
     btnAuto.classList.toggle('on', !!S.autoRead);
     btnAuto.title = S.autoRead
       ? 'Lumi 回复会自动朗读（点击关闭）'
-      : 'Lumi 回复不自动朗读（点击打开；用浏览器本机音色，不花钱）';
+      : 'Lumi 回复不自动朗读（点击打开云端 Lumi 语音）';
   }
 
   function toggleAuto() {
@@ -399,76 +395,72 @@
     setVoice('idle');
   }
 
-  // Lumi 回答的语音回复：在线语音失败时退回本机音色，并说明原因
-  function speakReply(text) {
-    // 生成途中被静音：这条只显示文字（手动「🔊 朗读」不受影响）
+  // Lumi 回答的语音回复：仅使用云端 Lumi 音色，彻底不退回本机机械音
+  function speakReply(text, _waited) {
     if (S.muted) { ttsLog('auto.skip', { why: 'muted' }); setVoice('idle'); return; }
-    // 只读英文：括注里的中文说明整段丢掉；整条没有英文就不出声
+    // 首次无缓存且 voice_access 仍在校验中：最多等 1.5s 再决定是否出声
+    if (!_waited && window.Voice && Voice.initServerAccess && Voice.serverTTSReady && !Voice.serverTTSReady() &&
+        Voice.serverAccessChecked && !Voice.serverAccessChecked()) {
+      var doneW = false;
+      var go = function () { if (doneW) return; doneW = true; if (!S.muted && !inLiveCall()) speakReply(text, true); };
+      setTimeout(go, 1500);
+      try { Voice.initServerAccess().then(go, go); } catch (eW) { go(); }
+      return;
+    }
     var say = speechText(text);
     var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     ttsLog('auto.enter', { chars: String(text || '').length, speakable: String(say || '').length });
-    if (!say) { ttsLog('auto.skip', { why: 'no-speakable-text' }); setVoice('idle'); return; }
+    if (!say) {
+      ttsLog('auto.skip', { why: 'no-speakable-text' });
+      try { if (window.LumiAvatar && LumiAvatar.setBaseState) LumiAvatar.setBaseState('idle', { duration: 280 }); } catch (e0) {}
+      setVoice('idle');
+      return;
+    }
+    var viaServer = false;
+    try { viaServer = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
+    if (!viaServer) {
+      ttsLog('auto.skip', { why: 'server-tts-unavailable' });
+      try {
+        if (window.LumiAvatar) {
+          if (LumiAvatar.reactText) LumiAvatar.reactText(text, 'lumi');
+          if (LumiAvatar.setBaseState) LumiAvatar.setBaseState('idle', { duration: 280 });
+        }
+      } catch (e1) {}
+      setVoice('idle');
+      return;
+    }
     setVoice('speaking');
     try { window.VoiceLoop && VoiceLoop.noteSpeakStart(); } catch (e) { }
     armBarge();
-    // 在线语音（网关 TTS）可能返回了但播不出来（额度、被拦、音轨异常）：
-    // 2.5 秒还没有第一句出声就退回本机音色，避免「看到文字听不到声」。
-    var viaServer = false;
-    try { viaServer = !!(window.Voice && window.Voice.serverTTSReady && window.Voice.serverTTSReady()); } catch (e) {}
-    var spoke = false;
-    var watchdog = null;
-    function armWatchdog(ms) {
-      if (!viaServer) return;
-      watchdog = setTimeout(function tick() {
-        if (spoke || S.muted) return;
-        // 云端合成还在路上（移动网络首句常要 1–3 秒）时不退回本机音色：
-        // 否则用户听到的是苹果机械音，还多等一轮，比直接等云端更差。
-        var busy = false;
-        try { busy = !!(window.Voice && Voice.serverPending && Voice.serverPending()); } catch (e) {}
-        if (busy) { watchdog = 0; armWatchdog(2500); return; }
-        ttsLog('auto.fallback', { why: 'no-audio-timeout' });
-        try { window.Voice && Voice.stop && Voice.stop(); } catch (e) {}
-        try {
-          Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
-          setVoice('speaking');
-        } catch (e) {}
-      }, ms);
-    }
-    armWatchdog(3500);
-    speakAny(say, {
+    var h = speakAny(say, {
       rate: 0.92,
       onState: function (st, p) {
         if (st === 'end') {
-          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
-          try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false, text); } catch (e0) {}
+          try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false); } catch (e0) {}
           setVoice('idle');
           try { window.VoiceLoop && VoiceLoop.disarm(); } catch (e) { }
           maybeContinue();
           return;
         }
         if (st === 'start') {
-          spoke = true;
-          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
           try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(true, text); } catch (e0) {}
           ttsLog('auto.audible', { ms: Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0) });
           return;
         }
         if (st !== 'error') return;
-        if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+        try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false); } catch (e0) {}
         setVoice('idle');
         var code = (p && p.code) || '';
-        if (code === 'blocked') { toast('浏览器拦截了自动播放，点回复下面的「🔊 朗读」听'); return; }
+        if (code === 'blocked') { toast('浏览器拦截了自动播放，点一下屏幕或回复旁「🔊」即可听'); return; }
         if (code === 'speech_daily_limit' || code === 'month_limit' || code === 'site_limit') {
-          toast((p && p.message) || '在线语音额度用完了，这条改用本机音色朗读');
-        } else {
-          toast('在线语音不可用，改用本机音色');
+          toast((p && p.message) || '今日云端语音额度已用完，文字对话不受影响');
         }
-        try {
-          Voice.speak(say, { rate: 0.92, onState: function (s) { if (s === 'end' || s === 'error') setVoice('idle'); } });
-          setVoice('speaking');
-        } catch (e) {}
       }
     });
+    if (!h) {
+      setVoice('idle');
+      try { if (window.LumiAvatar && LumiAvatar.setBaseState) LumiAvatar.setBaseState('idle', { duration: 280 }); } catch (e2) {}
+    }
   }
 
   /* ---------- A3 免提：朗读期间监听开口，直接打断 ---------- */
@@ -773,7 +765,7 @@
     return p;
   }
 
-  var MOOD_SYSTEM_PROMPT = '情绪协议：每轮回复最开头必须仅输出一个标签 [mood:none|shy|playful|happy|wink|pout|surprised|tsundere|angry]，根据对话真实语境与语气判断（绝不只看字面词，例如“我不开心”绝不要输出 happy），普通平淡陈述用 [mood:none]；标签后紧接正常回复内容，不要解释标签。';
+  var MOOD_SYSTEM_PROMPT = '情绪协议：每轮回复最开头必须仅输出一个标签 [mood:none|shy|playful|happy|wink|pout|surprised|tsundere|angry]，根据对话真实语境判断（如“我不开心”绝不输出 happy）；若用户明确让你做某个表情（如生气/害羞/眨眼/嘟嘴/惊讶/傲娇/俏皮/开心），即使你在配合或开玩笑也必须输出对应的表情标签（如做个生气表情必须输出 [mood:angry]）；普通平淡陈述用 [mood:none]。标签后紧接正常回复，不要解释标签。';
   function buildContext(text) {
     var out = [{ role: 'system', content: MOOD_SYSTEM_PROMPT }];
     var hist = (S.hist || []).filter(function (m) { return !m.stopped; }).slice(-10);
@@ -801,10 +793,6 @@
     if (S.busy) { try { stop(); } catch (e0) {} }
     // 用户点发送就在手势里解锁一次音频，避免手机浏览器把稍后的自动朗读当自动播放拦掉
     if (!S.muted && window.Voice && Voice.primeAudio) { try { Voice.primeAudio(); } catch (e) { } }
-    // iOS Safari：第一次 speechSynthesis 必须在手势里发起，否则回复生成完再读是静音
-    if (!S.muted && window.Voice && Voice.primeSpeech) {
-      try { ttsLog('prime', { ok: Voice.primeSpeech() }); } catch (e) { ttsLog('prime', { ok: false, err: String(e && e.message || e) }); }
-    }
     var text = (inp.value || '').trim();
     if (!text) return;
     if (text.length > 1200) { text = text.slice(0, 1200); toast('单条最多 1200 字，已截断'); }
@@ -829,6 +817,7 @@
       if (window.LumiAvatar) {
         myTurn = LumiAvatar.newTurn ? LumiAvatar.newTurn() : 0;
         if (LumiAvatar.setBaseState) LumiAvatar.setBaseState('thinking');
+        if (LumiAvatar.noteUserText) LumiAvatar.noteUserText(text);
       }
     } catch (e0) {}
     var moodParser = createMoodParser(function (m) {
@@ -845,10 +834,11 @@
           if (st === 'start') {
             try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(true, acc); } catch (e0) {}
           } else if (st === 'end') {
-            try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false, acc); } catch (e0) {}
+            try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false); } catch (e0) {}
             setVoice('idle');
             maybeContinue();
           } else if (st === 'error') {
+            try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false); } catch (e0) {}
             setVoice('idle');
           }
         }

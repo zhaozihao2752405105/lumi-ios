@@ -88,15 +88,29 @@
   function prewarmCoreClips() {
     if (corePrewarmed) return;
     corePrewarmed = true;
-    var list = ['idle', 'speaking', 'listening', 'thinking'];
+    var baseList = ['idle', 'speaking', 'listening', 'thinking'];
+    var moodList = ['happy', 'wink', 'playful', 'shy', 'pout', 'surprised', 'tsundere', 'angry'];
     var chain = Promise.resolve();
-    list.forEach(function (name) {
+    baseList.forEach(function (name) {
       chain = chain.then(function () {
-        if (blobUrlCache.has(name)) return;
+        if (blobUrlCache.has(name) || document.hidden) return;
+        return getClipUrl(name).catch(function () {});
+      });
+    });
+    // 基础 4 态预热完后，空闲间隔 250ms 串行静默预热其余 8 个情绪 Blob，彻底消除对话中途首切情绪卡顿
+    moodList.forEach(function (name) {
+      chain = chain.then(function () {
+        return new Promise(function (res) { setTimeout(res, 250); });
+      }).then(function () {
+        if (blobUrlCache.has(name) || document.hidden) return;
         return getClipUrl(name).catch(function () {});
       });
     });
   }
+  // 进入 chat.html 即静默预取 01_idle，点「动态形象」时同步手势内可直接命中 Blob 秒播，绝不进 data-stalled 上下浮动静态图
+  setTimeout(function () {
+    if (!document.hidden && !blobUrlCache.has('idle')) getClipUrl('idle').catch(function () {});
+  }, 60);
 
   var renderer = null;
   function setupRenderer() {
@@ -120,21 +134,53 @@
   /* ---------- 分层状态机（底层循环态 + 上层情绪态） ---------- */
   var baseState = 'idle';      // idle | listening | thinking | speaking
   var emotionState = null;     // null | shy | playful | happy | wink | pout | surprised | tsundere | angry
+  var emotionSource = null;    // ai | keyword | tap | ambient
   var emotionStartAt = 0;
   var emotionMidTimer = 0;     // 3.2s 检查：若仍在 speaking 则平滑淡回 speaking
   var emotionEndTimer = 0;     // 5.0s 兜底结束回底层态
   var idleDelayTimer = 0;      // 结束对话后 480ms 再回 idle，保留呼吸感
+  var ambientTimer = 0;        // 纯待机 12~15s 自动穿插日常小动作（wink / happy / playful）
+  var AMBIENT_CLIPS = ['wink', 'happy', 'playful'];
+  var ambientIdx = 0;
   var thinkTimer = 0;
   var speechSafetyTimer = 0;
   var currentTurnId = 0;
   var activeResponseId = null;
   var aiMoodSetInTurn = false;
+  var aiMoodLastInTurn = null;
+  var keywordMoodSetInTurn = false;
+  var directMoodInTurn = null;
   var queuedAfterReply = null;
   var lastRate = 1;
 
   function logSwitch(kind, name) {
     switchLog.push({ t: Date.now(), kind: kind, name: name, turn: currentTurnId, base: baseState, emo: emotionState });
     if (switchLog.length > 20) switchLog.shift();
+  }
+
+  function clearAmbientTimer() {
+    if (ambientTimer) { clearTimeout(ambientTimer); ambientTimer = 0; }
+  }
+
+  function scheduleAmbientIdle(retryMs) {
+    clearAmbientTimer();
+    if (!isStageVisible() || baseState !== 'idle' || emotionState) return;
+    var delay = (typeof retryMs === 'number' && retryMs > 0)
+      ? retryMs
+      : (12000 + Math.floor(Math.random() * 3000));
+    ambientTimer = setTimeout(function () {
+      ambientTimer = 0;
+      if (!isStageVisible() || baseState !== 'idle' || emotionState) return;
+      // 撞上 01_idle 无缝循环叠化或仍在说话时，600ms 后重检，绝不再白等 12~15s 或断链
+      var voiceBusy = false;
+      try { voiceBusy = !!(window.LumiVoice && LumiVoice.speaking && LumiVoice.speaking()); } catch (e) {}
+      if (pending || crossfade || voiceBusy) {
+        scheduleAmbientIdle(600);
+        return;
+      }
+      var emo = AMBIENT_CLIPS[ambientIdx++ % AMBIENT_CLIPS.length];
+      triggerMood(emo, { source: 'ambient', turnId: currentTurnId });
+    }, delay);
   }
 
   function clearEmotionTimers() {
@@ -144,6 +190,7 @@
 
   function clearAllTurnTimers() {
     clearEmotionTimers();
+    clearAmbientTimer();
     if (idleDelayTimer) { clearTimeout(idleDelayTimer); idleDelayTimer = 0; }
     if (thinkTimer) { clearTimeout(thinkTimer); thinkTimer = 0; }
     if (speechSafetyTimer) { clearTimeout(speechSafetyTimer); speechSafetyTimer = 0; }
@@ -277,6 +324,10 @@
       stage.dataset.action = name;
       safePlay(active);
       startRenderLoop();
+      return;
+    }
+    if (!isLoop && pending && pending.name === name) {
+      stage.dataset.action = name;
       return;
     }
 
@@ -436,7 +487,7 @@
       if (next.readyState >= 2 && !next.paused) onPlaying();
     }
 
-    getClipUrl(name).then(function (clipUrl) {
+    function launchWithUrl(clipUrl) {
       if (myToken !== switchToken || !pending || pending.token !== myToken) return;
       applySlotSource(next, name, clipUrl);
       next.loop = false;
@@ -445,9 +496,16 @@
       next.addEventListener('playing', onPlaying, { once: true });
       next.addEventListener('error', onFailed, { once: true });
       startPlayOnNext(0);
-    }).catch(function () {
-      if (myToken === switchToken) onFailed();
-    });
+    }
+
+    // 命中内存 Blob 缓存时在当前同步调用栈（含点击手势内）立刻起播，不等微任务，彻底杜绝 NotAllowedError
+    if (blobUrlCache.has(name)) {
+      launchWithUrl(blobUrlCache.get(name));
+    } else {
+      getClipUrl(name).then(launchWithUrl).catch(function () {
+        if (myToken === switchToken) onFailed();
+      });
+    }
   }
 
   /* ---------- 槽位结束、进度与防 iOS 意外暂停恢复 ---------- */
@@ -484,6 +542,7 @@
       safePlay(active);
     }
     startRenderLoop();
+    if (!ambientTimer && baseState === 'idle' && !emotionState) scheduleAmbientIdle();
     return !active.paused;
   }
   slots.forEach(function (v) {
@@ -529,19 +588,29 @@
   function endEmotionAndReturn() {
     clearEmotionTimers();
     emotionState = null;
+    emotionSource = null;
     emotionStartAt = 0;
     var target = BASE_SET[baseState] ? baseState : 'idle';
     switchTo(target, { duration: 280 });
+    if (target === 'idle') scheduleAmbientIdle();
   }
 
   /* ---------- 分层状态机调度（P0 / P1 / P2） ---------- */
 
-  // P2：底层循环态切换（受情绪前 2.0s 保护期约束）
+  // P2：底层循环态切换（受情绪前 2.0s 保护期约束；纯待机自动小动作 ambient 可随时被说话/对话打断）
   function setBaseState(nextBase, opts) {
     opts = opts || {};
     if (!BASE_SET[nextBase]) return;
     if (idleDelayTimer) { clearTimeout(idleDelayTimer); idleDelayTimer = 0; }
     baseState = nextBase;
+    if (nextBase !== 'idle') clearAmbientTimer();
+
+    if (emotionState && emotionSource === 'ambient' && nextBase !== 'idle') {
+      clearEmotionTimers();
+      emotionState = null;
+      emotionSource = null;
+      emotionStartAt = 0;
+    }
 
     // 情绪起播前 2.0s 内，禁止被 speaking / idle 抢占（仅更新 baseState 记住回落目标）
     if (emotionState && !opts.force) {
@@ -556,9 +625,10 @@
       if (nextBase === 'speaking' || nextBase === 'idle') return;
     }
     switchTo(nextBase, { duration: opts.duration || 260 });
+    if (nextBase === 'idle' && !emotionState) scheduleAmbientIdle();
   }
 
-  // P1：上层情绪态触发（零冷却！不同情绪秒切；相同情绪忽略不重播；AI 优先级高于关键词）
+  // P1：上层情绪态触发（每轮防反复重播；direct 显式表情点名 > ai 语义 > keyword 兜底单轮仅 1 次）
   function triggerMood(mood, opts) {
     opts = opts || {};
     var m = String(mood || '').toLowerCase().trim();
@@ -570,17 +640,34 @@
     // 丢弃上一轮迟到的情绪事件
     if (turn < currentTurnId) return false;
 
-    // 同轮内 AI 语义情绪优先级高于关键词兜底，关键词不能覆盖 AI 已触发的情绪
-    if (source === 'keyword' && aiMoodSetInTurn) return false;
-    if (source === 'ai') aiMoodSetInTurn = true;
+    if (source === 'direct') {
+      // 用户显式点名做某表情（如「做个生气的表情」）：本轮锁定，同一表情绝不重复播
+      if (directMoodInTurn === m) return false;
+      directMoodInTurn = m;
+      aiMoodSetInTurn = true;
+      aiMoodLastInTurn = m;
+      keywordMoodSetInTurn = true;
+    } else if (source === 'ai') {
+      // 若本轮用户已显式点名某个表情，不允许 AI 泛化情绪顶掉用户点名的表情
+      if (directMoodInTurn && directMoodInTurn !== m) return false;
+      if (aiMoodLastInTurn === m) return false;
+      aiMoodSetInTurn = true;
+      aiMoodLastInTurn = m;
+    } else if (source === 'keyword') {
+      // 每轮关键词兜底最多触发 1 次，且不覆盖 direct / ai；彻底消灭聊天分句/说完后的反复触发
+      if (directMoodInTurn || aiMoodSetInTurn || keywordMoodSetInTurn) return false;
+      keywordMoodSetInTurn = true;
+    }
 
     // 若与当前正在播放的情绪完全相同，忽略不从头重播（防鬼畜）
     if (emotionState === m) return false;
 
     // P1 立即响应（无冷却）：直接叠化切到新情绪
     clearEmotionTimers();
+    clearAmbientTimer();
     if (idleDelayTimer) { clearTimeout(idleDelayTimer); idleDelayTimer = 0; }
     emotionState = m;
+    emotionSource = source;
     emotionStartAt = Date.now();
     switchTo(m, { duration: 260 });
 
@@ -611,10 +698,14 @@
       currentTurnId += 1;
     }
     aiMoodSetInTurn = false;
+    aiMoodLastInTurn = null;
+    keywordMoodSetInTurn = false;
+    directMoodInTurn = null;
     queuedAfterReply = null;
     activeResponseId = null;
     clearAllTurnTimers();
     emotionState = null;
+    emotionSource = null;
     emotionStartAt = 0;
     baseState = 'listening';
     switchTo('listening', { duration: 250 });
@@ -624,29 +715,70 @@
   function newTurn(turnId) {
     currentTurnId = turnId != null ? Math.max(currentTurnId + 1, Number(turnId)) : (currentTurnId + 1);
     aiMoodSetInTurn = false;
+    aiMoodLastInTurn = null;
+    keywordMoodSetInTurn = false;
+    directMoodInTurn = null;
     queuedAfterReply = null;
     return currentTurnId;
   }
 
-  /* ---------- 关键词兜底（含否定词过滤：如「不开心」「没生气」「别夸」绝不误触发） ---------- */
+  /* ---------- 用户显式表情点名识别（如「做个生气的表情」「眨眨眼」「凶我一下」「委屈一下」→ 全 8 种直达锁定） ---------- */
+  function parseDirectMoodRequest(text) {
+    var s = String(text || '').trim();
+    if (!s) return null;
+    var hasAskCue = /表情|样子|给我看|给我听|一下|一个|个气|个眼|个嘴|个脸|个娇|扮|装作|假装|演|做个|来个|露个|试试|看看|一点|一声|show\s+me|make\s+a|look\s+|give\s+me|act\s+|be\s+|face\b/i.test(s);
+    var isShortCmd = s.length <= 10;
+    if (!hasAskCue && !isShortCmd) return null;
+    var explicitAngryAsk = /(?:做个|来个|露个|装作|假装|演|给我看|给我做).{0,6}(?:生个?气|气鼓鼓|发脾气|凶|愤怒|angry|mad)/i.test(s);
+    var noAngry = !explicitAngryAsk && /(?:不|没|别|不要|没有|并未)\s*(?:生气|发火|发脾气|凶)|not\s+(?:angry|mad)|don'?t\s+be\s+(?:mad|angry)/i.test(s);
+    if (!noAngry && /生个?气|生生气|气鼓鼓|发个?脾气|发个?火|凶我|凶一下|凶一点|愤怒|怒了|angry|mad\s+face|furious/i.test(s)) return 'angry';
+    if (!/(?:不|没|别|不要)\s*(?:害羞|脸红)/i.test(s) && /害羞|脸红|羞涩|腼腆|羞羞|捂脸|shy|blush/i.test(s)) return 'shy';
+    if (/眨个?眼|眨眨眼|眨一下眼|抛媚眼|放电|飞眼|wink/i.test(s)) return 'wink';
+    if (/嘟个?嘴|撇撇?嘴|噘嘴|委屈|撒个?娇|卖萌|不开森|pout|sulky|sad\s+face/i.test(s)) return 'pout';
+    if (/惊讶|吃惊|震惊|吓一?跳|目瞪口呆|惊呆|surprised|shocked/i.test(s)) return 'surprised';
+    if (/傲娇|哼一声|别扭|口是心非|tsundere|hmph/i.test(s)) return 'tsundere';
+    if (/俏皮|调皮|搞怪|鬼脸|吐舌头|皮一下|playful|silly|goofy/i.test(s)) return 'playful';
+    var explicitHappyAsk = /(?:做个|来个|露个|装作|假装|给我看|给我做).{0,6}(?:开心|高兴|笑|微笑|happy|smile)/i.test(s);
+    var noHappy = !explicitHappyAsk && /(?:不|没|别|不要)\s*(?:开心|高兴|笑)|not\s+(?:happy|glad)/i.test(s);
+    if (!noHappy && /开心|高兴|笑一个|笑一下|笑给我看|微笑|大笑|happy|smile|laugh/i.test(s)) return 'happy';
+    return null;
+  }
+
+  /* ---------- 关键词兜底（均衡覆盖 8 情绪 + 严格否定词过滤 + 移除泛滥填充词防止 happy/playful 霸屏） ---------- */
   function classify(text) {
     var s = String(text || '').trim();
     if (!s) return null;
+    var direct = parseDirectMoodRequest(s);
+    if (direct) return direct;
     // 先检查否定情绪：例如「不开心 / 不高兴 / 没开心 / not happy」→ pout（绝不返回 happy）
     if (/(?:不|没|别|并不|不太|一点都不)\s*(?:开心|高兴|快乐|愉快|顺心)|not\s+(?:happy|glad|excited)/i.test(s)) return 'pout';
     // 否定生气：「没生气 / 不生气 / 别生气 / not angry / don't be mad」→ 不触发 angry
-    var noAngry = /(?:不|没|别|没有|并未)\s*(?:生气|发火|讨厌|怪你)|not\s+(?:angry|mad)|don'?t\s+be\s+(?:mad|angry)/i.test(s);
+    var noAngry = /(?:不|没|别|没有|并未)\s*(?:生气|发火|发脾气|讨厌|怪你)|not\s+(?:angry|mad)|don'?t\s+be\s+(?:mad|angry)/i.test(s);
     // 否定夸奖：「别夸 / 不要夸」→ 不触发 shy
     var noShy = /(?:别|不要|不用)\s*(?:夸|谢)/i.test(s);
 
-    if (!noAngry && /不想学|不背了|摆烂|摸鱼|明天再|今天算了|忘了复习|没复习|懒得|熬夜|通宵|换个老师|你好笨|讨厌|生气|发火|气死|烦死|quit|give up|too lazy|skip today|didn't study|stay up late|boring|angry|mad|annoyed|hate/i.test(s)) return 'angry';
-    if (/原来是这样|还能这样|真的假的|考了满分|过了四级|过了六级|过了雅思|过了托福|拿到\s*offer|出国|猜猜看|吓我一跳|没想到|太意外|惊讶|吃惊|震惊|居然|天哪|不会吧|真的吗|哇塞|哇哦|passed|got an offer|guess what|wait what|seriously\?|no way|wow|unbelievable|omg|whoa|surpris/i.test(s)) return 'surprised';
-    if (/帮我写作业|直接告诉我答案|直接给答案|你是不是想我|你管我|随便说说|拿你没办法|下不为例|傲娇|才不是|勉强|笨蛋|哼|谁管你|do my homework|give me the answer|miss me|this time only|tsundere|hmph|whatever/i.test(s)) return 'tsundere';
-    if (!noShy && /多亏你|幸好有你|讲得真清楚|讲得很好|听懂了谢谢|声音好听|好聪明|有你真好|想你了|害羞|脸红|不好意思|夸你|你真棒|你真好|你真可爱|你太可爱|好可爱|教得真好|喜欢你|爱你|谢谢|感谢|多谢|辛苦了|makes sense|explained.*well|appreciate|you're the best|best teacher|thank|cute|sweet|blush|shy|love you/i.test(s)) return 'shy';
-    if (/怎么记|怎么区分|有什么技巧|怎么背|顺口溜|记忆法|小窍门|秘诀|秘密|悄悄|记住哦|小技巧|眨眼|眨个眼|how to remember|difference between|any trick|memory hack|pro tip|shortcut|fun fact|secret|wink|here's a tip/i.test(s)) return 'wink';
-    if (/我要走了|先走了|拜拜|再见|下次聊|没空|好忙|好久没来|记不住|背不下|考砸|好难|太难了|头疼|累死|累坏|好累|疲惫|难过|沮丧|委屈|撒娇|嘟嘴|呜呜|gotta go|bye|see you|too busy|can't remember|failed|stressed|headache|so tired|exhausted|too hard|difficult|sad|pout/i.test(s)) return 'pout';
-    if (/周末|吃什么|好吃|奶茶|咖啡|火锅|看电影|追剧|小猫|小狗|猫|狗|旅游|旅行|打游戏|玩游戏|猜谜|笑话|搞笑|哈哈|嘻嘻|嘿嘿|好玩|有趣|逗我|幽默|开玩笑|调皮|weekend|coffee|movie|pizza|food|cat|dog|travel|game|joke|funny|haha|hehe|lol|playful|kidding/i.test(s)) return 'playful';
-    if (/早上好|早安|晚上好|下午好|你好|嗨|学会了|懂了|明白了|记住了|背完了|学完了|做完了|完成了|打卡|进步了|答对|全对|对啦|完全正确|没错|考得不错|恭喜|不错|很棒|厉害|优秀|加油|开心|高兴|快乐|太好了|棒极了|太棒了|good morning|good evening|hello|hi\b|correct|exactly|spot on|nailed it|brilliant|got it|i understand|finished|done|progress|happy|great|awesome|wonderful|nice|congrats|good job|well done|excellent|yay|perfect/i.test(s)) return 'happy';
+    if (!noAngry && /生个?气|气鼓鼓|发脾气|发火|愤怒|怒了|凶一点|不想学|不背了|摆烂|摸鱼|明天再|今天算了|忘了复习|没复习|懒得|熬夜|通宵|换个老师|你好笨|讨厌|气死|烦死|quit|give up|too lazy|skip today|didn't study|stay up late|angry|mad|annoyed|furious|hate/i.test(s)) return 'angry';
+    if (/原来是这样|还能这样|真的假的|考了满分|过了四级|过了六级|过了雅思|过了托福|拿到\s*offer|猜猜看|吓一?跳|吓我一跳|目瞪口呆|惊呆|没想到|太意外|惊讶|吃惊|震惊|居然|天哪|不会吧|真的吗|哇塞|哇哦|passed|got an offer|guess what|wait what|seriously\?|no way|wow|unbelievable|omg|whoa|surpris|shocked/i.test(s)) return 'surprised';
+    if (/帮我写作业|直接告诉我答案|直接给答案|你是不是想我|你管我|拿你没办法|下不为例|傲娇|口是心非|别扭|才不是|才不呢|勉强|笨蛋|哼唧|哼！|哼,|谁管你|do my homework|give me the answer|miss me|this time only|tsundere|hmph|whatever/i.test(s)) return 'tsundere';
+    if (!noShy && /多亏你|幸好有你|讲得真清楚|讲得很好|听懂了谢谢|声音好听|好聪明|有你真好|想你了|害羞|脸红|羞涩|腼腆|捂脸|不好意思|夸你|你真棒|你真好|你真可爱|你太可爱|好可爱|教得真好|喜欢你|爱你|makes sense|explained.*well|you're the best|best teacher|cute|blush|shy|love you/i.test(s)) return 'shy';
+    if (/怎么记|怎么区分|有什么技巧|怎么背|顺口溜|记忆法|小窍门|秘诀|秘密|悄悄|记住哦|小技巧|眨个?眼|眨眨眼|眨一下眼|抛媚眼|放电|how to remember|difference between|any trick|memory hack|pro tip|shortcut|fun fact|secret|wink|here's a tip/i.test(s)) return 'wink';
+    if (/我要走了|先走了|拜拜|再见|下次聊|好久没来|记不住|背不下|考砸|好难|太难了|头疼|累死|累坏|好累|疲惫|难过|沮丧|委屈|撒娇|嘟个?嘴|撇撇?嘴|噘嘴|不开森|哭哭|呜呜|gotta go|bye|see you|can't remember|failed|stressed|headache|so tired|exhausted|too hard|difficult|sad|pout|sulky/i.test(s)) return 'pout';
+    if (/俏皮|调皮|搞怪|鬼脸|吐舌头|皮一下|猜谜|笑话|搞笑|嘻嘻|嘿嘿|好玩|逗你|逗我|幽默|开玩笑|playful|kidding|joking|funny|hehe|lol|silly|goofy/i.test(s)) return 'playful';
+    if (/学会了|懂了|明白了|记住了|背完了|学完了|做完了|完成了|打卡成功|进步了|答对|全对|对啦|完全正确|考得不错|恭喜|开心|高兴|快乐|太好了|棒极了|太棒了|笑死|good job|well done|congrats|awesome|wonderful|brilliant|nailed it|yay|so happy/i.test(s)) return 'happy';
+    return null;
+  }
+
+  function noteUserText(text) {
+    var dm = parseDirectMoodRequest(text);
+    if (dm) {
+      triggerMood(dm, { source: 'direct', turnId: currentTurnId });
+      return dm;
+    }
+    var m = classify(text);
+    if (m && !directMoodInTurn && !aiMoodSetInTurn && !keywordMoodSetInTurn) {
+      triggerMood(m, { source: 'keyword', turnId: currentTurnId });
+      return m;
+    }
     return null;
   }
 
@@ -683,11 +815,7 @@
     }
     if (type === 'conversation.item.input_audio_transcription.completed') {
       var uTxt = String(message.transcript || '');
-      var uMood = classify(uTxt);
-      if (uMood && !aiMoodSetInTurn) {
-        // 用户明确表达情绪（如「你开心一点」「你好」）：立刻触发关键词兜底，若 AI 随后调用 set_lumi_mood 会以更高优先级零冷却平滑覆盖
-        triggerMood(uMood, { source: 'keyword', turnId: currentTurnId });
-      }
+      noteUserText(uTxt);
       return;
     }
     if (type === 'response.created') {
@@ -706,14 +834,14 @@
     }
     if (type === 'response.audio_transcript.done' || type === 'response.output_audio_transcript.done') {
       var lt = String(message.transcript || '');
-      var lMood = classify(lt);
-      if (lMood && !aiMoodSetInTurn) {
-        triggerMood(lMood, { source: 'keyword', turnId: currentTurnId });
+      if (!directMoodInTurn && !aiMoodSetInTurn && !keywordMoodSetInTurn) {
+        var lMood = classify(lt);
+        if (lMood) triggerMood(lMood, { source: 'keyword', turnId: currentTurnId });
       }
       return;
     }
     if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared' ||
-        type === 'response.audio.done' || type === 'response.output_audio.done') {
+        type === 'response.output_audio.done' || type === 'response.audio.done') {
       clearTimeout(speechSafetyTimer);
       scheduleIdleAfterReply();
       return;
@@ -722,6 +850,10 @@
       var res = message.response || {};
       if (activeResponseId && res.id && activeResponseId !== res.id) return;
       clearTimeout(speechSafetyTimer);
+      // 仅含 function_call（如 set_lumi_mood）且尚未产出语音的 response.done 不回落 idle，避免与紧随其后的语音回复闪烁
+      var outArr = Array.isArray(res.output) ? res.output : [];
+      var toolOnly = outArr.length > 0 && outArr.every(function (it) { return it && it.type === 'function_call'; });
+      if (toolOnly) return;
       if (res.status === 'cancelled' || res.status === 'failed') {
         if (baseState !== 'listening') setBaseState('idle', { duration: 250 });
       } else {
@@ -735,48 +867,53 @@
     if (on) {
       if (idleDelayTimer) { clearTimeout(idleDelayTimer); idleDelayTimer = 0; }
       setBaseState('speaking', { duration: 260 });
-      if (text && !aiMoodSetInTurn) {
+      if (text && !directMoodInTurn && !aiMoodSetInTurn && !keywordMoodSetInTurn) {
         var m = classify(text);
         if (m) triggerMood(m, { source: 'keyword', turnId: currentTurnId });
       }
     } else {
-      if (text && !aiMoodSetInTurn) {
-        var m2 = classify(text);
-        if (m2) queuedAfterReply = { mood: m2, source: 'keyword' };
-      }
+      // 朗读结束直接平滑回落 idle，绝不在说完后把刚播过的情绪塞进 queuedAfterReply 重播一遍
       scheduleIdleAfterReply();
     }
   }
 
   function reactText(text, who) {
+    if (who === 'me') return noteUserText(text);
+    if (directMoodInTurn || aiMoodSetInTurn || keywordMoodSetInTurn) return null;
     var m = classify(text);
     if (!m) return null;
-    if (who === 'me') {
-      // 纯文字/静音聊天时，用户发消息也立刻走统一情绪入口（受 aiMoodSetInTurn 保护）
-      triggerMood(m, { source: 'keyword', turnId: currentTurnId });
-      return m;
-    }
     triggerMood(m, { source: 'keyword', turnId: currentTurnId });
     return m;
   }
 
-  /* ---------- 双槽手势解锁（iOS WKWebView 必选；不覆盖正在切换的槽位，避免 AbortError） ---------- */
+  /* ---------- 双槽手势解锁（iOS WKWebView 必选：同步手势内同时解锁 A/B 双槽，绝不进 data-stalled 上下浮动静态图） ---------- */
   function unlock() {
     if (document.hidden) return;
+    var seedUrl = blobUrlCache.get('idle') || rawClipUrl('idle');
     slots.forEach(function (v) {
       try {
         v.muted = true; v.defaultMuted = true; v.playsInline = true;
         if (v === active || (pending && pending.video === v) || (crossfade && (crossfade.from === v || crossfade.to === v))) return;
-        if (v.src && v.paused) {
+        if (v._slotUnlocked) return;
+        if (!v.src) {
+          v.preload = 'metadata';
+          v.dataset.clip = 'idle';
+          v.dataset.blobSrc = seedUrl;
+          v.src = seedUrl;
+        }
+        if (v.paused) {
           var pr = v.play();
+          v._slotUnlocked = true;
           if (pr && pr.then) {
             pr.then(function () {
               if (v !== active && (!pending || pending.video !== v) && (!crossfade || (crossfade.from !== v && crossfade.to !== v))) {
                 v._intentionalPause = true;
                 try { v.pause(); } catch (e0) {}
               }
-            }).catch(function () {});
+            }).catch(function () { v._slotUnlocked = false; });
           }
+        } else {
+          v._slotUnlocked = true;
         }
       } catch (e) {}
     });
@@ -788,25 +925,30 @@
   function arm() {
     parked = false;
     if (!renderer) setupRenderer();
-    // 若先前在 #faceView.hide 期间残留过未就绪 pending，展开时立刻作废重来
-    if (pending) cancelPending();
-    unlock();
     var target = emotionState || baseState || 'idle';
-    if (!active || active.paused || active.dataset.clip !== target) {
+    if (pending && pending.name !== target) cancelPending();
+    unlock();
+    if ((!pending || pending.name !== target) && (!active || active.paused || active.dataset.clip !== target)) {
       switchTo(target, { duration: 220 });
     }
     startRenderLoop();
+    if (baseState === 'idle' && !emotionState) scheduleAmbientIdle();
   }
 
   function reset() {
     clearAllTurnTimers();
     emotionState = null;
+    emotionSource = null;
     emotionStartAt = 0;
     baseState = 'idle';
     aiMoodSetInTurn = false;
+    aiMoodLastInTurn = null;
+    keywordMoodSetInTurn = false;
+    directMoodInTurn = null;
     queuedAfterReply = null;
     activeResponseId = null;
     switchTo('idle', { duration: 250 });
+    scheduleAmbientIdle();
   }
 
   /* ---------- 轻点 Lumi 形象互动换表情 ---------- */
@@ -846,13 +988,16 @@
     } else {
       switchTo(target, { duration: 220 });
     }
+    if (!ambientTimer && baseState === 'idle' && !emotionState) scheduleAmbientIdle();
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       stopRenderLoop();
+      clearAmbientTimer();
       if (active) { active._intentionalPause = true; try { active.pause(); } catch (e) {} }
     } else {
       wake();
+      if (baseState === 'idle' && !emotionState) scheduleAmbientIdle();
     }
   });
   window.addEventListener('pageshow', wake);
@@ -899,6 +1044,7 @@
     slots.forEach(function (v) {
       try {
         v._intentionalPause = true;
+        v._slotUnlocked = false;
         v.pause();
         v.removeAttribute('src');
         delete v.dataset.clip;
@@ -944,7 +1090,7 @@
     var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
     var vw = v ? (v.videoWidth || 0) : 0;
     var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v90 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+    hudEl.textContent = 'v91 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();
@@ -984,8 +1130,10 @@
     triggerMood: triggerMood,
     onUserBargeIn: onUserBargeIn,
     newTurn: newTurn,
+    noteUserText: noteUserText,
     reactText: reactText,
     classify: classify,
+    parseDirectMoodRequest: parseDirectMoodRequest,
     play: function (name) {
       if (MOOD_SET[name]) return triggerMood(name, { source: 'tap', turnId: currentTurnId });
       if (BASE_SET[name]) return setBaseState(name, { force: true });

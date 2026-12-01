@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf35';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf36';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf35';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf36';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -393,9 +393,8 @@
     var h = null;
     try {
       if (V.serverTTSReady && V.serverTTSReady() && V.serverSpeak) h = V.serverSpeak(text, {});
-      else if (V.speak) h = V.speak(text, { rate: 0.92 });
     } catch (e) { h = null; }
-    if (!h) setHint('这台设备暂时没法出声，字幕还在。');
+    if (!h) setHint('云端语音暂不可用，字幕还在。');
     return h;
   }
 
@@ -451,6 +450,8 @@
 
   async function startCall() {
     if (callState !== 'idle') return;
+    // 开实时语音前立刻停掉任何残留的文字朗读/本机机械音，避免两路声音撞车
+    try { if (window.Voice && Voice.stop) Voice.stop(); } catch (e) {}
     var voiceTurnId = 0;
     if (!window.LumiVoice) { setHint('语音引擎没加载成功，刷新页面再试。', true); return; }
     if (!LumiVoice.supported()) {
@@ -707,7 +708,6 @@
               var b = n.querySelector('.bubble');
               var text = b ? (b.textContent || '') : '';
               if (text) {
-                try { if (window.LumiAvatar && LumiAvatar.reactText) LumiAvatar.reactText(text, 'me'); } catch (e0) {}
                 setTimeout(function () { polish(text, n); }, 900);
               }
             }

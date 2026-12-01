@@ -222,11 +222,11 @@
         voice: 'Tina',
         turn_detection: { type: 'server_vad', threshold: 0.58, silence_duration_ms: 550, prefix_padding_ms: 300 },
         input_audio_transcription: { model: 'whisper-1' },
-        instructions: instructionsText() + ' When the conversation clearly calls for an emotion, call set_lumi_mood once per turn before or with your spoken reply, and never say any mood tag aloud.',
+        instructions: instructionsText() + ' You have 8 avatar expressions via set_lumi_mood: shy, playful, happy, wink, pout, surprised, tsundere, angry. Whenever the learner asks you to make/show an expression (e.g. angry, shy, wink, pout, surprised, tsundere, playful, happy) or the conversation clearly fits one of them, ALWAYS call set_lumi_mood once per turn with the matching mood before your spoken reply, and never say any mood tag aloud.',
         tools: [{
           type: 'function',
           name: 'set_lumi_mood',
-          description: 'Set Lumi avatar facial expression for the current reply based on true context and tone (never by literal words alone, e.g. "I am not happy" -> pout, not happy). Call at most once per turn.',
+          description: 'Set Lumi avatar facial expression for this turn. Always call it when the learner asks for an expression (e.g. "做个生气的表情" -> angry) or when the reply has a clear emotion (never by literal words alone, e.g. "I am not happy" -> pout). Call at most once per turn.',
           parameters: {
             type: 'object',
             properties: {

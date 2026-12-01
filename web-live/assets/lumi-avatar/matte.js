@@ -83,7 +83,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      return { tex: tex, w: 0, h: 0 };
+      return { tex: tex, w: 0, h: 0, v: null, ct: -1 };
     }
     var texA = makeTex(0);
     var texB = makeTex(1);
@@ -104,12 +104,15 @@
       if (gl.isContextLost()) { lastErr = 'gl_lost'; return false; }
       if (!height || !width) { lastErr = 'zero_dim'; return false; }
       if (!fullAlpha && Math.abs(ratio - 0.5) > 0.016) { lastErr = 'ratio_' + width + 'x' + height; return false; }
+      var ct = video.currentTime;
+      // 同一视频帧（24/30fps 视频在 60/120Hz 屏幕下重复 rAF）不重复搬运纹理，消除叠化与播音期 GPU 带宽卡顿
+      if (width === slot.w && height === slot.h && video === slot.v && ct === slot.ct) {
+        return true;
+      }
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, slot.tex);
       if (width !== slot.w || height !== slot.h) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-        var ge = gl.getError();
-        if (ge !== gl.NO_ERROR) { lastErr = 'gl_err_' + ge; return false; }
         gl.uniform1f(locHt, 0.5 / height);
         gl.uniform1f(locSp, fullAlpha ? 0.5 : 2 / 3);
         slot.w = width;
@@ -117,6 +120,8 @@
       } else {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
       }
+      slot.v = video;
+      slot.ct = ct;
       return true;
     }
 
