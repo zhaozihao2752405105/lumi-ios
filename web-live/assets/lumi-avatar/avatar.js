@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261201perf22';
+    video.src = media + clips[name] + '.matte.mp4?v=20261201perf23';
     video.load();
   }
 
@@ -446,17 +446,26 @@
     }
   }
 
+  // 按日常对话情境自然触发 8 种表情（不用刻意下指令）
   function classify(text) {
     var s = String(text || '');
     if (!s) return null;
-    if (/生气|发火|讨厌|气死|不理你|烦死|好气|别闹|angry|mad|annoyed|upset|furious|hate/i.test(s)) return 'angry';
-    if (/吓我一跳|没想到|太意外|惊讶|吃惊|震惊|居然|天哪|不会吧|真的吗|哇塞|哇哦|surpris|no way|wow|really\?|unbelievable|omg|whoa/i.test(s)) return 'surprised';
-    if (/害羞|脸红|不好意思|夸你|你真棒|你真好|你真可爱|你太可爱|好可爱|教得真好|喜欢你|爱你|谢谢|感谢|多谢|辛苦了|thanks|thank you|cute|sweet|blush|shy|love you|best teacher|adorable/i.test(s)) return 'shy';
-    if (/眨眼|眨个眼|抛媚眼|wink|秘密|悄悄告诉|小窍门|技巧|秘诀|记住哦|secret|tip|trick|hint|between us/i.test(s)) return 'wink';
-    if (/傲娇|才不是|勉强|笨蛋|哼|谁管你|拿你没办法|真拿你没辙|tsundere|whatever|hmph|baka|fine then/i.test(s)) return 'tsundere';
-    if (/撒娇|嘟嘴|委屈|呜呜|好难|太难了|记不住|背不下|累死|累坏|好累|疲惫|不想学|难过|沮丧|pout|tired|exhausted|sigh|hard|difficult|sad|give up/i.test(s)) return 'pout';
-    if (/笑话|搞笑|哈哈|嘻嘻|嘿嘿|好玩|有趣|逗我|幽默|轻松|开玩笑|调皮|玩个游戏|joke|funny|haha|hehe|lol|playful|kidding|hilarious|game/i.test(s)) return 'playful';
-    if (/开心|高兴|快乐|太好了|棒极了|太棒了|答对了|全对|恭喜|不错|很棒|厉害|优秀|加油|进步|成功|早上好|你好|嗨|happy|great|awesome|wonderful|nice|congrats|good job|well done|excellent|yay|cheers|morning|hello/i.test(s)) return 'happy';
+    // 12_angry：摆烂/逃避学习/熬夜/抱怨/挑衅
+    if (/不想学|不背了|摆烂|摸鱼|明天再|今天算了|忘了复习|没复习|懒得|熬夜|通宵|换个老师|你好笨|讨厌|生气|发火|气死|烦死|quit|give up|too lazy|skip today|didn't study|stay up late|boring|angry|mad|annoyed|hate/i.test(s)) return 'angry';
+    // 07_surprised：意外消息/突然顿悟/考过或拿offer/震惊
+    if (/原来是这样|还能这样|真的假的|考了满分|过了四级|过了六级|过了雅思|过了托福|拿到\s*offer|出国|猜猜看|吓我一跳|没想到|太意外|惊讶|吃惊|震惊|居然|天哪|不会吧|真的吗|哇塞|哇哦|passed|got an offer|guess what|wait what|seriously\?|no way|wow|unbelievable|omg|whoa|surpris/i.test(s)) return 'surprised';
+    // 11_tsundere：逗她/偷懒要答案/傲娇拌嘴
+    if (/帮我写作业|直接告诉我答案|直接给答案|你是不是想我|你管我|随便说说|拿你没办法|下不为例|傲娇|才不是|勉强|笨蛋|哼|谁管你|do my homework|give me the answer|miss me|this time only|tsundere|hmph|whatever/i.test(s)) return 'tsundere';
+    // 02_shy：真诚夸奖/感谢/讲清楚了/温暖互动
+    if (/多亏你|幸好有你|讲得真清楚|讲得很好|听懂了谢谢|声音好听|好聪明|有你真好|想你了|害羞|脸红|不好意思|夸你|你真棒|你真好|你真可爱|你太可爱|好可爱|教得真好|喜欢你|爱你|谢谢|感谢|多谢|辛苦了|makes sense|explained.*well|appreciate|you're the best|best teacher|thank|cute|sweet|blush|shy|love you/i.test(s)) return 'shy';
+    // 05_wink：问记忆技巧/区分方法/小窍门/分享干货
+    if (/怎么记|怎么区分|有什么技巧|怎么背|顺口溜|记忆法|小窍门|秘诀|秘密|悄悄|记住哦|小技巧|眨眼|眨个眼|how to remember|difference between|any trick|memory hack|pro tip|shortcut|fun fact|secret|wink|here's a tip/i.test(s)) return 'wink';
+    // 06_pout：告别要走/没空陪聊/学累了/受挫委屈
+    if (/我要走了|先走了|拜拜|再见|下次聊|没空|好忙|好久没来|记不住|背不下|考砸|好难|太难了|头疼|累死|累坏|好累|疲惫|难过|沮丧|委屈|撒娇|嘟嘴|呜呜|gotta go|bye|see you|too busy|can't remember|failed|stressed|headache|so tired|exhausted|too hard|difficult|sad|pout/i.test(s)) return 'pout';
+    // 03_playful：轻松闲聊（美食/宠物/电影/周末/游戏/笑话）
+    if (/周末|吃什么|好吃|奶茶|咖啡|火锅|看电影|追剧|小猫|小狗|猫|狗|旅游|旅行|打游戏|玩游戏|猜谜|笑话|搞笑|哈哈|嘻嘻|嘿嘿|好玩|有趣|逗我|幽默|开玩笑|调皮|weekend|coffee|movie|pizza|food|cat|dog|travel|game|joke|funny|haha|hehe|lol|playful|kidding/i.test(s)) return 'playful';
+    // 04_happy：打招呼/学会了/完成任务/正反馈
+    if (/早上好|早安|晚上好|下午好|你好|嗨|学会了|懂了|明白了|记住了|背完了|学完了|做完了|完成了|打卡|进步了|答对|全对|对啦|完全正确|没错|考得不错|恭喜|不错|很棒|厉害|优秀|加油|开心|高兴|快乐|太好了|棒极了|太棒了|good morning|good evening|hello|hi\b|correct|exactly|spot on|nailed it|brilliant|got it|i understand|finished|done|progress|happy|great|awesome|wonderful|nice|congrats|good job|well done|excellent|yay|perfect/i.test(s)) return 'happy';
     return null;
   }
 
