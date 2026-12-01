@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf27';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf28';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf27';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf28';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -443,6 +443,9 @@
     if (state === 'idle') callState = 'idle';
     paintTalk();
     if (text) setDraft(state === 'listening' ? '' : text);
+    if (state === 'connecting' || state === 'live' || state === 'listening' || state === 'speaking') {
+      try { if (window.LumiAvatar && LumiAvatar.ensurePlaying) LumiAvatar.ensurePlaying(); } catch (e) {}
+    }
   }
 
   async function startCall() {
@@ -469,7 +472,11 @@
       await LumiVoice.start({
         audioEl: el('remoteAudio'),
         onStatus: onStatus,
-        onDraft: setDraft,
+        onDraft: function () { /* 展开形象模式下隐藏实时转写字幕，避免字幕滞后于语音 */ },
+        onMicReady: function () {
+          var kick = function () { try { if (window.LumiAvatar && LumiAvatar.ensurePlaying) LumiAvatar.ensurePlaying(); } catch (e) {} };
+          kick(); setTimeout(kick, 250); setTimeout(kick, 700);
+        },
         onStream: function (stream) {
           ensureAvatarEngine().then(function () {
             try { if (window.LumiAvatar) { window.LumiAvatar.arm(); window.LumiAvatar.attach(stream); } } catch (e) {}

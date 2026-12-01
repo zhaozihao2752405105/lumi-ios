@@ -344,3 +344,5 @@ body.lumi-page .lumi-msgs .msg.me{align-items:flex-end}
 body.lumi-page .lumi-msgs .msg .av{margin-top:2px;margin-bottom:0;align-self:flex-start}
 body.lumi-page .lumi-msgs .msg.me .av{align-self:flex-end}
 
+/* 展开动态形象（含语音通话全屏态）时隐藏实时聊天字幕，避免字幕滞后割裂；收起后普通聊天记录完整保留 */
+body.face-on #faceView .lf-log { display: none !important; }

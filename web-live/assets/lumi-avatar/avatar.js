@@ -121,6 +121,7 @@
     pending = null;
     try { p.cleanup(); } catch (e) {}
     if (p.video && p.video !== active && (!crossfade || p.video !== crossfade.from)) {
+      p.video._intentionalPause = true;
       try { p.video.pause(); } catch (e) {}
     }
   }
@@ -133,6 +134,7 @@
     var oldV = cf.from;
     var newV = cf.to;
     if (oldV && oldV !== newV) {
+      oldV._intentionalPause = true;
       try { oldV.pause(); } catch (e) {}
       oldV.style.zIndex = '1';
       oldV.classList.remove('is-visible');
@@ -184,6 +186,7 @@
 
   function safePlay(video) {
     if (!video) return;
+    video._intentionalPause = false;
     var pr;
     try { pr = video.play(); } catch (e) { pr = null; }
     if (!pr || !pr.then) { stage.removeAttribute('data-stalled'); return; }
@@ -322,6 +325,7 @@
     next.addEventListener('error', onFailed, { once: true });
     deadlineTimer = setTimeout(onFailed, 5000);
 
+    next._intentionalPause = false;
     var pr;
     try { pr = next.play(); } catch (e) { pr = null; }
     if (pr && pr.catch) pr.catch(onFailed);
@@ -329,8 +333,43 @@
     if (next.readyState >= 2 && !next.paused) onPlaying();
   }
 
-  /* ---------- 槽位结束与进度事件：情绪态播完自然淡回底层态 + 底层循环态尾声无缝自叠化 ---------- */
+  /* ---------- 槽位结束、进度与防 iOS 意外暂停恢复 ---------- */
+  function isStageVisible() {
+    return !document.hidden && !parked && stage.offsetWidth > 0 && stage.offsetHeight > 0;
+  }
+  var resumeThrottle = 0;
+  function scheduleAutoResume(v) {
+    if (resumeThrottle || !isStageVisible()) return;
+    resumeThrottle = setTimeout(function () {
+      resumeThrottle = 0;
+      if (!isStageVisible()) return;
+      if (v === active && v.paused && !v._intentionalPause) safePlay(v);
+    }, 150);
+  }
+  function ensurePlaying() {
+    if (!isStageVisible()) return false;
+    if (!renderer) setupRenderer();
+    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2) {
+      cancelPending();
+    }
+    var target = emotionState || baseState || 'idle';
+    if (!active) {
+      if (!pending) switchTo(target, { duration: 200 });
+      startRenderLoop();
+      return true;
+    }
+    if (active.paused) safePlay(active);
+    startRenderLoop();
+    return !active.paused;
+  }
   slots.forEach(function (v) {
+    v.addEventListener('pause', function () {
+      if (v._intentionalPause || v.ended || document.hidden || parked) return;
+      if (v === active && isStageVisible()) scheduleAutoResume(v);
+    });
+    v.addEventListener('stalled', function () {
+      if (v === active && isStageVisible()) scheduleAutoResume(v);
+    });
     v.addEventListener('timeupdate', function () {
       if (v !== active || pending || crossfade) return;
       var cur = v.dataset.clip;
@@ -671,7 +710,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       stopRenderLoop();
-      if (active) try { active.pause(); } catch (e) {}
+      if (active) { active._intentionalPause = true; try { active.pause(); } catch (e) {} }
     } else {
       wake();
     }
@@ -688,8 +727,54 @@
     wake();
   });
 
-  // 仅当舞台当前可见时才自动启动待机（chat.html 默认 #faceView.hide，等用户展开时由 arm() 在手势内同步启动）
-  if (stage.offsetParent !== null) switchTo('idle', { duration: 220 });
+  var stageRO = null, faceMO = null;
+  function setupObservers() {
+    if (!stageRO && window.ResizeObserver) {
+      try {
+        stageRO = new ResizeObserver(function () {
+          if (isStageVisible()) requestAnimationFrame(ensurePlaying);
+        });
+        stageRO.observe(stage);
+      } catch (eR) {}
+    }
+    var faceHost = document.getElementById('faceView');
+    if (!faceMO && window.MutationObserver && faceHost) {
+      try {
+        faceMO = new MutationObserver(function () {
+          if (isStageVisible()) requestAnimationFrame(ensurePlaying);
+        });
+        faceMO.observe(faceHost, { attributes: true, attributeFilter: ['class', 'style', 'aria-hidden'] });
+      } catch (eM) {}
+    }
+  }
+  function dispose() {
+    parked = true;
+    stopRenderLoop();
+    cancelPending();
+    if (crossfade) { if (crossfade.finishTimer) clearTimeout(crossfade.finishTimer); crossfade = null; }
+    clearAllTurnTimers();
+    if (resumeThrottle) { clearTimeout(resumeThrottle); resumeThrottle = 0; }
+    if (stageRO) { try { stageRO.disconnect(); } catch (e) {} stageRO = null; }
+    if (faceMO) { try { faceMO.disconnect(); } catch (e) {} faceMO = null; }
+    slots.forEach(function (v) {
+      try {
+        v._intentionalPause = true;
+        v.pause();
+        v.removeAttribute('src');
+        delete v.dataset.clip;
+        v.load();
+      } catch (e) {}
+    });
+    active = null;
+    delete stage.dataset.videoReady;
+  }
+  window.addEventListener('pagehide', dispose);
+  window.addEventListener('beforeunload', dispose);
+  window.addEventListener('pageshow', function (ev) {
+    if (ev && ev.persisted) { parked = false; setupObservers(); if (isStageVisible()) ensurePlaying(); }
+  });
+  setupObservers();
+  if (isStageVisible()) requestAnimationFrame(ensurePlaying);
 
   function debug() {
     return {
@@ -713,6 +798,8 @@
   window.LumiAvatar = {
     arm: arm,
     unlock: unlock,
+    ensurePlaying: ensurePlaying,
+    dispose: dispose,
     attach: function () {}, // 保留兼容签名；不再依赖 WebKit 坏掉的 WebRTC AnalyserNode
     event: event,
     reset: reset,

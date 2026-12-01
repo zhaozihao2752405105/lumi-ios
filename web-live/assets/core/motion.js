@@ -224,3 +224,18 @@ window.LumiMotion = (function () {
   else boot();
   /* 不再在 window.load 后自动 pageIn(#view)：页面首帧已绘制，load 时再置 opacity:0 + translateY(8px) 会导致全站切页闪一下 */
 })();
+/* 切页各阶段耗时统计（页面跳转 / 脚本初始化 / 页面就绪） */
+window.addEventListener('load', function () {
+  try {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (!nav) return;
+    var info = {
+      page: (location.pathname.split('/').pop() || 'today.html'),
+      navMs: Math.round(nav.responseEnd - nav.startTime),
+      scriptInitMs: Math.round(nav.domContentLoadedEventEnd - nav.responseEnd),
+      loadMs: Math.round(nav.loadEventEnd - nav.startTime)
+    };
+    window.__LUMI_NAV_TIMING = info;
+    if (window.console && console.info) console.info('[LumiNav.timing]', JSON.stringify(info));
+  } catch (e) {}
+});

@@ -7,8 +7,8 @@
  */
 'use strict';
 
-var CACHE = 'eng45-v641';
-var BUILD = '20261201perf27';
+var CACHE = 'eng45-v642';
+var BUILD = '20261201perf28';
 var PRECACHE = [
   'assets/core/a4/orb.js',
   'assets/core/plan.js',
@@ -201,14 +201,15 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 跨域（Supabase / AI）直连
 
-  // 页面导航：网络优先（跟随重定向），断网回退缓存
+  // 页面导航：缓存优先（本地秒开）+ 后台静默更新，避免每次切页卡海外公网
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetchFollow(req).then(function (res) {
-        cacheNav(req, res);
-        return normalizeNav(res);
-      }).catch(function () {
-        return offlineFallback(req);
+      caches.match(req, { ignoreSearch: true }).then(serveNav).then(function (hit) {
+        var net = fetchFollow(req).then(function (res) {
+          cacheNav(req, res);
+          return normalizeNav(res);
+        }).catch(function () { return hit || offlineFallback(req); });
+        return hit || net;
       })
     );
     return;
@@ -221,21 +222,23 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // 代码类（js/css）：网络优先，断网回退缓存。
-  // 理由：缓存优先会让用户升级后还跑旧逻辑（改 bug 不生效），代码文件很小、每次都取新版更稳妥。
-  var isCode = /.(?:js|css)(?:$|\?)/i.test(url.pathname);
+  // 代码类（js/css 均带 ?v= 版本号，发版会同步换 CACHE 与 ?v=）：缓存优先 + 后台更新，切页零公网阻塞
+  var isCode = /\.(?:js|css)(?:$|\?)/i.test(url.pathname);
   if (isCode) {
     e.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.status === 200) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
-        }
-        return res;
-      }).catch(function () {
+      caches.match(req).then(function (exact) {
+        if (exact) return exact;
         return caches.match(req, { ignoreSearch: true }).then(function (hit) {
-          if (hit) return hit;
-          return new Response('/* offline: not cached */', { status: 504, headers: { 'Content-Type': 'text/javascript; charset=utf-8' } });
+          var net = fetch(req).then(function (res) {
+            if (res && res.status === 200) {
+              var copy = res.clone();
+              caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
+            }
+            return res;
+          }).catch(function () {
+            return hit || new Response('/* offline: not cached */', { status: 504, headers: { 'Content-Type': 'text/javascript; charset=utf-8' } });
+          });
+          return hit || net;
         });
       })
     );

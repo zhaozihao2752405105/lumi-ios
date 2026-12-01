@@ -23,7 +23,7 @@
 
   var MAX_SECONDS = 600;
   var S = {
-    pc: null, dc: null, mic: null, sender: null, lease: null,
+    pc: null, dc: null, mic: null, remoteStream: null, sender: null, lease: null,
     connected: false, starting: false, sessionReady: false, updateSent: false,
     reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
@@ -159,7 +159,7 @@
       if (pc.iceGatheringState === 'complete') return resolve();
       var done = false;
       var finish = function () { if (!done) { done = true; resolve(); } };
-      setTimeout(finish, 1200);
+      setTimeout(finish, 800);
       var publicSeen = 0;
       pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') finish(); });
       pc.addEventListener('icecandidate', function (e) {
@@ -167,7 +167,7 @@
         var c = String(e.candidate.candidate || '');
         if (/ typ (srflx|relay)/.test(c)) {
           publicSeen = publicSeen || Date.now();
-          setTimeout(finish, Math.max(0, 220 - (Date.now() - publicSeen)));
+          setTimeout(finish, Math.max(0, 600 - (Date.now() - publicSeen)));
         }
       });
     });
@@ -241,7 +241,18 @@
     if (S.closing || !S.pc) return;
     if (!S.connected) {
       S.connected = true; S.starting = false; S.reconnects = 0;
-      if (S.timing && S.timing.t0 && !S.timing.totalMs) S.timing.totalMs = Date.now() - S.timing.t0;
+      if (S.timing && S.timing.t0 && !S.timing.totalMs) {
+        S.timing.totalMs = Date.now() - S.timing.t0;
+        try {
+          if (window.console && console.info) {
+            console.info('[LumiVoice.timing]', JSON.stringify({
+              tokenMs: S.timing.tokenMs, micMs: S.timing.micMs,
+              iceGatherMs: S.timing.iceGatherMs, sdpMs: S.timing.sdpMs,
+              dcOpenMs: S.timing.dcOpenMs, totalMs: S.timing.totalMs
+            }));
+          }
+        } catch (eL) {}
+      }
       startRenew();
     }
     hook('onStatus', '可以开始说了。', 'live');
@@ -250,6 +261,9 @@
     ch.onopen = function () {
       if (ch.label !== 'oai-events') return;
       S.dc = ch;
+      if (S.timing && S.timing.tRemote && S.timing.dcOpenMs == null) {
+        S.timing.dcOpenMs = Date.now() - S.timing.tRemote;
+      }
       sendUpdate();
       // 若服务端延迟未发 session.created，1s 后主动下发 session.update；再 1.5s 兜底切 live，绝不卡死在「正在准备」
       setTimeout(function () {
@@ -544,22 +558,34 @@
 
   function teardown(keepAudio) {
     stopRenew();
+    try { if (S.dc) S.dc.close(); } catch (e) {}
     try { if (S.pc) S.pc.close(); } catch (e) {}
     MUTED = false;
     bargeDetach();
+    if (BARGE.ctx) {
+      try { BARGE.ctx.close().catch(function () {}); } catch (e) {}
+      BARGE.ctx = null;
+    }
     S.speaking = false; S.dropLumi = false; S.lumiDraft = '';
     try { if (S.audioEl) S.audioEl.muted = false; } catch (e) {}
-    try { if (S.mic) S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    try { if (S.mic) S.mic.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+    try { if (S.remoteStream) S.remoteStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
     try { if (S.audioEl && !keepAudio) S.audioEl.srcObject = null; } catch (e) {}
-    S.pc = null; S.dc = null; S.mic = null; S.sender = null;
+    S.pc = null; S.dc = null; S.mic = null; S.remoteStream = null; S.sender = null;
     S.connected = false; S.starting = false; S.sessionReady = false; S.updateSent = false;
   }
+  window.addEventListener('pagehide', function () {
+    if (S.pc || S.mic || S.remoteStream || BARGE.ctx) { S.closing = true; teardown(false); }
+  });
+  window.addEventListener('beforeunload', function () {
+    if (S.pc || S.mic || S.remoteStream || BARGE.ctx) { S.closing = true; teardown(false); }
+  });
 
   async function start(opts) {
     opts = opts || {};
     if (opts.audioEl) S.audioEl = opts.audioEl;
     if (opts.instructions) S.hooks.instructions = opts.instructions;
-    ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onMood', 'onBargeIn', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
+    ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onMood', 'onBargeIn', 'onMicReady', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
     bargePrime();
     if (!supabaseUrl()) {
@@ -579,18 +605,20 @@
       err.detail = 'secure=' + (why.secure ? 1 : 0) + ' proto=' + why.proto + ' mediaDevices=' + (why.md ? 1 : 0);
       throw err;
     }
-    var jwtP = token();
+    var tTok = Date.now(), tMic = Date.now();
+    var jwtP = token().then(function (v) { S.timing.tokenMs = Date.now() - tTok; return v; });
     var micP = Promise.race([
       gum({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
       }),
       new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 10000); })
-    ]);
+    ]).then(function (m) { S.timing.micMs = Date.now() - tMic; return m; });
     micP.catch(function () {});
     var jwt, mic;
     try {
-      jwt = await jwtP;
-      mic = await micP;
+      var pair = await Promise.all([jwtP, micP]);
+      jwt = pair[0];
+      mic = pair[1];
     } catch (err) {
       S.starting = false;
       try { if (mic && mic.getTracks) mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
@@ -604,6 +632,7 @@
     }
     S.mic = mic;
     bargeAttach(mic);
+    hook('onMicReady', mic);
     try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(mic); } catch (e2) {}
 
     var pc = new RTCPeerConnection({
@@ -614,6 +643,7 @@
     });
     S.pc = pc;
     var remoteStream = new MediaStream();
+    S.remoteStream = remoteStream;
     pc.ontrack = function (ev) {
       if (ev.track.kind !== 'audio') return;
       remoteStream.addTrack(ev.track);
@@ -644,13 +674,12 @@
       }
     };
 
-    S.timing.micMs = Date.now() - T0;
     hook('onStatus', '正在连语音服务器…', 'connecting');
     var tIce = Date.now();
     var offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     await waitIce(pc);
-    S.timing.iceMs = Date.now() - tIce;
+    S.timing.iceGatherMs = Date.now() - tIce;
     S.lease = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : '00000000-0000-4000-8000-' + String(Date.now()).slice(-12);
     var tSdp = Date.now();
@@ -670,6 +699,7 @@
     var maxSec = Number(res.headers.get('X-A4-Max-Seconds'));
     if (maxSec > 0) MAX_SECONDS = Math.min(MAX_SECONDS, maxSec);
     var answer = normalizeAnswer(await res.text());
+    S.timing.tRemote = Date.now();
     await pc.setRemoteDescription({ type: 'answer', sdp: answer });
     if (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
       markLive();
@@ -725,6 +755,7 @@
     // 免费预热：进 Lumi 页先发一个 OPTIONS，提前唤醒海外 Supabase Edge Function + 建立 TLS
     prewarm: function () {
       if (!supabaseUrl() || S.starting || S.connected) return;
+      try { token().catch(function () {}); } catch (e0) {}
       try { netFetch(endpoint(), { method: 'OPTIONS', timeout: 8000 }, true).catch(function () {}); } catch (e) {}
     },
     timing: function () { return Object.assign({}, S.timing || {}); },
