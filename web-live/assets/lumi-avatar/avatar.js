@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261201perf20';
+    video.src = media + clips[name] + '.matte.mp4?v=20261201perf21';
     video.load();
   }
 
@@ -213,7 +213,7 @@
 
     pending = { name: name, video: next, cleanup: cleanup };
     load(next, name);
-    next.loop = name === 'idle';
+    next.loop = (name === 'idle' || name === 'speaking');
     next.playbackRate = name === 'speaking' ? 0.97 + Math.random() * 0.06 : 1;
     if (next.currentTime > 0) next.currentTime = 0;
     next.addEventListener('playing', ready, { once: true });
@@ -320,9 +320,9 @@
 
   function reaction(name) {
     var now = Date.now();
-    if (wanted !== 'idle' || voice !== 'idle' || waiting || !name || !clips[name] || document.hidden ||
-        (lastReaction && now - lastReaction < 6500) ||
-        (cooldown[name] && now - cooldown[name] < 24000)) return;
+    if (!name || !clips[name] || document.hidden || voice === 'speaking' || voice === 'listening' || waiting ||
+        (lastReaction && now - lastReaction < 2500) ||
+        (cooldown[name] && now - cooldown[name] < 6000)) return;
     cooldown[name] = lastReaction = now;
     play(name);
   }
@@ -353,7 +353,9 @@
   function scheduleIdleVariety() {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function () {
-      if (document.hidden || parked || voice === 'listening' || voice === 'speaking') return scheduleIdleVariety();
+      // 通话中或正在思考/听/说时不做随机轮播，避免把对应表情冲掉
+      if (document.hidden || parked || waiting || voice === 'listening' || voice === 'speaking' || voice === 'thinking') return scheduleIdleVariety();
+      if (window.LumiVoice && window.LumiVoice.connected && window.LumiVoice.connected()) return scheduleIdleVariety();
       if (wanted !== 'idle') return scheduleIdleVariety();
       idleIdx = (idleIdx + 1) % IDLE_ROTATE.length;
       var name = IDLE_ROTATE[idleIdx];
@@ -446,13 +448,16 @@
   }
 
   function classify(text) {
-    if (/假装生气|开玩笑.{0,6}生气|pretend to be mad/i.test(text)) return 'angry';
-    if (/吓我一跳|没想到|太意外|what a surprise|no way!/i.test(text)) return 'surprised';
-    if (/你真棒|你真可爱|你太可爱|你教得真好|you(?:'re| are) (?:so cute|amazing|a great teacher)/i.test(text)) return 'shy';
-    if (/眨个眼|wink (?:at me|please)/i.test(text)) return 'wink';
-    if (/撒个娇|撒娇|show me a pout/i.test(text)) return 'pout';
-    if (/傲娇一下|你真傲娇|tsundere/i.test(text)) return 'tsundere';
-    if (/讲个笑话|逗我笑|聊点轻松的|tell me a joke|just kidding/i.test(text)) return 'playful';
+    var s = String(text || '');
+    if (!s) return null;
+    if (/生气|发火|讨厌|气死|不理你|angry|mad|annoyed|upset/i.test(s)) return 'angry';
+    if (/吓我一跳|没想到|太意外|惊讶|居然|天哪|不会吧|surpris|no way|wow|really\?|amazing/i.test(s)) return 'surprised';
+    if (/害羞|脸红|不好意思|你真棒|你真可爱|你太可爱|教得真好|喜欢你|谢谢|thanks|thank you|cute|sweet|blush|shy/i.test(s)) return 'shy';
+    if (/眨眼|眨个眼|wink|秘密|secret|小窍门|tip/i.test(s)) return 'wink';
+    if (/傲娇|才不是|勉强|笨蛋|tsundere|whatever|hmph/i.test(s)) return 'tsundere';
+    if (/撒娇|嘟嘴|委屈|好难|累死|累坏|pout|tired|exhausted|sigh/i.test(s)) return 'pout';
+    if (/笑话|搞笑|哈哈|好玩|逗我|轻松|开玩笑|joke|funny|haha|lol|playful|kidding/i.test(s)) return 'playful';
+    if (/开心|高兴|太好了|棒极了|答对了|恭喜|不错|很棒|加油|happy|great|awesome|wonderful|nice|congrats|good job|well done|yay/i.test(s)) return 'happy';
     return null;
   }
 
@@ -482,23 +487,31 @@
         candidate = null;
       }
     } else if (type === 'response.created') {
-      if (voice === 'listening') return;
       responseId = message.response && message.response.id;
       interrupted = false;
-    } else if (type === 'output_audio_buffer.started') {
-      if (!interrupted && voice !== 'listening') heardAudio();
-    } else if (type === 'response.audio.delta' || type === 'response.output_audio.delta') {
-      if ((!input || audioContext.state !== 'running') &&
-          (!message.response_id || !responseId || message.response_id === responseId)) heardAudio();
-    } else if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared') {
-      if (!interrupted && (!message.response_id || !responseId || message.response_id === responseId)) finishSpeech();
+      waiting = false;
+      // 立刻切到说话视频，不依赖音频采样器（iOS 上 WebRTC 远端音频常拿不到 PCM）
+      heardAudio();
+    } else if (type === 'output_audio_buffer.started' ||
+               type === 'response.audio.delta' || type === 'response.output_audio.delta' ||
+               type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
+      if (!interrupted && (!message.response_id || !responseId || message.response_id === responseId)) heardAudio();
+    } else if (type === 'response.audio_transcript.done' || type === 'response.output_audio_transcript.done') {
+      var lt = String(message.transcript || '');
+      if (lt) reactionAfterVoice = classify(lt) || reactionAfterVoice;
+    } else if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared' ||
+               type === 'response.audio.done' || type === 'response.output_audio.done') {
+      if (!interrupted && (!message.response_id || !responseId || message.response_id === responseId)) {
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(finishSpeech, 250);
+      }
     } else if (type === 'response.done') {
       var result = message.response || {};
       if (responseId && result.id && responseId !== result.id) return;
       if (result.status === 'cancelled' || result.status === 'failed') finishSpeech();
-      else if ((!input || audioContext.state !== 'running') && voice === 'speaking') {
+      else if (voice === 'speaking' || waiting) {
         clearTimeout(silenceTimer);
-        silenceTimer = setTimeout(finishSpeech, 450);
+        silenceTimer = setTimeout(finishSpeech, 350);
       }
     }
   }
@@ -537,6 +550,18 @@
       renderer: !!renderer, ready: stage.dataset.videoReady || null
     };
   }
-  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, debug: debug };
+  // 普通文字聊天 TTS 联动：开始朗读切 speaking，结束切回 idle 并按内容给一次表情
+  function setSpeaking(on, text) {
+    if (on) {
+      interrupted = false;
+      waiting = false;
+      if (text) reactionAfterVoice = classify(text) || reactionAfterVoice;
+      phase('speaking');
+    } else {
+      if (text && !reactionAfterVoice) reactionAfterVoice = classify(text);
+      finishSpeech();
+    }
+  }
+  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, setSpeaking: setSpeaking, classify: classify, debug: debug };
 }());
 

@@ -27,7 +27,7 @@
     connected: false, starting: false, sessionReady: false, updateSent: false,
     reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
-    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0
+    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}
   };
   var NET = { mode: 'fetch', last: '' };
 
@@ -159,7 +159,7 @@
       if (pc.iceGatheringState === 'complete') return resolve();
       var done = false;
       var finish = function () { if (!done) { done = true; resolve(); } };
-      setTimeout(finish, 800);
+      setTimeout(finish, 500);
       var publicSeen = 0;
       pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') finish(); });
       pc.addEventListener('icecandidate', function (e) {
@@ -167,7 +167,7 @@
         var c = String(e.candidate.candidate || '');
         if (/ typ (srflx|relay)/.test(c)) {
           publicSeen = publicSeen || Date.now();
-          setTimeout(finish, Math.max(0, 150 - (Date.now() - publicSeen)));
+          setTimeout(finish, Math.max(0, 60 - (Date.now() - publicSeen)));
         }
       });
     });
@@ -420,7 +420,7 @@
   }
 
   async function postSdp(jwt, sdpBody) {
-    var waits = [1200, 1800, 2500];
+    var waits = [400, 700, 1000];
     var attempt = 0;
     for (;;) {
       var r = await netFetch(endpoint() + '?requestId=' + encodeURIComponent(S.lease), {
@@ -501,7 +501,9 @@
       throw e0;
     }
     S.starting = true; S.closing = false; S.reconnects = 0; NET.last = '';
-    hook('onStatus', '正在连接…', 'connecting');
+    var T0 = Date.now();
+    S.timing = { t0: T0 };
+    hook('onStatus', '正在打开麦克风…', 'connecting');
     var gum = getGum();
     if (!gum) {
       S.starting = false;
@@ -548,6 +550,7 @@
     pc.ontrack = function (ev) {
       if (ev.track.kind !== 'audio') return;
       remoteStream.addTrack(ev.track);
+      try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(remoteStream); } catch (e2) {}
       if (S.audioEl) {
         S.audioEl.srcObject = remoteStream;
         S.audioEl.play().catch(function () {
@@ -562,6 +565,7 @@
     pc.onconnectionstatechange = function () {
       if (pc.connectionState === 'connected') {
         S.connected = true; S.starting = false; S.reconnects = 0;
+        if (S.timing && S.timing.t0) S.timing.totalMs = Date.now() - S.timing.t0;
         hook('onStatus', '可以开始说了。', 'live');
         startRenew();
       } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
@@ -569,12 +573,18 @@
       }
     };
 
+    S.timing.micMs = Date.now() - T0;
+    hook('onStatus', '正在连语音服务器…', 'connecting');
+    var tIce = Date.now();
     var offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     await waitIce(pc);
+    S.timing.iceMs = Date.now() - tIce;
     S.lease = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : '00000000-0000-4000-8000-' + String(Date.now()).slice(-12);
+    var tSdp = Date.now();
     var res = await postSdp(jwt, pc.localDescription.sdp);
+    S.timing.sdpMs = Date.now() - tSdp;
     if (!res.ok) {
       var raw = '';
       try { raw = await res.text(); } catch (e) {}
@@ -633,7 +643,15 @@
     interrupt: function () { return interrupt('tap'); },
     speaking: function () { return !!S.speaking; },
     bargeInfo: function () { return { auto: BARGE.auto, attached: !!BARGE.an, floor: BARGE.floor, echo: BARGE.echo, falseHits: BARGE.falseHits, last: BARGE.last }; },
+    // 免费预热：进 Lumi 页先发一个 OPTIONS，提前唤醒海外 Supabase Edge Function + 建立 TLS
+    prewarm: function () {
+      if (!supabaseUrl() || S.starting || S.connected) return;
+      try { netFetch(endpoint(), { method: 'OPTIONS', timeout: 8000 }, true).catch(function () {}); } catch (e) {}
+    },
+    timing: function () { return Object.assign({}, S.timing || {}); },
     // 测试用：直接喂一条服务端事件
     _feed: function (e) { onEvent(e); }
   };
+  // 页面打开 300ms 后自动静默预热（不产生任何计费）
+  setTimeout(function () { try { window.LumiVoice && window.LumiVoice.prewarm(); } catch (e) {} }, 300);
 })();

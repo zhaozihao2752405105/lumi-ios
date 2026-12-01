@@ -373,6 +373,7 @@
       onState: function (st, p) {
         if (st === 'end') {
           if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+          try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(false, text); } catch (e0) {}
           setVoice('idle');
           try { window.VoiceLoop && VoiceLoop.disarm(); } catch (e) { }
           maybeContinue();
@@ -381,6 +382,7 @@
         if (st === 'start') {
           spoke = true;
           if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+          try { if (window.LumiAvatar && LumiAvatar.setSpeaking) LumiAvatar.setSpeaking(true, text); } catch (e0) {}
           ttsLog('auto.audible', { ms: Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0) });
           return;
         }

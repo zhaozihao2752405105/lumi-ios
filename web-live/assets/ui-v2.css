@@ -4079,3 +4079,19 @@ body.ui-v2[data-mode="review"] #view .v2-review-home .v2-entry-card {
   backdrop-filter: none !important;
   background: linear-gradient(145deg, rgba(252,253,255,.94) 0%, rgba(239,244,252,.88) 100%);
 }
+
+body.ui-v2 #view,
+body.ui-v2 #view > .card,
+body.ui-v2 .v2-home,
+body.ui-v2 .v2-home > *,
+body.ui-v2 .v2-home-next,
+body.ui-v2 .v2-home-next > *,
+body.ui-v2 .v2-hero,
+body.ui-v2 .v2-hero .ring,
+body.ui-v2 .v2-coach-card,
+body.ui-v2 .v2-anim-rise,
+body.ui-v2 .v2-anim-pop,
+body.ui-v2 .v2-entry-card,
+body.ui-v2 .v2-module {
+  animation: none !important;
+}
