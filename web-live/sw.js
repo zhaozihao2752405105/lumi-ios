@@ -7,8 +7,8 @@
  */
 'use strict';
 
-var CACHE = 'eng45-v647';
-var BUILD = '20261201perf33';
+var CACHE = 'eng45-v648';
+var BUILD = '20261201perf34';
 var PRECACHE = [
   'assets/core/a4/orb.js',
   'assets/core/plan.js',
@@ -32,7 +32,7 @@ var PRECACHE = [
   'word-mistakes.html', 'practice.html', 'my-words.html', 'a4-voice.html', 'write.html', 'assets/write.js', 'article.html',
   'assets/core/a4/voice.js', 'assets/core/a4/engine.js', 'assets/core/a4/dialog.js', 'assets/lumi-chat.css', 'assets/lumi.js',
   'assets/sound.js', 'sound-lab.html',
-  'assets/lumi-avatar/lumi-face.jpg', 'assets/lumi-avatar/avatar.js', 'assets/lumi-avatar/matte.js', 'assets/lumi-avatar/avatar.css', 'assets/lumi-avatar/media/idle-mask.webp', 'assets/lumi-avatar/media/idle-mask.png',
+  'assets/lumi-avatar/lumi-face.jpg', 'assets/lumi-avatar/avatar.js', 'assets/lumi-avatar/matte.js', 'assets/lumi-avatar/avatar.css', 'assets/lumi-avatar/media/idle-mask.png',
   'assets/word-mistakes.js', 'assets/practice.js', 'assets/my-words.js', 'assets/article.js',
   'index.html',
   'assets/app.css',

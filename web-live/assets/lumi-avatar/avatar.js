@@ -72,8 +72,7 @@
         return res.blob();
       })
       .then(function (blob) {
-        var typed = (blob && blob.type) ? blob : new Blob([blob], { type: 'video/mp4' });
-        var objUrl = URL.createObjectURL(typed);
+        var objUrl = URL.createObjectURL(blob);
         blobUrlCache.set(name, objUrl);
         blobFetchPending.delete(name);
         return objUrl;
@@ -280,11 +279,6 @@
       startRenderLoop();
       return;
     }
-    // 同一目标 clip 已在加载中：绝不重复打断重启（避免冷启动 00:01 秒点展开时连环 cancelPending 导致定格）
-    if (!isLoop && pending && pending.name === name) {
-      stage.dataset.action = name;
-      return;
-    }
 
     if (parked || document.hidden || !renderer) {
       stage.dataset.action = name;
@@ -317,16 +311,12 @@
         vfcId = null;
       }
       next.removeEventListener('playing', onPlaying);
-      next.removeEventListener('canplay', onPlaying);
-      next.removeEventListener('timeupdate', onPlaying);
       next.removeEventListener('error', onFailed);
     }
 
     function isSlotReady(v) {
       if (!v || v.paused || v.error) return false;
       if (v.readyState >= 3 && v.currentTime > 0) return true;
-      // iOS WKWebView 在 Blob / 双槽并发解码时常停在 rs=2 但已产出真实视频帧（vw>0 且 ct>0.01），放行但不放行 ct=0 假就绪
-      if (v.readyState >= 2 && v.videoWidth > 0 && v.currentTime > 0.01) return true;
       // 兜底：部分桌面/无头环境首帧回调时 currentTime 仍为 0，播满 180ms 且 rs>=3 也可安全切换
       if (v.readyState >= 3 && playStartedAt && (Date.now() - playStartedAt) >= 180) return true;
       return false;
@@ -421,9 +411,8 @@
       if (!active) stage.setAttribute('data-stalled', '1');
     }
 
-    pending = { token: myToken, name: name, video: next, cleanup: cleanup, isLoop: isLoop, startedAt: Date.now() };
-    // 非循环切换且已有 active 槽时，1.4s 内 B 槽未出帧立即兜底复用已解锁的 active 槽（绝不大于 3.2s/5.0s 情绪定时器）
-    deadlineTimer = setTimeout(onFailed, (!isLoop && active) ? 1400 : 6000);
+    pending = { token: myToken, name: name, video: next, cleanup: cleanup, isLoop: isLoop };
+    deadlineTimer = setTimeout(onFailed, 6000);
 
     function startPlayOnNext(attempt) {
       if (myToken !== switchToken || !pending || pending.token !== myToken) return;
@@ -431,11 +420,8 @@
       playStartedAt = Date.now();
       var pr;
       try { pr = next.play(); } catch (e) { pr = null; }
-      if (pr && pr.then) {
-        pr.then(function () {
-          if (myToken !== switchToken || !pending || pending.token !== myToken) return;
-          onPlaying();
-        }).catch(function (err) {
+      if (pr && pr.catch) {
+        pr.catch(function (err) {
           // 已被更新的切换作废，静默忽略，绝不污染 lastErr 或误触发 onFailed
           if (myToken !== switchToken || !pending || pending.token !== myToken) return;
           var en = String((err && (err.name || err.message)) || err);
@@ -447,8 +433,7 @@
           onFailed();
         });
       }
-      // 立即启动就绪轮询，避免 iOS WebKit 对 Blob 切源漏派发 playing 事件导致死等
-      onPlaying();
+      if (next.readyState >= 2 && !next.paused) onPlaying();
     }
 
     getClipUrl(name).then(function (clipUrl) {
@@ -458,8 +443,6 @@
       next.playbackRate = name === 'speaking' ? pickSpeakingRate() : 1;
       try { if (next.currentTime > 0) next.currentTime = 0; } catch (e) {}
       next.addEventListener('playing', onPlaying, { once: true });
-      next.addEventListener('canplay', onPlaying, { once: true });
-      next.addEventListener('timeupdate', onPlaying, { once: true });
       next.addEventListener('error', onFailed, { once: true });
       startPlayOnNext(0);
     }).catch(function () {
@@ -488,7 +471,7 @@
   function ensurePlaying() {
     if (!isStageVisible()) return false;
     if (!renderer) setupRenderer();
-    if (pending && pending.startedAt && (Date.now() - pending.startedAt) > 4500 && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
+    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
       cancelPending();
     }
     var target = emotionState || baseState || 'idle';
@@ -780,34 +763,22 @@
     return m;
   }
 
-  /* ---------- 双槽手势解锁（iOS WKWebView 必选：同步手势内同时解锁 A/B 双槽，且绝不覆盖正在切换的槽位） ---------- */
+  /* ---------- 双槽手势解锁（iOS WKWebView 必选；不覆盖正在切换的槽位，避免 AbortError） ---------- */
   function unlock() {
     if (document.hidden) return;
     slots.forEach(function (v) {
       try {
         v.muted = true; v.defaultMuted = true; v.playsInline = true;
         if (v === active || (pending && pending.video === v) || (crossfade && (crossfade.from === v || crossfade.to === v))) return;
-        if (v._lumiSlotUnlocked) return;
-        // 同步手势内若备用槽尚无 src，先用缓存或 idle 源同步触发一次静音 play()->pause() 完成 iOS 权限解锁
-        if (!v.src && !v.dataset.clip) {
-          var initUrl = blobUrlCache.get('idle') || rawClipUrl('idle');
-          v.preload = 'metadata';
-          v.dataset.clip = 'idle';
-          v.dataset.blobSrc = initUrl;
-          v.src = initUrl;
-        }
         if (v.src && v.paused) {
           var pr = v.play();
           if (pr && pr.then) {
             pr.then(function () {
-              v._lumiSlotUnlocked = true;
               if (v !== active && (!pending || pending.video !== v) && (!crossfade || (crossfade.from !== v && crossfade.to !== v))) {
                 v._intentionalPause = true;
                 try { v.pause(); } catch (e0) {}
               }
             }).catch(function () {});
-          } else {
-            v._lumiSlotUnlocked = true;
           }
         }
       } catch (e) {}
@@ -820,11 +791,11 @@
   function arm() {
     parked = false;
     if (!renderer) setupRenderer();
-    var target = emotionState || baseState || 'idle';
-    // 只有目标不同时才取消旧 pending，避免刚展开时的同一目标加载被自己掐断
-    if (pending && pending.name !== target) cancelPending();
+    // 若先前在 #faceView.hide 期间残留过未就绪 pending，展开时立刻作废重来
+    if (pending) cancelPending();
     unlock();
-    if ((!pending || pending.name !== target) && (!active || active.paused || active.dataset.clip !== target)) {
+    var target = emotionState || baseState || 'idle';
+    if (!active || active.paused || active.dataset.clip !== target) {
       switchTo(target, { duration: 220 });
     }
     startRenderLoop();
@@ -857,31 +828,12 @@
     }, { capture: true, passive: true });
   });
 
-  /* ---------- 静态底图预解码（进入 chat.html 即 decode 进显存，展开形象第 0ms 完整全身）与三级兜底 ---------- */
-  (function predecodePoster() {
-    try {
-      var targetSrc = (still && (still.currentSrc || still.getAttribute('src'))) || ('assets/lumi-avatar/media/idle-mask.webp?v=' + VER);
-      var preImg = new Image();
-      preImg.decoding = 'async';
-      preImg.src = targetSrc;
-      if (typeof preImg.decode === 'function') preImg.decode().catch(function () {});
-      if (still && typeof still.decode === 'function') still.decode().catch(function () {});
-    } catch (eP) {}
-  }());
+  /* ---------- 静态底图兜底（idle-mask.png 失败时退回 lumi-face.jpg，永不黑屏） ---------- */
   if (still) {
     still.addEventListener('error', function () {
-      var step = Number(still.dataset.fallback || '0');
-      if (step === 0 && /\.webp(?:\?|$)/i.test(still.getAttribute('src') || '')) {
-        still.dataset.fallback = '1';
-        still.src = 'assets/lumi-avatar/media/idle-mask.png?v=' + VER;
-        return;
-      }
-      if (step < 2) {
-        still.dataset.fallback = '2';
-        still.src = 'assets/lumi-avatar/lumi-face.jpg?v=' + VER;
-        return;
-      }
-      stage.dataset.posterMissing = 'true';
+      if (still.dataset.fallback) { stage.dataset.posterMissing = 'true'; return; }
+      still.dataset.fallback = '1';
+      still.src = 'assets/lumi-avatar/lumi-face.jpg?v=' + VER;
     });
   }
 
@@ -965,7 +917,11 @@
   window.addEventListener('pageshow', function (ev) {
     if (ev && ev.persisted) { parked = false; setupObservers(); if (isStageVisible()) ensurePlaying(); }
   });
-  // 底层循环态看门狗与帧率统计（已移除临时诊断条）
+  // 临时真机诊断 HUD（画面左上角极小状态字，截图一秒定位视频/解码/WebGL 状态）
+  var hudEl = document.createElement('div');
+  hudEl.id = 'lumiAvatarHud';
+  hudEl.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9;pointer-events:none;font:10px/1.3 ui-monospace,Menlo,monospace;color:#eef3ff;background:rgba(16,20,34,.62);padding:2px 6px;border-radius:6px;max-width:calc(100% - 8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  stage.appendChild(hudEl);
   setInterval(function () {
     var now = performance.now();
     if (now - fpsWindowAt >= 1000) {
@@ -974,6 +930,7 @@
       fpsWindowAt = now;
     }
     if (!isStageVisible()) return;
+    // 看门狗：底层循环态绝不允许停在 p:1 结尾
     if (active && !pending && !crossfade && SEAMLESS_LOOP[active.dataset.clip]) {
       var adur = active.duration;
       if (active.ended || (active.paused && !active._intentionalPause)) {
@@ -983,6 +940,14 @@
         safePlay(active);
       }
     }
+    var v = active || (pending && pending.video) || slots[0];
+    var st = emotionState || stage.dataset.action || '-';
+    var rs = v ? v.readyState : -1;
+    var ps = v ? (v.paused ? 1 : 0) : -1;
+    var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
+    var vw = v ? (v.videoWidth || 0) : 0;
+    var vh = v ? (v.videoHeight || 0) : 0;
+    hudEl.textContent = 'v89 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();
