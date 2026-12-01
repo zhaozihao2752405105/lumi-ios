@@ -502,16 +502,43 @@
     }
   }
 
+  var SETTINGS_CACHE_KEY = 'lumi_settings_cache_v1';
+  function readSettingsCache() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function saveSettingsCache(u, prof, budget, pending) {
+    try {
+      localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({
+        uid: u && u.id || '', email: u && u.email || '',
+        prof: prof || null, budget: budget || null, pending: Number(pending) || 0, at: Date.now()
+      }));
+    } catch (e) {}
+  }
+
   async function boot() {
-    el('view').innerHTML = '<div class="v2-pagehead"><p class="v2-eyebrow">Your space</p><h1 class="v2-h1">设置</h1></div>' +
-      '<div class="card v2-profile"><span class="v2-profile-avatar">L</span><div class="v2-profile-main"><b>正在读取设置…</b><span>&nbsp;</span></div><span class="v2-profile-state">&nbsp;</span></div>';
+    // 0ms 秒渲染本地缓存，彻底消除切进「我的」时闪出「正在读取设置…」
+    var cached = readSettingsCache();
+    if (cached && cached.uid) {
+      user = user || { id: cached.uid, email: cached.email || '' };
+      try { render(cached.prof, cached.budget, cached.pending || 0); } catch (eC) {}
+    }
     user = await window.AppAuth.requireLogin();
     if (!user) return;
     el('userName').textContent = (window.AppAuth.displayName(user) || '') + ' · 已登录';
+    // 若尚无缓存，先用当前 user 立即渲染首屏骨架，不等海外接口
+    if (!cached || cached.uid !== user.id) {
+      try { render(null, null, 0); } catch (e0) {}
+    }
     var prof = null, budget = null, pending = 0;
-    try { var ps = await window.DB.select('profiles', { id: user.id }); prof = ps && ps[0]; } catch (e) {}
-    try { var bs = await window.DB.select('budget_monthly', { user_id: user.id, order: 'month_key.desc', limit: 1 }); budget = bs && bs[0]; } catch (e) {}
-    try { if (window.Learn && window.Learn.pendingCount) pending = await window.Learn.pendingCount(); } catch (e) {}
+    await Promise.all([
+      window.DB.select('profiles', { id: user.id }).then(function (ps) { prof = ps && ps[0]; }).catch(function () {}),
+      window.DB.select('budget_monthly', { user_id: user.id, order: 'month_key.desc', limit: 1 }).then(function (bs) { budget = bs && bs[0]; }).catch(function () {}),
+      (window.Learn && window.Learn.pendingCount ? window.Learn.pendingCount().then(function (n) { pending = n || 0; }).catch(function () {}) : Promise.resolve())
+    ]);
+    saveSettingsCache(user, prof, budget, pending);
     render(prof || null, budget || null, pending);
   }
 

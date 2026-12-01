@@ -72,7 +72,8 @@
         return res.blob();
       })
       .then(function (blob) {
-        var objUrl = URL.createObjectURL(blob);
+        var typed = (blob && blob.type) ? blob : new Blob([blob], { type: 'video/mp4' });
+        var objUrl = URL.createObjectURL(typed);
         blobUrlCache.set(name, objUrl);
         blobFetchPending.delete(name);
         return objUrl;
@@ -279,6 +280,11 @@
       startRenderLoop();
       return;
     }
+    // 同一目标 clip 已在加载中：绝不重复打断重启（避免冷启动 00:01 秒点展开时连环 cancelPending 导致定格）
+    if (!isLoop && pending && pending.name === name) {
+      stage.dataset.action = name;
+      return;
+    }
 
     if (parked || document.hidden || !renderer) {
       stage.dataset.action = name;
@@ -411,7 +417,7 @@
       if (!active) stage.setAttribute('data-stalled', '1');
     }
 
-    pending = { token: myToken, name: name, video: next, cleanup: cleanup, isLoop: isLoop };
+    pending = { token: myToken, name: name, video: next, cleanup: cleanup, isLoop: isLoop, startedAt: Date.now() };
     deadlineTimer = setTimeout(onFailed, 6000);
 
     function startPlayOnNext(attempt) {
@@ -471,7 +477,7 @@
   function ensurePlaying() {
     if (!isStageVisible()) return false;
     if (!renderer) setupRenderer();
-    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
+    if (pending && pending.startedAt && (Date.now() - pending.startedAt) > 4500 && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
       cancelPending();
     }
     var target = emotionState || baseState || 'idle';
@@ -791,11 +797,11 @@
   function arm() {
     parked = false;
     if (!renderer) setupRenderer();
-    // 若先前在 #faceView.hide 期间残留过未就绪 pending，展开时立刻作废重来
-    if (pending) cancelPending();
-    unlock();
     var target = emotionState || baseState || 'idle';
-    if (!active || active.paused || active.dataset.clip !== target) {
+    // 只有目标不同时才取消旧 pending，避免刚展开时的同一目标加载被自己掐断
+    if (pending && pending.name !== target) cancelPending();
+    unlock();
+    if ((!pending || pending.name !== target) && (!active || active.paused || active.dataset.clip !== target)) {
       switchTo(target, { duration: 220 });
     }
     startRenderLoop();

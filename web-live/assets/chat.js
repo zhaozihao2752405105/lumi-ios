@@ -1063,6 +1063,8 @@
 
   /* ---------- 事件 ---------- */
   function bind() {
+    if (bind._done) return;
+    bind._done = true;
     btnSend.addEventListener('click', send);
     btnStop.addEventListener('click', stop);
     btnMode.addEventListener('click', toggleMode);
@@ -1144,6 +1146,12 @@
         '<p class="muted small">需要先在 assets/core/config.js 里把 FEATURES.AI_CHAT 设为 true。</p></div>';
       return;
     }
+    // 0ms 首屏秒渲染：先绑事件并立刻展示欢迎卡（不再干等 3 个海外接口才替换「正在准备…」）
+    bind();
+    var initSid = hashSid();
+    if (!initSid) welcome();
+    updateComposer();
+    resizeInp();
     try { S.user = await window.AppAuth.requireLogin(); }
     catch (e) {
       list.innerHTML = '<div class="card center"><p class="muted">暂时无法读取登录状态，请刷新重试。</p></div>';
@@ -1155,16 +1163,8 @@
     }
     // 打开 Chat 就预热网关：首次语音/文字请求不再吃 4–6 秒冷启动。
     if (DB.warm) { try { DB.warm(); } catch (e) {} }
-    // 付费语音是灰度能力：先向服务端确认本账号是否在名单内，再挂麦克风/朗读路径。
-    try { if (window.Voice && Voice.initServerAccess) await Voice.initServerAccess(); } catch (e) { }
-    try {
-      var ps = await DB.select('profiles', { id: S.user.id, limit: 1 });
-      if (ps && ps[0] && ps[0].preferred_mode) S.mode = ps[0].preferred_mode === 'friend' ? 'friend' : 'tutor';
-    } catch (e) {}
-    updateModeBtn();
-    bind();
     // 历史面板底部操作
-    if (histPanel) {
+    if (histPanel && !el('btnArchive')) {
       var foot = document.createElement('div');
       foot.className = 'hist-foot';
       foot.innerHTML = '<button class="btn ghost sm" id="btnArchive">结束当前对话</button>' +
@@ -1173,12 +1173,18 @@
       el('btnArchive').addEventListener('click', archiveCurrent);
       el('btnNew2').addEventListener('click', function () { closeHistPanel(); newChat(); });
     }
-    await loadSessions();
-    var sid = hashSid();
-    if (sid) await openSession(sid);
-    else welcome();
-    updateComposer();
-    resizeInp();
+    // 后台并行拉取灰度权限、偏好与历史列表，不阻塞首屏交互
+    Promise.resolve().then(function () {
+      if (window.Voice && Voice.initServerAccess) return Voice.initServerAccess().catch(function () {});
+    });
+    DB.select('profiles', { id: S.user.id, limit: 1 }).then(function (ps) {
+      if (ps && ps[0] && ps[0].preferred_mode) {
+        S.mode = ps[0].preferred_mode === 'friend' ? 'friend' : 'tutor';
+        updateModeBtn();
+      }
+    }).catch(function () {});
+    loadSessions().catch(function () {});
+    if (initSid) await openSession(initSid);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
