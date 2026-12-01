@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261201perf23';
+    video.src = media + clips[name] + '.matte.mp4?v=20261201perf24';
     video.load();
   }
 
@@ -320,8 +320,8 @@
   function reaction(name) {
     var now = Date.now();
     if (!name || !clips[name] || document.hidden || voice === 'speaking' || voice === 'listening' || waiting ||
-        (lastReaction && now - lastReaction < 2500) ||
-        (cooldown[name] && now - cooldown[name] < 6000)) return;
+        (lastReaction && now - lastReaction < 1200) ||
+        (cooldown[name] && now - cooldown[name] < 2400)) return;
     cooldown[name] = lastReaction = now;
     play(name);
   }
@@ -403,7 +403,7 @@
       play('speaking');
     }
     clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(finishSpeech, 1300);
+    silenceTimer = setTimeout(finishSpeech, 12000);
   }
 
   function sample() {
@@ -417,11 +417,15 @@
     if (power / waveform.length > 0.000045) loudSamples++;
     else loudSamples = 0;
     if (loudSamples >= 2) heardAudio();
-    if (voice === 'speaking' && performance.now() - lastHeard > 480) finishSpeech();
+    /* 不再用 AnalyserNode 静音 480ms 掐断 speaking：iOS WebKit 对 WebRTC 远端音轨常输出全 0，会误杀 10_speaking */
   }
 
   function arm() {
     scheduleIdleVariety();
+    try {
+      var spare = slots[active === slots[0] ? 1 : 0];
+      if (spare && !spare.dataset.clip) load(spare, 'speaking');
+    } catch (e0) {}
     var Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try {
@@ -469,6 +473,29 @@
     return null;
   }
 
+  // 每句话兜底表情：先走精准情境词，没命中时按语气与轮换挑一个自然反应（不连续重复）
+  var SOFT_POOL = ['happy', 'playful', 'wink', 'shy'];
+  var softIdx = 0;
+  var lastSoft = '';
+  function pickEmotion(text) {
+    var exact = classify(text);
+    if (exact) { lastSoft = exact; return exact; }
+    var s = String(text || '').trim();
+    if (!s) return null;
+    if (/[？?]|吗$|怎么|为什么|什么|what|how|why|can you/i.test(s)) {
+      lastSoft = lastSoft === 'wink' ? 'playful' : 'wink';
+      return lastSoft;
+    }
+    if (/[！!]/.test(s)) {
+      lastSoft = lastSoft === 'happy' ? 'surprised' : 'happy';
+      return lastSoft;
+    }
+    var pick = SOFT_POOL[softIdx++ % SOFT_POOL.length];
+    if (pick === lastSoft) pick = SOFT_POOL[softIdx++ % SOFT_POOL.length];
+    lastSoft = pick;
+    return pick;
+  }
+
   function event(message) {
     var type = message.type;
     if (type === 'input_audio_buffer.speech_started') {
@@ -491,7 +518,7 @@
       waitingTimer = setTimeout(finishSpeech, 12000);
     } else if (type === 'conversation.item.input_audio_transcription.completed') {
       if (candidate && (candidate === true || !message.item_id || candidate === message.item_id)) {
-        reactionAfterVoice = classify(String(message.transcript || '')) || reactionAfterVoice;
+        reactionAfterVoice = pickEmotion(String(message.transcript || '')) || reactionAfterVoice;
         candidate = null;
       }
     } else if (type === 'response.created') {
@@ -506,7 +533,7 @@
       if (!interrupted && (!message.response_id || !responseId || message.response_id === responseId)) heardAudio();
     } else if (type === 'response.audio_transcript.done' || type === 'response.output_audio_transcript.done') {
       var lt = String(message.transcript || '');
-      if (lt) reactionAfterVoice = classify(lt) || reactionAfterVoice;
+      if (lt) reactionAfterVoice = pickEmotion(lt) || reactionAfterVoice;
     } else if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared' ||
                type === 'response.audio.done' || type === 'response.output_audio.done') {
       if (!interrupted && (!message.response_id || !responseId || message.response_id === responseId)) {
@@ -519,7 +546,7 @@
       if (result.status === 'cancelled' || result.status === 'failed') finishSpeech();
       else if (voice === 'speaking' || waiting) {
         clearTimeout(silenceTimer);
-        silenceTimer = setTimeout(finishSpeech, 350);
+        silenceTimer = setTimeout(finishSpeech, 900);
       }
     }
   }
@@ -563,16 +590,16 @@
     if (on) {
       interrupted = false;
       waiting = false;
-      if (text) reactionAfterVoice = classify(text) || reactionAfterVoice;
+      if (text) reactionAfterVoice = pickEmotion(text) || reactionAfterVoice;
       phase('speaking');
     } else {
-      if (text && !reactionAfterVoice) reactionAfterVoice = classify(text);
+      if (text && !reactionAfterVoice) reactionAfterVoice = pickEmotion(text);
       finishSpeech();
     }
   }
   // 文字聊天/用户发消息时直接触发对应表情（即使静音也能立刻看到动作变化）
   function reactText(text, who) {
-    var emo = classify(text);
+    var emo = pickEmotion(text);
     if (!emo) return null;
     if (voice === 'speaking') { reactionAfterVoice = emo; return emo; }
     if (who === 'me') {
