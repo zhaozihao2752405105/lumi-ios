@@ -625,6 +625,6 @@
   if (btnLogoutTop) btnLogoutTop.addEventListener('click', function () { window.AppAuth.logout(); });
 
   window.addEventListener('error', function (e) { toast('页面脚本错误：' + (e && e.message ? e.message : '未知')); });
-  document.addEventListener('DOMContentLoaded', boot);
-  if (document.readyState !== 'loading') boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

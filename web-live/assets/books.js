@@ -65,6 +65,14 @@
     });
   }
 
+  var BOOKS_CACHE_KEY = 'lumi_books_cache_v1';
+  function readBooksCache() {
+    try { var raw = localStorage.getItem(BOOKS_CACHE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function saveBooksCache() {
+    try { localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify({ list: S.list, prefs: S.prefs, at: Date.now() })); } catch (e) {}
+  }
+
   function load() {
     return rpc('list_wordbooks', {}).then(function (res) {
       // 旧种子词书不再推荐给新用户；但已经加入/正在用的存量账号必须能在词书中心
@@ -74,6 +82,7 @@
           b.mine_status === 'active' || b.mine_status === 'paused');
       });
       S.prefs = res.study_prefs || {};
+      saveBooksCache();
       return loadLib().then(function () { render(); });
     });
   }
@@ -407,6 +416,13 @@
   }
 
   function boot() {
+    // 0ms 秒渲染本地词书缓存，消除「正在准备…」占位闪烁
+    var cached = readBooksCache();
+    if (cached && Array.isArray(cached.list) && cached.list.length) {
+      S.list = cached.list;
+      S.prefs = cached.prefs || {};
+      try { render(); } catch (eC) {}
+    }
     var auth = window.AppAuth;
     if (window.DB && auth && auth.requireLogin) {
       auth.requireLogin().then(function (u) {
