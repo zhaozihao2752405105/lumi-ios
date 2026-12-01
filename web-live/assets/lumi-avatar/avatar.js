@@ -88,24 +88,21 @@
   function prewarmCoreClips() {
     if (corePrewarmed) return;
     corePrewarmed = true;
-    var baseList = ['idle', 'speaking', 'listening', 'thinking'];
-    var moodList = ['happy', 'wink', 'playful', 'shy', 'pout', 'surprised', 'tsundere', 'angry'];
-    var chain = Promise.resolve();
-    baseList.forEach(function (name) {
-      chain = chain.then(function () {
-        if (blobUrlCache.has(name) || document.hidden) return;
-        return getClipUrl(name).catch(function () {});
-      });
-    });
-    // 基础 4 态预热完后，空闲间隔 250ms 串行静默预热其余 8 个情绪 Blob，彻底消除对话中途首切情绪卡顿
-    moodList.forEach(function (name) {
-      chain = chain.then(function () {
-        return new Promise(function (res) { setTimeout(res, 250); });
-      }).then(function () {
-        if (blobUrlCache.has(name) || document.hidden) return;
-        return getClipUrl(name).catch(function () {});
-      });
-    });
+    // 温和预热：只后台缓预热最高频的 5 个片段（待机/说话 + 纯待机日常 3 动作），间隔 1200ms 且避开通话叠化高峰，
+    // 避免一进页狂下 17MB MP4 挤爆 iOS WKWebView 内存与本地服务导致聊天卡顿；其余 7 个片段本地 127.0.0.1 按需 20ms 秒取并缓存
+    var warmList = ['idle', 'speaking', 'wink', 'happy', 'playful'];
+    var idx = 0;
+    function step() {
+      if (idx >= warmList.length) return;
+      if (document.hidden || parked) { setTimeout(step, 2000); return; }
+      var busy = !!crossfade || !!pending;
+      try { if (window.LumiVoice && LumiVoice.speaking && LumiVoice.speaking()) busy = true; } catch (e) {}
+      if (busy) { setTimeout(step, 1200); return; }
+      var name = warmList[idx++];
+      if (blobUrlCache.has(name)) { setTimeout(step, 300); return; }
+      getClipUrl(name).catch(function () {}).then(function () { setTimeout(step, 1200); });
+    }
+    setTimeout(step, 800);
   }
   // 进入 chat.html 即静默预取 01_idle，点「动态形象」时同步手势内可直接命中 Blob 秒播，绝不进 data-stalled 上下浮动静态图
   setTimeout(function () {
@@ -139,9 +136,11 @@
   var emotionMidTimer = 0;     // 3.2s 检查：若仍在 speaking 则平滑淡回 speaking
   var emotionEndTimer = 0;     // 5.0s 兜底结束回底层态
   var idleDelayTimer = 0;      // 结束对话后 480ms 再回 idle，保留呼吸感
-  var ambientTimer = 0;        // 纯待机 12~15s 自动穿插日常小动作（wink / happy / playful）
+  var ambientTimer = 0;        // 纯待机日常小动作（首次 8~10s，之后每 12~15s 穿插 wink / happy / playful）
   var AMBIENT_CLIPS = ['wink', 'happy', 'playful'];
   var ambientIdx = 0;
+  var ambientFired = 0;
+  var voiceDraft = '';
   var thinkTimer = 0;
   var speechSafetyTimer = 0;
   var currentTurnId = 0;
@@ -165,9 +164,14 @@
   function scheduleAmbientIdle(retryMs) {
     clearAmbientTimer();
     if (!isStageVisible() || baseState !== 'idle' || emotionState) return;
-    var delay = (typeof retryMs === 'number' && retryMs > 0)
-      ? retryMs
-      : (12000 + Math.floor(Math.random() * 3000));
+    var delay;
+    if (typeof retryMs === 'number' && retryMs > 0) {
+      delay = retryMs;
+    } else if (ambientFired === 0) {
+      delay = 8000 + Math.floor(Math.random() * 2000);
+    } else {
+      delay = 12000 + Math.floor(Math.random() * 3000);
+    }
     ambientTimer = setTimeout(function () {
       ambientTimer = 0;
       if (!isStageVisible() || baseState !== 'idle' || emotionState) return;
@@ -178,6 +182,7 @@
         scheduleAmbientIdle(600);
         return;
       }
+      ambientFired += 1;
       var emo = AMBIENT_CLIPS[ambientIdx++ % AMBIENT_CLIPS.length];
       triggerMood(emo, { source: 'ambient', turnId: currentTurnId });
     }, delay);
@@ -283,9 +288,9 @@
         // 底层循环态按实际 duration 提前 0.35s 自叠化衔接，绝不停在 p:1
         var curName = active.dataset.clip;
         var dur = active.duration;
-        if (SEAMLESS_LOOP[curName] && !pending && dur && isFinite(dur) && dur > 1.0 && active.currentTime >= dur - 0.35) {
+        if (SEAMLESS_LOOP[curName] && !pending && dur && isFinite(dur) && dur > 1.0 && active.currentTime >= dur - 0.25) {
           loopCount += 1;
-          switchTo(curName, { duration: 320, isLoop: true });
+          switchTo(curName, { duration: 180, isLoop: true });
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -509,8 +514,16 @@
   }
 
   /* ---------- 槽位结束、进度与防 iOS 意外暂停恢复 ---------- */
+  // 缓存可见性，避免 300ms 定时器和 rAF 里反复读 stage.offsetWidth 强制触发 iOS 同步布局重排造成卡顿
+  var cachedVisible = false;
+  function refreshStageVisible() {
+    cachedVisible = !document.hidden && !parked && stage.offsetWidth > 0 && stage.offsetHeight > 0;
+    return cachedVisible;
+  }
   function isStageVisible() {
-    return !document.hidden && !parked && stage.offsetWidth > 0 && stage.offsetHeight > 0;
+    if (document.hidden || parked) return false;
+    if (cachedVisible) return true;
+    return refreshStageVisible();
   }
   var resumeThrottle = 0;
   function scheduleAutoResume(v) {
@@ -562,9 +575,9 @@
       if (v !== active || pending || crossfade) return;
       var cur = v.dataset.clip;
       var dur = v.duration;
-      if (SEAMLESS_LOOP[cur] && dur && isFinite(dur) && dur > 1.0 && v.currentTime >= dur - 0.35) {
+      if (SEAMLESS_LOOP[cur] && dur && isFinite(dur) && dur > 1.0 && v.currentTime >= dur - 0.25) {
         loopCount += 1;
-        switchTo(cur, { duration: 320, isLoop: true });
+        switchTo(cur, { duration: 180, isLoop: true });
       }
     });
     v.addEventListener('ended', function () {
@@ -703,6 +716,7 @@
     directMoodInTurn = null;
     queuedAfterReply = null;
     activeResponseId = null;
+    voiceDraft = '';
     clearAllTurnTimers();
     emotionState = null;
     emotionSource = null;
@@ -820,6 +834,7 @@
     }
     if (type === 'response.created') {
       activeResponseId = message.response && message.response.id || null;
+      voiceDraft = '';
       clearTimeout(thinkTimer);
       clearTimeout(speechSafetyTimer);
       setBaseState('speaking', { duration: 260 });
@@ -827,13 +842,28 @@
       return;
     }
     if (type === 'output_audio_buffer.started' ||
-        type === 'response.audio.delta' || type === 'response.output_audio.delta' ||
-        type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
+        type === 'response.audio.delta' || type === 'response.output_audio.delta') {
       if (baseState !== 'speaking') setBaseState('speaking', { duration: 260 });
       return;
     }
+    if (type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
+      if (baseState !== 'speaking') setBaseState('speaking', { duration: 260 });
+      if (message.delta) {
+        voiceDraft += String(message.delta);
+        // 边说边实时匹配情绪（满首句标点≥6字，或累计≥14字即判断），开口 0.4s 就切表情，不再等到整段说完！
+        if (!directMoodInTurn && !aiMoodSetInTurn && !keywordMoodSetInTurn) {
+          var readyClause = (voiceDraft.length >= 6 && /[，。！？,.!?\n]/.test(voiceDraft)) || voiceDraft.length >= 14;
+          if (readyClause) {
+            var dMood = classify(voiceDraft);
+            if (dMood) triggerMood(dMood, { source: 'keyword', turnId: currentTurnId });
+          }
+        }
+      }
+      return;
+    }
     if (type === 'response.audio_transcript.done' || type === 'response.output_audio_transcript.done') {
-      var lt = String(message.transcript || '');
+      var lt = String(message.transcript || voiceDraft || '');
+      voiceDraft = '';
       if (!directMoodInTurn && !aiMoodSetInTurn && !keywordMoodSetInTurn) {
         var lMood = classify(lt);
         if (lMood) triggerMood(lMood, { source: 'keyword', turnId: currentTurnId });
@@ -841,9 +871,11 @@
       return;
     }
     if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared' ||
-        type === 'response.output_audio.done' || type === 'response.audio.done') {
+        type === 'response.output_audio.done' || type === 'response.audio.done' ||
+        type === 'lumi.turn_end' || type === 'error') {
       clearTimeout(speechSafetyTimer);
-      scheduleIdleAfterReply();
+      voiceDraft = '';
+      if (baseState !== 'listening') scheduleIdleAfterReply();
       return;
     }
     if (type === 'response.done') {
@@ -924,6 +956,7 @@
 
   function arm() {
     parked = false;
+    refreshStageVisible();
     if (!renderer) setupRenderer();
     var target = emotionState || baseState || 'idle';
     if (pending && pending.name !== target) cancelPending();
@@ -947,6 +980,7 @@
     directMoodInTurn = null;
     queuedAfterReply = null;
     activeResponseId = null;
+    voiceDraft = '';
     switchTo('idle', { duration: 250 });
     scheduleAmbientIdle();
   }
@@ -980,6 +1014,7 @@
   function wake() {
     if (document.hidden) return;
     parked = false;
+    refreshStageVisible();
     if (!renderer) setupRenderer();
     var target = emotionState || baseState || 'idle';
     if (active && active.dataset.clip === target) {
@@ -992,6 +1027,7 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      cachedVisible = false;
       stopRenderLoop();
       clearAmbientTimer();
       if (active) { active._intentionalPause = true; try { active.pause(); } catch (e) {} }
@@ -1017,7 +1053,7 @@
     if (!stageRO && window.ResizeObserver) {
       try {
         stageRO = new ResizeObserver(function () {
-          if (isStageVisible()) requestAnimationFrame(ensurePlaying);
+          if (refreshStageVisible()) requestAnimationFrame(ensurePlaying);
         });
         stageRO.observe(stage);
       } catch (eR) {}
@@ -1026,7 +1062,8 @@
     if (!faceMO && window.MutationObserver && faceHost) {
       try {
         faceMO = new MutationObserver(function () {
-          if (isStageVisible()) requestAnimationFrame(ensurePlaying);
+          if (refreshStageVisible()) requestAnimationFrame(ensurePlaying);
+          else clearAmbientTimer();
         });
         faceMO.observe(faceHost, { attributes: true, attributeFilter: ['class', 'style', 'aria-hidden'] });
       } catch (eM) {}
@@ -1034,6 +1071,7 @@
   }
   function dispose() {
     parked = true;
+    cachedVisible = false;
     stopRenderLoop();
     cancelPending();
     if (crossfade) { if (crossfade.finishTimer) clearTimeout(crossfade.finishTimer); crossfade = null; }
@@ -1090,7 +1128,7 @@
     var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
     var vw = v ? (v.videoWidth || 0) : 0;
     var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v91 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+    hudEl.textContent = 'v92 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();

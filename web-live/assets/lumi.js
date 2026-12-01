@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf36';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf37';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf36';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf37';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -407,7 +407,6 @@
     if (liveLumi && liveLumi.parentNode) {
       var b = liveLumi.querySelector('.bubble');
       if (b && b.textContent !== text) b.textContent = text;
-      scrollBottom();
       return;
     }
     liveLumi = lumiBubble('lumi', text);
@@ -493,6 +492,9 @@
         // 字幕卡（lfLog）由 watchList 的 MutationObserver 从聊天列表镜像，这里不能再 logLine，否则每句出现两次
         onCaption: onCallCaption,
         onLumiDraft: lumiStream,
+        onUserText: function (text) {
+          try { if (window.LumiAvatar && LumiAvatar.noteUserText) LumiAvatar.noteUserText(text); } catch (e) {}
+        },
         onMood: function (mood, info) {
           try {
             if (window.LumiAvatar && LumiAvatar.triggerMood) {
