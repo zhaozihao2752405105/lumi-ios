@@ -171,9 +171,17 @@
       b.setAttribute('aria-pressed', faceOn ? 'true' : 'false');
     }
     if (faceOn) {
-      // 首次展开时引擎是懒加载的，必须等它就位再 arm()，否则动态形象会停在静图
-      var arm = function () { try { if (window.LumiAvatar) window.LumiAvatar.arm(); } catch (e) {} };
-      try { ensureAvatarEngine().then(arm, function () {}); } catch (e) { arm(); }
+      // 在点击「动态形象」的同步用户手势内立刻 unlock + arm，点「开始语音」之前就进入待机呼吸动画
+      var arm = function () {
+        try {
+          if (window.LumiAvatar) {
+            if (window.LumiAvatar.unlock) window.LumiAvatar.unlock();
+            window.LumiAvatar.arm();
+          }
+        } catch (e) {}
+      };
+      if (window.LumiAvatar) arm();
+      else { try { ensureAvatarEngine().then(arm, function () {}); } catch (e) { arm(); } }
     }
     try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
     if (faceOn) {
@@ -199,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf24';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf25';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -217,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf24';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf25';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -526,10 +534,12 @@
     });
     if (talk) talk.addEventListener('click', function () {
       try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      try { if (window.LumiAvatar && LumiAvatar.unlock) LumiAvatar.unlock(); } catch (e) {}
       toggleCall();
     });
     if (mic) mic.addEventListener('click', function () {
       try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      try { if (window.LumiAvatar && LumiAvatar.unlock) LumiAvatar.unlock(); } catch (e) {}
       toggleCall();
     });
     // 普通聊天里点「语音」：直接开同一个通话，画面不动

@@ -629,7 +629,11 @@
     if (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
       markLive();
     } else {
-      hook('onStatus', '已连上，正在准备 Lumi…', 'connecting');
+      hook('onStatus', '已连上，正在建立音频通道…', 'connecting');
+      setTimeout(function () {
+        if (S.closing || S.connected || S.pc !== pc) return;
+        hook('onStatus', '音频通道建立较慢（ice=' + pc.iceConnectionState + '，dc=' + (S.dc ? S.dc.readyState : 'none') + '）', 'connecting');
+      }, 5000);
     }
     return true;
   }

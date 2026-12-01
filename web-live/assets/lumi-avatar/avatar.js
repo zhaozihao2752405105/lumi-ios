@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261201perf24';
+    video.src = media + clips[name] + '.matte.mp4?v=20261201perf25';
     video.load();
   }
 
@@ -82,10 +82,36 @@
     }
     v._lastT = v.currentTime;
   }, 2000);
-  // 首次触摸/点击时再补一次（有些浏览器要求手势后才放行）
+  // 同步解锁两个 <video> 槽位（iOS WKWebView 要求每个 video 元素都在用户手势内触发过 play()）
+  var unlocked = false;
+  function unlock() {
+    if (document.hidden) return;
+    slots.forEach(function (v) {
+      try {
+        v.muted = true; v.defaultMuted = true; v.playsInline = true;
+        if (!v.dataset.clip) load(v, v === slots[0] ? 'idle' : 'speaking');
+        if (v.paused) {
+          var pr = v.play();
+          if (pr && pr.then) {
+            pr.then(function () {
+              // 非当前显示槽位解锁后先暂停省电，已拿到 iOS 播放许可
+              if (v !== active && (!pending || pending.video !== v)) {
+                try { v.pause(); } catch (e0) {}
+              }
+            }).catch(function () {});
+          }
+        }
+      } catch (e) {}
+    });
+    unlocked = true;
+    if (active && active.paused) safePlay(active);
+    else if (!active && !pending) play(wanted || 'idle');
+  }
+  // 首次触摸/点击时同步解锁双槽 + 唤醒暂停的视频
   ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
     document.addEventListener(ev, function () {
-      if (active && active.paused && !document.hidden) safePlay(active);
+      if (!unlocked) unlock();
+      else if (active && active.paused && !document.hidden) safePlay(active);
     }, { capture: true, passive: true });
   });
 
@@ -167,8 +193,20 @@
     function failed() {
       if (!pending || pending.cleanup !== cleanup) return;
       cancelPending();
+      // 关键兜底：若备用槽被 iOS 自动播放策略拦截或解码失败，直接在已解锁的 active 槽上切源播放目标视频，绝不退回 idle
+      if (active && active !== next && name !== active.dataset.clip) {
+        try {
+          load(active, name);
+          active.loop = (name === 'idle' || name === 'speaking');
+          active.playbackRate = name === 'speaking' ? 0.97 + Math.random() * 0.06 : 1;
+          stage.dataset.action = name;
+          safePlay(active);
+          drawContinuously(active);
+          return;
+        } catch (e0) {}
+      }
       if (wanted === 'idle') poster();
-      else play('idle');
+      else if (!active) play('idle');
     }
     function show() {
       if (!pending || pending.cleanup !== cleanup || next.readyState < 2) return;
@@ -619,6 +657,6 @@
     var emo = TAP_CLIPS[tapIdx++ % TAP_CLIPS.length];
     play(emo);
   });
-  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, setSpeaking: setSpeaking, reactText: reactText, classify: classify, play: play, debug: debug };
+  window.LumiAvatar = { arm: arm, unlock: unlock, attach: attach, event: event, reset: reset, setSpeaking: setSpeaking, reactText: reactText, classify: classify, play: play, debug: debug };
 }());
 
