@@ -33,7 +33,7 @@
 | --- | --- |
 | 线上网页 | **v52.99.73**，`sw.js` CACHE `eng45-v632` / BUILD `20261130perf18`，Pages 提交 `9f1aa750`，热更提交 `108c6c6d` |
 | iOS 源码 | **1.3.8 (29)** 已推，提交 `ee3ebe86`（payload 22,714,279B） |
-| iOS 已发 Release | `v1.3.3-ios`（1.3.3 / build 24）——1.3.4~1.3.8 的构建都被 GitHub macOS 跑者容量打回，见第 6 节 |
+| iOS 已发 Release | **`v1.3.8-ios`**（1.3.8 / build 29，26,103,261B，sha256 `b6b32ad0a7b5…`），源已更新到 1.3.8 |
 | Android | 1.1.4 / versionCode 6，Release `v1.1.4-android` |
 | 图标 | **冻结**，用户已在 iPhone 主屏验收，禁止再导出替换（D-0008） |
 
@@ -51,7 +51,7 @@
 ## 5 待办
 
 1. **真机验收**（用户手动）：学习页一屏不滚、复习页/我的页可滚、朗读音色与延迟、Lumi 内麦克风、专项训练顶栏。
-2. iOS 构建排队（macOS 容量）——需要盯 run，出包后发 Release + 更新 AltStore 源。
+2. iOS 构建配额：macOS arm64 排队约 11 分钟即被容量判定取消，用 `upgrade/ios_chase.py` 多标签轮换抢（1.3.8 由 `macos-15-intel` 跑成，run `46570672357`）。
 3. 「我的」页学习难度块 6 个下拉的左边缘仍不统一（全局/单词/… 与「Lumi 口语」不同），用户提过但未改。
 4. `tests/mobile.spec.ts`（10 页 × 7 设备的适配矩阵）只写了 `tests/pages.ts` + `tests/checks.ts`，用例还没落地。
 5. 口语阅卷只测过 stub，真网关未联调。
