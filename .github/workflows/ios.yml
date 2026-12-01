@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'runner label'
+        required: false
+        default: 'macos-15'
 
 permissions:
   contents: read
