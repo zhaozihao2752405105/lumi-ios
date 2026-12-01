@@ -27,7 +27,7 @@
     connected: false, starting: false, sessionReady: false, updateSent: false,
     reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
-    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}, turnId: 0, turnToolUsed: false, turnHasAudio: false, handledCalls: {}
+    lumiDraft: '', lastLumiText: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}, turnId: 0, turnToolUsed: false, turnHasAudio: false, handledCalls: {}
   };
   var NET = { mode: 'fetch', last: '' };
 
@@ -217,7 +217,7 @@
       session: {
         modalities: ['text', 'audio'],
         voice: 'Tina',
-        turn_detection: { type: 'server_vad', silence_duration_ms: 450, prefix_padding_ms: 250 },
+        turn_detection: { type: 'server_vad', threshold: 0.76, silence_duration_ms: 550, prefix_padding_ms: 300 },
         input_audio_transcription: { model: 'whisper-1' },
         instructions: instructionsText() + ' When the conversation clearly calls for an emotion, call set_lumi_mood once per turn before or with your spoken reply, and never say any mood tag aloud.',
         tools: [{
@@ -405,6 +405,35 @@
     return true;
   }
 
+  // 防外放回声串麦：Lumi 正在说或刚开口 800ms 内，若用户转写极短且与 Lumi 刚说出的前几个字高度重合，判为回声过滤
+  function normEcho(s) {
+    return String(s || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  }
+  function isLikelyEcho(userText) {
+    var u = normEcho(userText);
+    if (!u) return true;
+    var sinceSpeak = S.speakAt ? (Date.now() - S.speakAt) : 99999;
+    var lumiNow = normEcho((S.lumiDraft || '') + ' ' + (S.lastLumiText || ''));
+    if (!lumiNow) return false;
+    var lumiHead = lumiNow.slice(0, 28);
+    // 刚开口 800ms 内的短串麦，或 Lumi 说话期间短句与 Lumi 开头/内容高度重合
+    if (u.length <= 16 && (S.speaking || sinceSpeak < 1400)) {
+      if (lumiNow.indexOf(u) >= 0) return true;
+      var hit = 0;
+      for (var i = 0; i < u.length; i++) { if (lumiHead.indexOf(u.charAt(i)) >= 0) hit++; }
+      if (hit / u.length >= 0.72) return true;
+    }
+    if (sinceSpeak >= 0 && sinceSpeak <= 800 && u.length <= 6 && S.speaking) return true;
+    return false;
+  }
+  // 激活 iOS 原生 AVAudioSession(.playAndRecord, .voiceChat) 芯片级硬件回声消除
+  function nativeAudio(cmd) {
+    try {
+      var mb = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lumiAudio;
+      if (mb && typeof mb.postMessage === 'function') mb.postMessage({ cmd: cmd });
+    } catch (e) {}
+  }
+
   function rawEvent(e) {
     try { if (typeof S.hooks.onEvent === 'function') S.hooks.onEvent(e); } catch (err) {}
   }
@@ -433,7 +462,7 @@
     if (type === 'conversation.item.input_audio_transcription.completed') {
       var said = String(e.transcript || S.draft || '').trim();
       S.draft = ''; hook('onDraft', '');
-      if (said) { S.say.push(said); hook('onCaption', 'me', said); }
+      if (said && !isLikelyEcho(said)) { S.say.push(said); hook('onCaption', 'me', said); }
       return;
     }
     if (type === 'response.created') {
@@ -479,7 +508,7 @@
       if (S.dropLumi) { S.lumiDraft = ''; return; }
       var said2 = String(e.transcript || S.lumiDraft || '').trim();
       S.lumiDraft = '';
-      if (said2) hook('onCaption', 'lumi', said2);
+      if (said2) { S.lastLumiText = said2; hook('onCaption', 'lumi', said2); }
       return;
     }
     if (type === 'response.output_audio.done' || type === 'response.audio.done') { S.speaking = false; micGate(false); return; }
@@ -557,6 +586,7 @@
   }
 
   function teardown(keepAudio) {
+    nativeAudio('stop');
     stopRenew();
     try { if (S.dc) S.dc.close(); } catch (e) {}
     try { if (S.pc) S.pc.close(); } catch (e) {}
@@ -605,6 +635,7 @@
       err.detail = 'secure=' + (why.secure ? 1 : 0) + ' proto=' + why.proto + ' mediaDevices=' + (why.md ? 1 : 0);
       throw err;
     }
+    nativeAudio('start');
     var tTok = Date.now(), tMic = Date.now();
     var jwtP = token().then(function (v) { S.timing.tokenMs = Date.now() - tTok; return v; });
     var micP = Promise.race([

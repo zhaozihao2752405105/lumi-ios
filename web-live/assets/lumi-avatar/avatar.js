@@ -57,6 +57,8 @@
   var parked = false;
   var unlocked = false;
   var loopCount = 0;           // 统计无缝自叠化循环次数（供测试与调试）
+  var lastErr = '-';
+  var fpsCount = 0, matteFps = 0, fpsWindowAt = performance.now();
   var switchLog = [];          // 最近 20 次切换记录（供调试）
 
   /* ---------- 分层状态机（底层循环态 + 上层情绪态） ---------- */
@@ -159,14 +161,17 @@
         var p = Math.min(1, elapsed / cf.dur);
         // 平滑 ease-out
         var ease = 1 - (1 - p) * (1 - p);
+        var drawn = false;
         if (cf.from && cf.to && cf.from.readyState >= 2 && cf.to.readyState >= 2 && renderer.drawBlend) {
-          renderer.drawBlend(cf.from, cf.to, ease);
+          drawn = renderer.drawBlend(cf.from, cf.to, ease);
         } else if (cf.to && cf.to.readyState >= 2) {
-          renderer.draw(cf.to);
+          drawn = renderer.draw(cf.to);
         }
+        if (drawn) fpsCount++; else if (renderer.lastError && renderer.lastError()) lastErr = 'm:' + renderer.lastError();
         if (p >= 1) finishCrossfadeNow();
       } else if (active && active.readyState >= 2) {
-        renderer.draw(active);
+        var drawn2 = renderer.draw(active);
+        if (drawn2) fpsCount++; else if (renderer.lastError && renderer.lastError()) lastErr = 'm:' + renderer.lastError();
         // 底层循环态无缝衔接：距尾声 0.45s（且总长 > 1.5s）时用另一槽位从 0s 预起播并 380ms 自叠化
         var curName = active.dataset.clip;
         var dur = active.duration;
@@ -193,7 +198,8 @@
     pr.then(function () {
       stage.removeAttribute('data-stalled');
       startRenderLoop();
-    }).catch(function () {
+    }).catch(function (err) {
+      lastErr = 'play:' + String((err && (err.name || err.message)) || err).slice(0, 28);
       if (!document.hidden) stage.setAttribute('data-stalled', '1');
     });
   }
@@ -328,7 +334,7 @@
     next._intentionalPause = false;
     var pr;
     try { pr = next.play(); } catch (e) { pr = null; }
-    if (pr && pr.catch) pr.catch(onFailed);
+    if (pr && pr.catch) pr.catch(function (err) { lastErr = 'sw:' + String((err && (err.name || err.message)) || err).slice(0, 28); onFailed(); });
     // 已就绪时立即进轮询
     if (next.readyState >= 2 && !next.paused) onPlaying();
   }
@@ -368,7 +374,12 @@
       if (v === active && isStageVisible()) scheduleAutoResume(v);
     });
     v.addEventListener('stalled', function () {
+      lastErr = 'stalled';
       if (v === active && isStageVisible()) scheduleAutoResume(v);
+    });
+    v.addEventListener('error', function () {
+      var code = v.error ? v.error.code : '?';
+      lastErr = 'vid_err_' + code;
     });
     v.addEventListener('timeupdate', function () {
       if (v !== active || pending || crossfade) return;
@@ -773,6 +784,29 @@
   window.addEventListener('pageshow', function (ev) {
     if (ev && ev.persisted) { parked = false; setupObservers(); if (isStageVisible()) ensurePlaying(); }
   });
+  // 临时真机诊断 HUD（画面左上角极小状态字，截图一秒定位视频/解码/WebGL 状态）
+  var hudEl = document.createElement('div');
+  hudEl.id = 'lumiAvatarHud';
+  hudEl.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9;pointer-events:none;font:10px/1.3 ui-monospace,Menlo,monospace;color:#eef3ff;background:rgba(16,20,34,.62);padding:2px 6px;border-radius:6px;max-width:calc(100% - 8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  stage.appendChild(hudEl);
+  setInterval(function () {
+    var now = performance.now();
+    if (now - fpsWindowAt >= 1000) {
+      matteFps = Math.round(fpsCount * 1000 / (now - fpsWindowAt));
+      fpsCount = 0;
+      fpsWindowAt = now;
+    }
+    if (!isStageVisible()) return;
+    var v = active || (pending && pending.video) || slots[0];
+    var st = stage.dataset.action || '-';
+    var rs = v ? v.readyState : -1;
+    var ps = v ? (v.paused ? 1 : 0) : -1;
+    var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
+    var vw = v ? (v.videoWidth || 0) : 0;
+    var vh = v ? (v.videoHeight || 0) : 0;
+    hudEl.textContent = 'v84 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+  }, 300);
+
   setupObservers();
   if (isStageVisible()) requestAnimationFrame(ensurePlaying);
 
@@ -790,6 +824,8 @@
       pending: pending ? pending.name : null,
       crossfading: !!crossfade,
       renderer: !!renderer,
+      matteFps: matteFps,
+      lastErr: lastErr,
       ready: stage.dataset.videoReady || null,
       log: switchLog.slice(-8)
     };

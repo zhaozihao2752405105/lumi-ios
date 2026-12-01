@@ -94,18 +94,22 @@
     var locSpB = gl.getUniformLocation(program, 'splitB');
     var locMix = gl.getUniformLocation(program, 'uMix');
     gl.viewport(0, 0, canvas.width, canvas.height);
+    var lastErr = '';
 
     function upload(unit, slot, video, locHt, locSp) {
       var width = video.videoWidth;
       var height = video.videoHeight;
       var ratio = width / height;
       var fullAlpha = Math.abs(ratio - 0.375) < 0.016;
-      if (gl.isContextLost() || !height || (!fullAlpha && Math.abs(ratio - 0.5) > 0.016)) return false;
+      if (gl.isContextLost()) { lastErr = 'gl_lost'; return false; }
+      if (!height || !width) { lastErr = 'zero_dim'; return false; }
+      if (!fullAlpha && Math.abs(ratio - 0.5) > 0.016) { lastErr = 'ratio_' + width + 'x' + height; return false; }
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, slot.tex);
       if (width !== slot.w || height !== slot.h) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-        if (gl.getError() !== gl.NO_ERROR) return false;
+        var ge = gl.getError();
+        if (ge !== gl.NO_ERROR) { lastErr = 'gl_err_' + ge; return false; }
         gl.uniform1f(locHt, 0.5 / height);
         gl.uniform1f(locSp, fullAlpha ? 0.5 : 2 / 3);
         slot.w = width;
@@ -124,6 +128,7 @@
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           return true;
         } catch (error) {
+          lastErr = String((error && (error.name || error.message)) || error).slice(0, 36);
           return false;
         }
       },
@@ -136,9 +141,11 @@
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           return true;
         } catch (error) {
+          lastErr = String((error && (error.name || error.message)) || error).slice(0, 36);
           return false;
         }
       },
+      lastError: function () { return lastErr; },
       clear: function () {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
