@@ -29,7 +29,7 @@
   var still = stage.querySelector('img');
   var stillSrc = still ? still.getAttribute('src') : '';
 
-  // 确保两槽位永不用 display:none / visibility:hidden（防止 iOS 节流解码），只用 z-index 叠放
+  // 确保两槽位始终挂在可视 DOM 内（绝不用 display:none / visibility:hidden / 0x0 / opacity:0，防止 iOS 冻结 currentTime）
   slots.forEach(function (v, idx) {
     v.muted = true;
     v.defaultMuted = true;
@@ -37,10 +37,66 @@
     v.setAttribute('muted', '');
     v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
+    v.style.position = 'fixed';
+    v.style.left = '0';
+    v.style.top = '0';
+    v.style.width = '2px';
+    v.style.height = '2px';
+    v.style.opacity = '0.001';
+    v.style.pointerEvents = 'none';
     v.style.display = 'block';
     v.style.visibility = 'visible';
     v.style.zIndex = idx === 0 ? '2' : '1';
   });
+
+  /* ---------- fetch + Blob URL 内存缓存（彻底绕开 iOS AVPlayer 本地 206 Range stalled） ---------- */
+  var blobUrlCache = new Map();
+  var blobFetchPending = new Map();
+  var corePrewarmed = false;
+
+  function rawClipUrl(name) {
+    return media + clips[name] + '.matte.mp4?v=' + VER;
+  }
+
+  function getClipUrl(name) {
+    if (!clips[name]) return Promise.reject(new Error('unknown_clip'));
+    if (blobUrlCache.has(name)) return Promise.resolve(blobUrlCache.get(name));
+    if (blobFetchPending.has(name)) return blobFetchPending.get(name);
+    var raw = rawClipUrl(name);
+    if (typeof fetch !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return Promise.resolve(raw);
+    }
+    var p = fetch(raw, { credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error('http_' + (res ? res.status : 0));
+        return res.blob();
+      })
+      .then(function (blob) {
+        var objUrl = URL.createObjectURL(blob);
+        blobUrlCache.set(name, objUrl);
+        blobFetchPending.delete(name);
+        return objUrl;
+      })
+      .catch(function () {
+        blobFetchPending.delete(name);
+        return raw;
+      });
+    blobFetchPending.set(name, p);
+    return p;
+  }
+
+  function prewarmCoreClips() {
+    if (corePrewarmed) return;
+    corePrewarmed = true;
+    var list = ['idle', 'speaking', 'listening', 'thinking'];
+    var chain = Promise.resolve();
+    list.forEach(function (name) {
+      chain = chain.then(function () {
+        if (blobUrlCache.has(name)) return;
+        return getClipUrl(name).catch(function () {});
+      });
+    });
+  }
 
   var renderer = null;
   function setupRenderer() {
@@ -93,9 +149,13 @@
     if (speechSafetyTimer) { clearTimeout(speechSafetyTimer); speechSafetyTimer = 0; }
   }
 
-  function loadSlot(video, name) {
+  function applySlotSource(video, name, url) {
     if (!video || !clips[name]) return;
-    if (video.dataset.clip === name && !video.error) return;
+    if (video.dataset.clip === name && video.dataset.blobSrc === url && !video.error && video.readyState >= 2) {
+      return;
+    }
+    video._intentionalPause = true;
+    try { video.pause(); } catch (e) {}
     video.preload = 'auto';
     video.muted = true;
     video.defaultMuted = true;
@@ -105,7 +165,8 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=' + VER;
+    video.dataset.blobSrc = url;
+    video.src = url;
     video.load();
   }
 
@@ -172,12 +233,12 @@
       } else if (active && active.readyState >= 2) {
         var drawn2 = renderer.draw(active);
         if (drawn2) fpsCount++; else if (renderer.lastError && renderer.lastError()) lastErr = 'm:' + renderer.lastError();
-        // 底层循环态无缝衔接：距尾声 0.45s（且总长 > 1.5s）时用另一槽位从 0s 预起播并 380ms 自叠化
+        // 底层循环态按实际 duration 提前 0.35s 自叠化衔接，绝不停在 p:1
         var curName = active.dataset.clip;
         var dur = active.duration;
-        if (SEAMLESS_LOOP[curName] && !pending && dur && isFinite(dur) && dur > 1.5 && active.currentTime >= dur - 0.45) {
+        if (SEAMLESS_LOOP[curName] && !pending && dur && isFinite(dur) && dur > 1.0 && active.currentTime >= dur - 0.35) {
           loopCount += 1;
-          switchTo(curName, { duration: 380, isLoop: true });
+          switchTo(curName, { duration: 320, isLoop: true });
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -199,12 +260,13 @@
       stage.removeAttribute('data-stalled');
       startRenderLoop();
     }).catch(function (err) {
+      if (video._intentionalPause || (err && err.name === 'AbortError')) return;
       lastErr = 'play:' + String((err && (err.name || err.message)) || err).slice(0, 28);
       if (!document.hidden) stage.setAttribute('data-stalled', '1');
     });
   }
 
-  /* ---------- 核心切换函数（带 switchToken 竞态锁 + 80ms 首帧轮询 + 叠化） ---------- */
+  /* ---------- 核心切换函数（fetch+Blob 内存缓存 + 严格 A/B 双槽 + switchToken 竞态锁 + rs>=3 && ct>0 就绪门控） ---------- */
   function switchTo(name, opts) {
     opts = opts || {};
     if (!clips[name]) return;
@@ -231,17 +293,19 @@
     var next = slots[active === slots[0] ? 1 : 0];
     if (!next) return;
 
-    // 预备层放到当前层下方（只用 z-index，绝不用 display:none / visibility:hidden）
     next.style.zIndex = '1';
     if (active) active.style.zIndex = '2';
 
     var pollTimer = 0;
     var deadlineTimer = 0;
+    var retryTimer = 0;
     var vfcId = null;
+    var playStartedAt = 0;
 
     function cleanup() {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
       if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = 0; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
       if (vfcId != null && next.cancelVideoFrameCallback) {
         try { next.cancelVideoFrameCallback(vfcId); } catch (e) {}
         vfcId = null;
@@ -250,18 +314,27 @@
       next.removeEventListener('error', onFailed);
     }
 
+    function isSlotReady(v) {
+      if (!v || v.paused || v.error) return false;
+      if (v.readyState >= 3 && v.currentTime > 0) return true;
+      // 兜底：部分桌面/无头环境首帧回调时 currentTime 仍为 0，播满 180ms 且 rs>=3 也可安全切换
+      if (v.readyState >= 3 && playStartedAt && (Date.now() - playStartedAt) >= 180) return true;
+      return false;
+    }
+
     function commitFirstFrame() {
       if (myToken !== switchToken || !pending || pending.token !== myToken) return;
-      if (next.readyState < 2) return;
+      if (!isSlotReady(next)) return;
       cleanup();
       pending = null;
+      lastErr = '-';
       stage.removeAttribute('data-stalled');
       stage.dataset.action = name;
       stage.dataset.videoReady = 'true';
       logSwitch(isLoop ? 'loop' : 'switch', name);
+      prewarmCoreClips();
 
       if (!active || active === next || active.readyState < 2) {
-        // 冷启动第一帧直接上屏
         next.style.zIndex = '2';
         next.classList.add('is-visible');
         active = next;
@@ -270,7 +343,6 @@
         return;
       }
 
-      // 250~380ms 平滑叠化 + 兜底定时器（fadeDur + 70ms，确保旧槽必停）
       var prev = active;
       next.style.zIndex = '2';
       prev.style.zIndex = '1';
@@ -289,17 +361,20 @@
     }
 
     function onPlaying() {
-      if (myToken !== switchToken) return;
+      if (myToken !== switchToken || !pending || pending.token !== myToken) return;
+      if (!playStartedAt) playStartedAt = Date.now();
       if (next.requestVideoFrameCallback) {
-        vfcId = next.requestVideoFrameCallback(commitFirstFrame);
+        vfcId = next.requestVideoFrameCallback(function () {
+          if (isSlotReady(next)) commitFirstFrame();
+        });
       }
       if (!pollTimer) {
         pollTimer = setInterval(function () {
           if (myToken !== switchToken || !pending || pending.token !== myToken) {
             clearInterval(pollTimer); pollTimer = 0; return;
           }
-          if (next.readyState >= 2 && !next.paused) commitFirstFrame();
-        }, 80);
+          if (isSlotReady(next)) commitFirstFrame();
+        }, 40);
       }
     }
 
@@ -307,36 +382,72 @@
       if (myToken !== switchToken || !pending || pending.token !== myToken) return;
       cleanup();
       pending = null;
-      // iOS 兜底：若备用槽被自动播放策略拦截，直接复用已解锁的 active 槽切源，绝不退回 idle
-      if (!isLoop && active && active !== next && name !== active.dataset.clip) {
+      // 如果是循环衔接失败，绝不让当前 active 停在结尾 p:1，立刻重播兜底
+      if (isLoop && active && SEAMLESS_LOOP[active.dataset.clip]) {
         try {
-          loadSlot(active, name);
-          active.playbackRate = name === 'speaking' ? pickSpeakingRate() : 1;
-          stage.dataset.action = name;
+          if (active.ended || (active.duration && active.currentTime >= active.duration - 0.15)) {
+            active.currentTime = 0;
+          }
           safePlay(active);
           startRenderLoop();
-          logSwitch('fallback-active', name);
-          return;
-        } catch (e0) {}
+        } catch (eL) {}
+        return;
+      }
+      // 非循环切源兜底：复用已解锁的 active 槽切到 Blob URL
+      if (!isLoop && active && active !== next && name !== active.dataset.clip) {
+        getClipUrl(name).then(function (url) {
+          if (myToken !== switchToken || !active) return;
+          try {
+            applySlotSource(active, name, url);
+            active.playbackRate = name === 'speaking' ? pickSpeakingRate() : 1;
+            stage.dataset.action = name;
+            safePlay(active);
+            startRenderLoop();
+            logSwitch('fallback-active', name);
+          } catch (e0) {}
+        }).catch(function () {});
+        return;
       }
       if (!active) stage.setAttribute('data-stalled', '1');
     }
 
     pending = { token: myToken, name: name, video: next, cleanup: cleanup, isLoop: isLoop };
-    loadSlot(next, name);
-    next.loop = false;
-    next.playbackRate = name === 'speaking' ? pickSpeakingRate() : 1;
-    try { if (next.currentTime > 0) next.currentTime = 0; } catch (e) {}
-    next.addEventListener('playing', onPlaying, { once: true });
-    next.addEventListener('error', onFailed, { once: true });
-    deadlineTimer = setTimeout(onFailed, 5000);
+    deadlineTimer = setTimeout(onFailed, 6000);
 
-    next._intentionalPause = false;
-    var pr;
-    try { pr = next.play(); } catch (e) { pr = null; }
-    if (pr && pr.catch) pr.catch(function (err) { lastErr = 'sw:' + String((err && (err.name || err.message)) || err).slice(0, 28); onFailed(); });
-    // 已就绪时立即进轮询
-    if (next.readyState >= 2 && !next.paused) onPlaying();
+    function startPlayOnNext(attempt) {
+      if (myToken !== switchToken || !pending || pending.token !== myToken) return;
+      next._intentionalPause = false;
+      playStartedAt = Date.now();
+      var pr;
+      try { pr = next.play(); } catch (e) { pr = null; }
+      if (pr && pr.catch) {
+        pr.catch(function (err) {
+          // 已被更新的切换作废，静默忽略，绝不污染 lastErr 或误触发 onFailed
+          if (myToken !== switchToken || !pending || pending.token !== myToken) return;
+          var en = String((err && (err.name || err.message)) || err);
+          if (en === 'AbortError' && attempt < 2) {
+            retryTimer = setTimeout(function () { retryTimer = 0; startPlayOnNext(attempt + 1); }, 80);
+            return;
+          }
+          lastErr = 'sw:' + en.slice(0, 28);
+          onFailed();
+        });
+      }
+      if (next.readyState >= 2 && !next.paused) onPlaying();
+    }
+
+    getClipUrl(name).then(function (clipUrl) {
+      if (myToken !== switchToken || !pending || pending.token !== myToken) return;
+      applySlotSource(next, name, clipUrl);
+      next.loop = false;
+      next.playbackRate = name === 'speaking' ? pickSpeakingRate() : 1;
+      try { if (next.currentTime > 0) next.currentTime = 0; } catch (e) {}
+      next.addEventListener('playing', onPlaying, { once: true });
+      next.addEventListener('error', onFailed, { once: true });
+      startPlayOnNext(0);
+    }).catch(function () {
+      if (myToken === switchToken) onFailed();
+    });
   }
 
   /* ---------- 槽位结束、进度与防 iOS 意外暂停恢复 ---------- */
@@ -349,13 +460,18 @@
     resumeThrottle = setTimeout(function () {
       resumeThrottle = 0;
       if (!isStageVisible()) return;
-      if (v === active && v.paused && !v._intentionalPause) safePlay(v);
+      if (v === active && v.paused && !v._intentionalPause) {
+        if (v.ended && SEAMLESS_LOOP[v.dataset.clip]) {
+          try { v.currentTime = 0; } catch (e) {}
+        }
+        safePlay(v);
+      }
     }, 150);
   }
   function ensurePlaying() {
     if (!isStageVisible()) return false;
     if (!renderer) setupRenderer();
-    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2) {
+    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
       cancelPending();
     }
     var target = emotionState || baseState || 'idle';
@@ -364,7 +480,12 @@
       startRenderLoop();
       return true;
     }
-    if (active.paused) safePlay(active);
+    if (active.ended && SEAMLESS_LOOP[active.dataset.clip]) {
+      try { active.currentTime = 0; } catch (e) {}
+      safePlay(active);
+    } else if (active.paused) {
+      safePlay(active);
+    }
     startRenderLoop();
     return !active.paused;
   }
@@ -385,20 +506,25 @@
       if (v !== active || pending || crossfade) return;
       var cur = v.dataset.clip;
       var dur = v.duration;
-      if (SEAMLESS_LOOP[cur] && dur && isFinite(dur) && dur > 1.5 && v.currentTime >= dur - 0.45) {
+      if (SEAMLESS_LOOP[cur] && dur && isFinite(dur) && dur > 1.0 && v.currentTime >= dur - 0.35) {
         loopCount += 1;
-        switchTo(cur, { duration: 380, isLoop: true });
+        switchTo(cur, { duration: 320, isLoop: true });
       }
     });
     v.addEventListener('ended', function () {
-      if (v !== active || pending || crossfade) return;
+      if (v !== active) return;
       var cur = v.dataset.clip;
       if (MOOD_SET[cur] && emotionState === cur) {
-        endEmotionAndReturn();
+        if (!pending && !crossfade) endEmotionAndReturn();
       } else if (SEAMLESS_LOOP[cur]) {
-        // 兜底：万一错过 duration-0.45s 窗口，立刻无缝重播
-        loopCount += 1;
-        switchTo(cur, { duration: 260, isLoop: true });
+        // 兜底：无论是否有 pending，绝不允许停在 p:1 结尾
+        if (!pending && !crossfade) {
+          loopCount += 1;
+          switchTo(cur, { duration: 240, isLoop: true });
+        } else if (!crossfade) {
+          try { v.currentTime = 0; } catch (e) {}
+          safePlay(v);
+        }
       }
     });
   });
@@ -482,7 +608,11 @@
 
   // P0：用户语音打断（立即解除情绪保护期 + 递增 turnId + 清旧定时器 + 250ms 叠化切 09_listening）
   function onUserBargeIn(newTurnId) {
-    currentTurnId = newTurnId != null ? Math.max(currentTurnId + 1, Number(newTurnId)) : (currentTurnId + 1);
+    if (newTurnId != null && isFinite(Number(newTurnId))) {
+      currentTurnId = Math.max(currentTurnId, Number(newTurnId));
+    } else {
+      currentTurnId += 1;
+    }
     aiMoodSetInTurn = false;
     queuedAfterReply = null;
     activeResponseId = null;
@@ -558,7 +688,8 @@
       var uTxt = String(message.transcript || '');
       var uMood = classify(uTxt);
       if (uMood && !aiMoodSetInTurn) {
-        queuedAfterReply = { mood: uMood, source: 'keyword' };
+        // 用户明确表达情绪（如「你开心一点」「你好」）：立刻触发关键词兜底，若 AI 随后调用 set_lumi_mood 会以更高优先级零冷却平滑覆盖
+        triggerMood(uMood, { source: 'keyword', turnId: currentTurnId });
       }
       return;
     }
@@ -632,18 +763,19 @@
     return m;
   }
 
-  /* ---------- 双槽手势解锁（iOS WKWebView 必选） ---------- */
+  /* ---------- 双槽手势解锁（iOS WKWebView 必选；不覆盖正在切换的槽位，避免 AbortError） ---------- */
   function unlock() {
     if (document.hidden) return;
-    slots.forEach(function (v, idx) {
+    slots.forEach(function (v) {
       try {
         v.muted = true; v.defaultMuted = true; v.playsInline = true;
-        if (!v.dataset.clip) loadSlot(v, idx === 0 ? 'idle' : 'speaking');
-        if (v.paused) {
+        if (v === active || (pending && pending.video === v) || (crossfade && (crossfade.from === v || crossfade.to === v))) return;
+        if (v.src && v.paused) {
           var pr = v.play();
           if (pr && pr.then) {
             pr.then(function () {
               if (v !== active && (!pending || pending.video !== v) && (!crossfade || (crossfade.from !== v && crossfade.to !== v))) {
+                v._intentionalPause = true;
                 try { v.pause(); } catch (e0) {}
               }
             }).catch(function () {});
@@ -773,6 +905,7 @@
         v.pause();
         v.removeAttribute('src');
         delete v.dataset.clip;
+        delete v.dataset.blobSrc;
         v.load();
       } catch (e) {}
     });
@@ -797,14 +930,24 @@
       fpsWindowAt = now;
     }
     if (!isStageVisible()) return;
+    // 看门狗：底层循环态绝不允许停在 p:1 结尾
+    if (active && !pending && !crossfade && SEAMLESS_LOOP[active.dataset.clip]) {
+      var adur = active.duration;
+      if (active.ended || (active.paused && !active._intentionalPause)) {
+        if (active.ended || (adur && isFinite(adur) && active.currentTime >= adur - 0.1)) {
+          try { active.currentTime = 0; } catch (eW) {}
+        }
+        safePlay(active);
+      }
+    }
     var v = active || (pending && pending.video) || slots[0];
-    var st = stage.dataset.action || '-';
+    var st = emotionState || stage.dataset.action || '-';
     var rs = v ? v.readyState : -1;
     var ps = v ? (v.paused ? 1 : 0) : -1;
     var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
     var vw = v ? (v.videoWidth || 0) : 0;
     var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v84 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+    hudEl.textContent = 'v85 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();

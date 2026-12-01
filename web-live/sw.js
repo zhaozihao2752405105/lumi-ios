@@ -7,8 +7,8 @@
  */
 'use strict';
 
-var CACHE = 'eng45-v643';
-var BUILD = '20261201perf29';
+var CACHE = 'eng45-v644';
+var BUILD = '20261201perf30';
 var PRECACHE = [
   'assets/core/a4/orb.js',
   'assets/core/plan.js',
@@ -200,6 +200,13 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;               // 写操作永不经过缓存
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 跨域（Supabase / AI）直连
+
+  // .mp4 视频与非 mp3 的 Range 请求直接放行不做 respondWith 拦截，防止 iOS AVPlayer stalled
+  if (/\.mp4(?:$|\?)/i.test(url.pathname)) return;
+  if (req.headers.has('range')) {
+    if (/\.mp3$/i.test(url.pathname)) e.respondWith(cachedAudioRange(req));
+    return;
+  }
 
   // 页面导航：缓存优先（本地秒开）+ 后台静默更新，避免每次切页卡海外公网
   if (req.mode === 'navigate') {

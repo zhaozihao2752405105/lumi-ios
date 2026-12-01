@@ -975,6 +975,11 @@
           if (wantSpeech) {
             if (ttsStreamed && ttsStream) feedTtsStream(true);
             else speakReply(acc);
+          } else if (window.LumiAvatar) {
+            try {
+              if (acc && LumiAvatar.reactText) LumiAvatar.reactText(acc, 'lumi');
+              if (LumiAvatar.setBaseState) LumiAvatar.setBaseState('idle', { duration: 280 });
+            } catch (eAv) {}
           }
           S.hist.push({ role: 'assistant', content: acc });
           if (S.hist.length > 24) S.hist = S.hist.slice(-24);

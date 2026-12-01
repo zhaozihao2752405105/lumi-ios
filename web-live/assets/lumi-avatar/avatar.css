@@ -57,8 +57,8 @@
 .lumi-avatar > canvas,
 .lumi-avatar[data-video-ready] > img { visibility: hidden; }
 .lumi-avatar[data-video-ready] > canvas { visibility: visible; }
-/* Keep source-sized decoded textures for WebKit; only the transparent canvas is painted. */
-.lumi-avatar > video { position: absolute; top: 0; left: 0; width: 480px; height: auto; opacity: 0; pointer-events: none; }
+/* 始终挂在可视 DOM 内（绝不用 display:none / 0x0 / opacity:0），防止 iOS 冻结 currentTime */
+.lumi-avatar > video { position: fixed; top: 0; left: 0; width: 2px; height: 2px; opacity: 0.001; pointer-events: none; display: block; visibility: visible; }
 .lumi-avatar:not([data-poster-missing]) + .a4-orb { display: none; }
 .lumi-avatar[data-poster-missing]:not([data-video-ready]) { display: none; }
 .lumi-avatar[data-video-ready] + .a4-orb { display: none; }

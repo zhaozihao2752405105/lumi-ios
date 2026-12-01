@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf29';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf30';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf29';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf30';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -450,6 +450,7 @@
 
   async function startCall() {
     if (callState !== 'idle') return;
+    var voiceTurnId = 0;
     if (!window.LumiVoice) { setHint('语音引擎没加载成功，刷新页面再试。', true); return; }
     if (!LumiVoice.supported()) {
       var sp = LumiVoice.support ? LumiVoice.support() : {};
@@ -482,12 +483,30 @@
             try { if (window.LumiAvatar) { window.LumiAvatar.arm(); window.LumiAvatar.attach(stream); } } catch (e) {}
           });
         },
-        onEvent: avatarEvent,
+        onEvent: function (msg) {
+          // input_audio_buffer.speech_started 已由 onBargeIn 同步递增 turnId，避免双重调用导致 turnId 错位丢弃 AI 情绪
+          if (msg && msg.type === 'input_audio_buffer.speech_started') return;
+          avatarEvent(msg);
+        },
         // 字幕卡（lfLog）由 watchList 的 MutationObserver 从聊天列表镜像，这里不能再 logLine，否则每句出现两次
         onCaption: onCallCaption,
         onLumiDraft: lumiStream,
-        onMood: function (mood, info) { try { if (window.LumiAvatar && LumiAvatar.triggerMood) LumiAvatar.triggerMood(mood, info); } catch (e) {} },
-        onBargeIn: function (tid) { try { if (window.LumiAvatar && LumiAvatar.onUserBargeIn) LumiAvatar.onUserBargeIn(tid); } catch (e) {} },
+        onMood: function (mood, info) {
+          try {
+            if (window.LumiAvatar && LumiAvatar.triggerMood) {
+              var opts = { source: (info && info.source) || 'ai' };
+              if (voiceTurnId) opts.turnId = voiceTurnId;
+              LumiAvatar.triggerMood(mood, opts);
+            }
+          } catch (e) {}
+        },
+        onBargeIn: function () {
+          try {
+            if (window.LumiAvatar && LumiAvatar.onUserBargeIn) {
+              voiceTurnId = LumiAvatar.onUserBargeIn();
+            }
+          } catch (e) {}
+        },
         onNotice: function (m) { setHint(m); },
         onError: function (info) {
           var m = (info && info.message) || '连接出了问题';

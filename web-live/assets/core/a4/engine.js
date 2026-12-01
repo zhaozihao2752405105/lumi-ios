@@ -25,9 +25,10 @@
   var S = {
     pc: null, dc: null, mic: null, remoteStream: null, sender: null, lease: null,
     connected: false, starting: false, sessionReady: false, updateSent: false,
-    reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
+    reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null, connectWatchdog: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
-    lumiDraft: '', lastLumiText: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}, turnId: 0, turnToolUsed: false, turnHasAudio: false, handledCalls: {}
+    lumiDraft: '', lastLumiText: '', speaking: false, speakAt: 0, audioStartedAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {},
+    turnId: 0, responseActive: false, turnToolUsed: false, turnHasAudio: false, turnNeedsReply: false, turnReplyTriggered: false, handledCalls: {}
   };
   var NET = { mode: 'fetch', last: '' };
 
@@ -159,7 +160,9 @@
       if (pc.iceGatheringState === 'complete') return resolve();
       var done = false;
       var finish = function () { if (!done) { done = true; resolve(); } };
-      setTimeout(finish, 800);
+      // 首次冷连给 STUN 最多 1.8s 拿公网候选（避免 800ms 过早发无 srflx SDP 导致 ice=checking 死卡 19s）；
+      // 一旦拿到 srflx/relay，250ms 后立刻发出，兼顾首连成功率与秒连速度。
+      setTimeout(finish, 1800);
       var publicSeen = 0;
       pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') finish(); });
       pc.addEventListener('icecandidate', function (e) {
@@ -167,7 +170,7 @@
         var c = String(e.candidate.candidate || '');
         if (/ typ (srflx|relay)/.test(c)) {
           publicSeen = publicSeen || Date.now();
-          setTimeout(finish, Math.max(0, 600 - (Date.now() - publicSeen)));
+          setTimeout(finish, Math.max(0, 250 - (Date.now() - publicSeen)));
         }
       });
     });
@@ -239,6 +242,7 @@
 
   function markLive() {
     if (S.closing || !S.pc) return;
+    if (S.connectWatchdog) { clearTimeout(S.connectWatchdog); S.connectWatchdog = null; }
     if (!S.connected) {
       S.connected = true; S.starting = false; S.reconnects = 0;
       if (S.timing && S.timing.t0 && !S.timing.totalMs) {
@@ -357,14 +361,15 @@
   function bargeTick() {
     if (!BARGE.an || !BARGE.auto) return;
     var v = rms();
-    if (!S.speaking) {
+    // 只有 Lumi 真正开始出声后才启动本地音量打断，绝不在「Lumi 在想…」或调 tool 阶段误发 response.cancel 吞回复
+    if (!S.speaking || !S.turnHasAudio || !S.audioStartedAt) {
       // 没在说话时学习环境底噪（上限 0.05，避免用户自己说话把底噪抬高）
       BARGE.floor = Math.min(0.05, Math.max(0.002, BARGE.floor * 0.95 + v * 0.05));
       BARGE.hot = 0; BARGE.echo = 0;
       return;
     }
-    var since = Date.now() - S.speakAt;
-    if (since < 350) { BARGE.echo = Math.max(BARGE.echo, v); return; }   // 开口前 0.35 秒记回声基线
+    var since = Date.now() - S.audioStartedAt;
+    if (since < 450) { BARGE.echo = Math.max(BARGE.echo, v); return; }   // 开口前 0.45 秒记回声基线
     var thr = Math.max(0.045, BARGE.floor * 4, BARGE.echo * 2.5);
     BARGE.hot = v > thr ? BARGE.hot + 50 : Math.max(0, BARGE.hot - 25);
     BARGE.last = { v: Math.round(v * 1000) / 1000, thr: Math.round(thr * 1000) / 1000, hot: BARGE.hot };
@@ -374,11 +379,15 @@
   function interrupt(reason) {
     if (!S.speaking) return false;
     S.speaking = false;
+    S.responseActive = false;
+    S.audioStartedAt = 0;
     S.dropLumi = true;
     S.cancelAt = Date.now();
     S.turnId += 1;
     S.turnToolUsed = false;
     S.turnHasAudio = false;
+    S.turnNeedsReply = false;
+    S.turnReplyTriggered = false;
     BARGE.hot = 0;
     hook('onBargeIn', S.turnId);
     send({ type: 'response.cancel' });
@@ -438,6 +447,23 @@
     try { if (typeof S.hooks.onEvent === 'function') S.hooks.onEvent(e); } catch (err) {}
   }
 
+  function handleFunctionCallItem(item, fallbackEvent) {
+    if (!item) return false;
+    var callId = String(item.call_id || (fallbackEvent && fallbackEvent.call_id) || '');
+    var fnName = String(item.name || (fallbackEvent && fallbackEvent.name) || '');
+    if (fnName !== 'set_lumi_mood') return false;
+    if (callId && S.handledCalls[callId]) return false;
+    if (callId) S.handledCalls[callId] = 1;
+    var args = {};
+    try { args = JSON.parse(String(item.arguments || (fallbackEvent && fallbackEvent.arguments) || '{}')); } catch (eA) {}
+    if (args && args.mood) hook('onMood', String(args.mood).toLowerCase(), { source: 'ai', turnId: S.turnId });
+    if (callId) {
+      send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: '{"ok":true}' } });
+    }
+    if (!S.turnHasAudio) S.turnNeedsReply = true;
+    return true;
+  }
+
   function onEvent(e) {
     rawEvent(e);
     var type = e.type;
@@ -448,7 +474,8 @@
       // 服务端 VAD 也会在用户开口时自动打断；本机同步收尾，避免字幕与静音状态不一致
       if (S.speaking) interrupt('server');
       else {
-        S.turnId += 1; S.turnToolUsed = false; S.turnHasAudio = false;
+        S.turnId += 1; S.turnToolUsed = false; S.turnHasAudio = false; S.audioStartedAt = 0;
+        S.turnNeedsReply = false; S.turnReplyTriggered = false;
         hook('onBargeIn', S.turnId);
       }
       S.draft = ''; hook('onDraft', ''); hook('onStatus', '在听你说…', 'listening'); return;
@@ -466,40 +493,35 @@
       return;
     }
     if (type === 'response.created') {
-      S.speaking = true; S.speakAt = Date.now(); S.dropLumi = false; S.lumiDraft = '';
+      S.responseActive = true; S.speaking = true; S.speakAt = Date.now(); S.audioStartedAt = 0; S.dropLumi = false; S.lumiDraft = '';
       try { if (S.audioEl) S.audioEl.muted = false; } catch (e1) {}
       micGate(true);
       hook('onStatus', BARGE.auto && BARGE.an ? 'Lumi 在说…（直接开口或轻点这里可以打断）' : 'Lumi 在说…（轻点这里可以打断）', 'speaking');
       return;
     }
-    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') {
-      if (!S.dropLumi) { S.turnHasAudio = true; micGate(true); }
+    if (type === 'output_audio_buffer.started' || type === 'response.output_audio.delta' || type === 'response.audio.delta') {
+      if (!S.dropLumi) {
+        if (!S.audioStartedAt) S.audioStartedAt = Date.now();
+        S.turnHasAudio = true; S.turnNeedsReply = false; micGate(true);
+      }
       return;
     }
     if (type === 'response.function_call_arguments.done' || (type === 'response.output_item.done' && e.item && e.item.type === 'function_call')) {
-      var item = e.item || e;
-      var callId = String(item.call_id || e.call_id || '');
-      var fnName = String(item.name || e.name || '');
-      if (fnName === 'set_lumi_mood' && (!callId || !S.handledCalls[callId])) {
-        if (callId) S.handledCalls[callId] = 1;
-        var args = {};
-        try { args = JSON.parse(String(item.arguments || e.arguments || '{}')); } catch (eA) {}
-        if (args && args.mood) hook('onMood', String(args.mood).toLowerCase(), { source: 'ai', turnId: S.turnId });
-        if (callId) {
-          send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: '{"ok":true}' } });
-        }
-        // 单轮防重入：若因调用 tool 暂停了发声，补发一次 response.create 继续说话
-        if (!S.turnHasAudio && !S.turnToolUsed) {
-          S.turnToolUsed = true;
-          send({ type: 'response.create' });
-        }
+      handleFunctionCallItem(e.item || e, e);
+      // 若当前 response 仍在进行中，等 response.done 再补发 response.create，避免被服务端 already active 拒掉吞回复
+      if (!S.responseActive && S.turnNeedsReply && !S.turnHasAudio && !S.turnReplyTriggered) {
+        S.turnReplyTriggered = true;
+        S.turnToolUsed = true;
+        S.turnNeedsReply = false;
+        send({ type: 'response.create' });
       }
       return;
     }
     // Lumi 字幕：以前只在整段 done 才出，真机上要等它说完才看到；改为边说边出（独立草稿，不和用户转写混在一起）
     if (type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
       if (S.dropLumi) return;
-      S.turnHasAudio = true;
+      if (!S.audioStartedAt) S.audioStartedAt = Date.now();
+      S.turnHasAudio = true; S.turnNeedsReply = false;
       S.lumiDraft = (S.lumiDraft || '') + (e.delta || '');
       hook('onLumiDraft', S.lumiDraft);
       return;
@@ -511,10 +533,32 @@
       if (said2) { S.lastLumiText = said2; hook('onCaption', 'lumi', said2); }
       return;
     }
-    if (type === 'response.output_audio.done' || type === 'response.audio.done') { S.speaking = false; micGate(false); return; }
+    if (type === 'response.output_audio.done' || type === 'response.audio.done') { S.speaking = false; S.audioStartedAt = 0; setTimeout(function () { if (!S.speaking) micGate(false); }, 250); return; }
     if (type === 'response.done') {
+      S.responseActive = false;
+      var outItems = (e.response && Array.isArray(e.response.output)) ? e.response.output : [];
+      for (var oi = 0; oi < outItems.length; oi++) {
+        if (outItems[oi] && outItems[oi].type === 'function_call') {
+          handleFunctionCallItem(outItems[oi], e);
+        }
+      }
+      // 关键修复：本轮仅调用了 set_lumi_mood 且尚未产生音频时，在 response.done 后立刻补发一次 response.create 让模型开口说话（单轮防重入）
+      if (S.turnNeedsReply && !S.turnHasAudio && !S.turnReplyTriggered && !S.dropLumi) {
+        S.turnReplyTriggered = true;
+        S.turnToolUsed = true;
+        S.turnNeedsReply = false;
+        S.speaking = false;
+        S.audioStartedAt = 0;
+        send({ type: 'response.create' });
+        hook('onStatus', 'Lumi 在想…', 'thinking');
+        return;
+      }
       S.speaking = false;
-      setTimeout(function () { micGate(false); }, 250); micGate(false); hook('onStatus', '可以开始说了。', 'live'); return; }
+      S.audioStartedAt = 0;
+      setTimeout(function () { if (!S.speaking) micGate(false); }, 250);
+      hook('onStatus', '可以开始说了。', 'live');
+      return;
+    }
     if (type === 'error') {
       var msg = (e.error && e.error.message) || '';
       var code = (e.error && e.error.code) || '';
@@ -582,10 +626,11 @@
       });
     }).catch(function () {});
     hook('onStatus', '连接断了一下，正在接回（第 ' + S.reconnects + '/3 次）…', 'connecting');
-    setTimeout(function () { start({ audioEl: S.audioEl }).catch(function () {}); }, Math.min(4000, 400 * Math.pow(2, S.reconnects - 1)));
+    setTimeout(function () { start({ audioEl: S.audioEl, isReconnect: true }).catch(function () {}); }, Math.min(3000, 150 * Math.pow(2, S.reconnects - 1)));
   }
 
   function teardown(keepAudio) {
+    if (S.connectWatchdog) { clearTimeout(S.connectWatchdog); S.connectWatchdog = null; }
     nativeAudio('stop');
     stopRenew();
     try { if (S.dc) S.dc.close(); } catch (e) {}
@@ -596,7 +641,8 @@
       try { BARGE.ctx.close().catch(function () {}); } catch (e) {}
       BARGE.ctx = null;
     }
-    S.speaking = false; S.dropLumi = false; S.lumiDraft = '';
+    S.speaking = false; S.responseActive = false; S.audioStartedAt = 0; S.dropLumi = false; S.lumiDraft = '';
+    S.turnNeedsReply = false; S.turnReplyTriggered = false;
     try { if (S.audioEl) S.audioEl.muted = false; } catch (e) {}
     try { if (S.mic) S.mic.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
     try { if (S.remoteStream) S.remoteStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
@@ -623,7 +669,7 @@
       e0.detail = 'config.SUPABASE_URL 为空';
       throw e0;
     }
-    S.starting = true; S.closing = false; S.reconnects = 0; NET.last = '';
+    S.starting = true; S.closing = false; if (!opts.isReconnect) S.reconnects = 0; NET.last = '';
     var T0 = Date.now();
     S.timing = { t0: T0 };
     hook('onStatus', '正在打开麦克风…', 'connecting');
@@ -668,7 +714,8 @@
 
     var pc = new RTCPeerConnection({
       iceServers: [
-        { urls: ['stun:stun.qq.com:3478', 'stun:stun.miwifi.com:3478', 'stun:stun.chat.bilibili.com:3478'] }
+        { urls: ['stun:stun.qq.com:3478', 'stun:stun.miwifi.com:3478'] },
+        { urls: ['stun:stun.chat.bilibili.com:3478', 'stun:stun.l.google.com:19302'] }
       ],
       iceCandidatePoolSize: 2
     });
@@ -736,10 +783,19 @@
       markLive();
     } else {
       hook('onStatus', '已连上，正在建立音频通道…', 'connecting');
-      setTimeout(function () {
+      if (S.connectWatchdog) clearTimeout(S.connectWatchdog);
+      // ice=checking 且 dc 未打开超过 5.5 秒时自动触发快速重连，不再干等 19 秒
+      S.connectWatchdog = setTimeout(function () {
+        S.connectWatchdog = null;
         if (S.closing || S.connected || S.pc !== pc) return;
-        hook('onStatus', '音频通道建立较慢（ice=' + pc.iceConnectionState + '，dc=' + (S.dc ? S.dc.readyState : 'none') + '）', 'connecting');
-      }, 5000);
+        var dcState = S.dc ? S.dc.readyState : 'none';
+        var iceState = pc.iceConnectionState;
+        if (dcState !== 'open' && (iceState === 'checking' || iceState === 'new')) {
+          reconnect('音频通道建立较慢（ice=' + iceState + '，dc=' + dcState + '），正在快速重连…');
+          return;
+        }
+        hook('onStatus', '音频通道建立较慢（ice=' + iceState + '，dc=' + dcState + '）', 'connecting');
+      }, 5500);
     }
     return true;
   }
