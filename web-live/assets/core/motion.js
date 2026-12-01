@@ -222,10 +222,5 @@ window.LumiMotion = (function () {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-  window.addEventListener('load', function () {
-    try {
-      var v = document.getElementById('view');
-      if (v) window.LumiMotion.pageIn(v);
-    } catch (e) { }
-  });
+  /* 不再在 window.load 后自动 pageIn(#view)：页面首帧已绘制，load 时再置 opacity:0 + translateY(8px) 会导致全站切页闪一下 */
 })();

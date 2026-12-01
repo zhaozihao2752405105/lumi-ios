@@ -159,7 +159,7 @@
       if (pc.iceGatheringState === 'complete') return resolve();
       var done = false;
       var finish = function () { if (!done) { done = true; resolve(); } };
-      setTimeout(finish, 1800);
+      setTimeout(finish, 800);
       var publicSeen = 0;
       pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') finish(); });
       pc.addEventListener('icecandidate', function (e) {
@@ -167,7 +167,7 @@
         var c = String(e.candidate.candidate || '');
         if (/ typ (srflx|relay)/.test(c)) {
           publicSeen = publicSeen || Date.now();
-          setTimeout(finish, Math.max(0, 650 - (Date.now() - publicSeen)));
+          setTimeout(finish, Math.max(0, 150 - (Date.now() - publicSeen)));
         }
       });
     });
@@ -217,7 +217,7 @@
       session: {
         modalities: ['text', 'audio'],
         voice: 'Tina',
-        turn_detection: { type: 'server_vad', silence_duration_ms: 700 },
+        turn_detection: { type: 'server_vad', silence_duration_ms: 450, prefix_padding_ms: 250 },
         input_audio_transcription: { model: 'whisper-1' },
         instructions: instructionsText()
       }
@@ -315,11 +315,11 @@
       return;
     }
     var since = Date.now() - S.speakAt;
-    if (since < 500) { BARGE.echo = Math.max(BARGE.echo, v); return; }   // 开口前 0.5 秒只记回声基线
+    if (since < 350) { BARGE.echo = Math.max(BARGE.echo, v); return; }   // 开口前 0.35 秒记回声基线
     var thr = Math.max(0.045, BARGE.floor * 4, BARGE.echo * 2.5);
     BARGE.hot = v > thr ? BARGE.hot + 50 : Math.max(0, BARGE.hot - 25);
     BARGE.last = { v: Math.round(v * 1000) / 1000, thr: Math.round(thr * 1000) / 1000, hot: BARGE.hot };
-    if (BARGE.hot >= 300) interrupt('voice');
+    if (BARGE.hot >= 250) interrupt('voice');
   }
   // 打断 Lumi：停掉这一轮回复、静音残余音频、开麦让服务端听用户说
   function interrupt(reason) {
@@ -539,8 +539,7 @@
 
     var pc = new RTCPeerConnection({
       iceServers: [
-        { urls: ['stun:stun.qq.com:3478', 'stun:stun.miwifi.com:3478'] },
-        { urls: ['stun:stun.chat.bilibili.com:3478', 'stun:stun.l.google.com:19302'] }
+        { urls: ['stun:stun.qq.com:3478', 'stun:stun.miwifi.com:3478', 'stun:stun.chat.bilibili.com:3478'] }
       ],
       iceCandidatePoolSize: 2
     });
