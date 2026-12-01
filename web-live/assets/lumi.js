@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf34';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf35';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf34';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf35';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -443,7 +443,8 @@
     if (state === 'idle') callState = 'idle';
     paintTalk();
     if (text) setDraft(state === 'listening' ? '' : text);
-    if (state === 'connecting' || state === 'live' || state === 'listening' || state === 'speaking') {
+    // 只在 connecting 阶段做一次保活（麦克风授权弹窗后恢复），绝不在 listening/speaking/live 同步回调里调 ensurePlaying() 误杀刚启动的动作切换
+    if (state === 'connecting') {
       try { if (window.LumiAvatar && LumiAvatar.ensurePlaying) LumiAvatar.ensurePlaying(); } catch (e) {}
     }
   }

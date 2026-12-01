@@ -471,9 +471,6 @@
   function ensurePlaying() {
     if (!isStageVisible()) return false;
     if (!renderer) setupRenderer();
-    if (pending && pending.video && pending.video.paused && pending.video.readyState < 2 && !blobFetchPending.has(pending.name)) {
-      cancelPending();
-    }
     var target = emotionState || baseState || 'idle';
     if (!active) {
       if (!pending) switchTo(target, { duration: 200 });
@@ -947,7 +944,7 @@
     var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
     var vw = v ? (v.videoWidth || 0) : 0;
     var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v89 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+    hudEl.textContent = 'v90 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();
