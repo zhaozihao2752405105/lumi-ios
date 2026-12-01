@@ -25,9 +25,9 @@
   var S = {
     pc: null, dc: null, mic: null, remoteStream: null, sender: null, lease: null,
     connected: false, starting: false, sessionReady: false, updateSent: false,
-    reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null, connectWatchdog: null,
+    reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null, connectWatchdog: null, speakWatchdog: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
-    lumiDraft: '', lastLumiText: '', speaking: false, speakAt: 0, audioStartedAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {},
+    lumiDraft: '', lastLumiText: '', speaking: false, speakAt: 0, audioStartedAt: 0, audioEndedAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {},
     turnId: 0, responseActive: false, turnToolUsed: false, turnHasAudio: false, turnNeedsReply: false, turnReplyTriggered: false, handledCalls: {}
   };
   var NET = { mode: 'fetch', last: '' };
@@ -220,7 +220,7 @@
       session: {
         modalities: ['text', 'audio'],
         voice: 'Tina',
-        turn_detection: { type: 'server_vad', threshold: 0.76, silence_duration_ms: 550, prefix_padding_ms: 300 },
+        turn_detection: { type: 'server_vad', threshold: 0.58, silence_duration_ms: 550, prefix_padding_ms: 300 },
         input_audio_transcription: { model: 'whisper-1' },
         instructions: instructionsText() + ' When the conversation clearly calls for an emotion, call set_lumi_mood once per turn before or with your spoken reply, and never say any mood tag aloud.',
         tools: [{
@@ -289,6 +289,78 @@
       if (raw && typeof raw.text === 'function') { raw.text().then(parse).catch(function () {}); return; }
       if (typeof raw === 'string') parse(raw);
     };
+  }
+
+  // 全局复用同一个已手势解锁的远端 <audio> 元素，避免异步重连后失去 iOS 自动播放权限导致静音
+  var GLOBAL_AUDIO = null;
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  function ensureAudioEl(preferred) {
+    if (preferred && preferred.nodeName === 'AUDIO') GLOBAL_AUDIO = preferred;
+    if (!GLOBAL_AUDIO) {
+      GLOBAL_AUDIO = document.getElementById('remoteAudio') || document.createElement('audio');
+      if (!GLOBAL_AUDIO.parentNode) {
+        GLOBAL_AUDIO.id = 'lumiRemoteAudio';
+        GLOBAL_AUDIO.style.display = 'none';
+        document.body.appendChild(GLOBAL_AUDIO);
+      }
+    }
+    GLOBAL_AUDIO.autoplay = true;
+    GLOBAL_AUDIO.playsInline = true;
+    GLOBAL_AUDIO.setAttribute('autoplay', '');
+    GLOBAL_AUDIO.setAttribute('playsinline', '');
+    GLOBAL_AUDIO.setAttribute('webkit-playsinline', '');
+    S.audioEl = GLOBAL_AUDIO;
+    return GLOBAL_AUDIO;
+  }
+  function primeRemoteAudio(preferred) {
+    var a = ensureAudioEl(preferred);
+    if (!a || a._lumiUnlocked) return a;
+    try {
+      if (!a.srcObject) {
+        a.muted = true;
+        a.src = SILENT_WAV;
+        var p = a.play();
+        if (p && p.then) {
+          p.then(function () {
+            a._lumiUnlocked = true;
+            if (!a.srcObject) {
+              try { a.pause(); a.removeAttribute('src'); } catch (e0) {}
+            }
+            a.muted = false;
+          }).catch(function () { a.muted = false; });
+        } else {
+          a._lumiUnlocked = true;
+          a.muted = false;
+        }
+      } else {
+        a._lumiUnlocked = true;
+        a.muted = false;
+      }
+    } catch (e) {}
+    return a;
+  }
+
+  function clearSpeakWatchdog() {
+    if (S.speakWatchdog) { clearTimeout(S.speakWatchdog); S.speakWatchdog = null; }
+  }
+  function finishSpeakingTurn() {
+    clearSpeakWatchdog();
+    var wasSpeaking = S.speaking;
+    S.speaking = false;
+    S.responseActive = false;
+    S.audioStartedAt = 0;
+    S.audioEndedAt = Date.now();
+    S.turnNeedsReply = false;
+    setTimeout(function () { if (!S.speaking) micGate(false); }, 250);
+    if (wasSpeaking || S.connected) hook('onStatus', '可以开始说了。', 'live');
+  }
+  function armSpeakWatchdog(ms) {
+    clearSpeakWatchdog();
+    S.speakWatchdog = setTimeout(function () {
+      S.speakWatchdog = null;
+      if (S.closing || !S.connected) return;
+      if (S.speaking || S.responseActive) finishSpeakingTurn();
+    }, ms);
   }
 
   // 半双工防回声：Lumi 出声时先把自己的上行麦克风闭掉，说完再开
@@ -378,9 +450,11 @@
   // 打断 Lumi：停掉这一轮回复、静音残余音频、开麦让服务端听用户说
   function interrupt(reason) {
     if (!S.speaking) return false;
+    clearSpeakWatchdog();
     S.speaking = false;
     S.responseActive = false;
     S.audioStartedAt = 0;
+    S.audioEndedAt = Date.now();
     S.dropLumi = true;
     S.cancelAt = Date.now();
     S.turnId += 1;
@@ -414,25 +488,27 @@
     return true;
   }
 
-  // 防外放回声串麦：Lumi 正在说或刚开口 800ms 内，若用户转写极短且与 Lumi 刚说出的前几个字高度重合，判为回声过滤
+  // 防外放回声串麦：仅在 Lumi 正在真实出声或刚停声 600ms 内过滤与当前播报高度重合的短串麦，非 speaking 期间绝不误吞用户正常说话
   function normEcho(s) {
     return String(s || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
   }
   function isLikelyEcho(userText) {
     var u = normEcho(userText);
     if (!u) return true;
-    var sinceSpeak = S.speakAt ? (Date.now() - S.speakAt) : 99999;
-    var lumiNow = normEcho((S.lumiDraft || '') + ' ' + (S.lastLumiText || ''));
+    var activelySpeaking = !!(S.speaking && S.turnHasAudio && S.audioStartedAt > 0);
+    var sinceAudioEnd = S.audioEndedAt ? (Date.now() - S.audioEndedAt) : 99999;
+    if (!activelySpeaking && sinceAudioEnd > 600) return false;
+    var lumiNow = normEcho(activelySpeaking ? (S.lumiDraft || '') : ((S.lumiDraft || '') + ' ' + (S.lastLumiText || '')));
     if (!lumiNow) return false;
     var lumiHead = lumiNow.slice(0, 28);
-    // 刚开口 800ms 内的短串麦，或 Lumi 说话期间短句与 Lumi 开头/内容高度重合
-    if (u.length <= 16 && (S.speaking || sinceSpeak < 1400)) {
+    if (u.length <= 14) {
       if (lumiNow.indexOf(u) >= 0) return true;
       var hit = 0;
       for (var i = 0; i < u.length; i++) { if (lumiHead.indexOf(u.charAt(i)) >= 0) hit++; }
-      if (hit / u.length >= 0.72) return true;
+      if (hit / u.length >= 0.78) return true;
     }
-    if (sinceSpeak >= 0 && sinceSpeak <= 800 && u.length <= 6 && S.speaking) return true;
+    var sinceStart = S.audioStartedAt ? (Date.now() - S.audioStartedAt) : 99999;
+    if (activelySpeaking && sinceStart >= 0 && sinceStart <= 600 && u.length <= 5) return true;
     return false;
   }
   // 激活 iOS 原生 AVAudioSession(.playAndRecord, .voiceChat) 芯片级硬件回声消除
@@ -496,6 +572,7 @@
       S.responseActive = true; S.speaking = true; S.speakAt = Date.now(); S.audioStartedAt = 0; S.dropLumi = false; S.lumiDraft = '';
       try { if (S.audioEl) S.audioEl.muted = false; } catch (e1) {}
       micGate(true);
+      armSpeakWatchdog(8500);
       hook('onStatus', BARGE.auto && BARGE.an ? 'Lumi 在说…（直接开口或轻点这里可以打断）' : 'Lumi 在说…（轻点这里可以打断）', 'speaking');
       return;
     }
@@ -503,6 +580,7 @@
       if (!S.dropLumi) {
         if (!S.audioStartedAt) S.audioStartedAt = Date.now();
         S.turnHasAudio = true; S.turnNeedsReply = false; micGate(true);
+        armSpeakWatchdog(4500);
       }
       return;
     }
@@ -522,6 +600,7 @@
       if (S.dropLumi) return;
       if (!S.audioStartedAt) S.audioStartedAt = Date.now();
       S.turnHasAudio = true; S.turnNeedsReply = false;
+      armSpeakWatchdog(4500);
       S.lumiDraft = (S.lumiDraft || '') + (e.delta || '');
       hook('onLumiDraft', S.lumiDraft);
       return;
@@ -533,7 +612,16 @@
       if (said2) { S.lastLumiText = said2; hook('onCaption', 'lumi', said2); }
       return;
     }
-    if (type === 'response.output_audio.done' || type === 'response.audio.done') { S.speaking = false; S.audioStartedAt = 0; setTimeout(function () { if (!S.speaking) micGate(false); }, 250); return; }
+    if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared' ||
+        type === 'response.output_audio.done' || type === 'response.audio.done') {
+      if (!S.responseActive) {
+        finishSpeakingTurn();
+      } else {
+        // 音频已播完但 response.done 尚未到：1.2s 内若未收到 response.done 自动回落「可以开始说了。」
+        armSpeakWatchdog(1200);
+      }
+      return;
+    }
     if (type === 'response.done') {
       S.responseActive = false;
       var outItems = (e.response && Array.isArray(e.response.output)) ? e.response.output : [];
@@ -544,6 +632,7 @@
       }
       // 关键修复：本轮仅调用了 set_lumi_mood 且尚未产生音频时，在 response.done 后立刻补发一次 response.create 让模型开口说话（单轮防重入）
       if (S.turnNeedsReply && !S.turnHasAudio && !S.turnReplyTriggered && !S.dropLumi) {
+        clearSpeakWatchdog();
         S.turnReplyTriggered = true;
         S.turnToolUsed = true;
         S.turnNeedsReply = false;
@@ -553,10 +642,7 @@
         hook('onStatus', 'Lumi 在想…', 'thinking');
         return;
       }
-      S.speaking = false;
-      S.audioStartedAt = 0;
-      setTimeout(function () { if (!S.speaking) micGate(false); }, 250);
-      hook('onStatus', '可以开始说了。', 'live');
+      finishSpeakingTurn();
       return;
     }
     if (type === 'error') {
@@ -617,7 +703,8 @@
     S.reconnects += 1;
     var lease = S.lease;
     stopRenew();
-    teardown(false);
+    // 重连时保留已解锁的全局 <audio> 与存活的本地麦克风轨，避免失去 iOS 手势权限或音轨变 ended
+    teardown(true, true);
     token().then(function (jwt) {
       return netFetch(endpoint() + '?action=abort', {
         method: 'POST',
@@ -629,25 +716,31 @@
     setTimeout(function () { start({ audioEl: S.audioEl, isReconnect: true }).catch(function () {}); }, Math.min(3000, 150 * Math.pow(2, S.reconnects - 1)));
   }
 
-  function teardown(keepAudio) {
+  function teardown(keepAudio, keepMic) {
     if (S.connectWatchdog) { clearTimeout(S.connectWatchdog); S.connectWatchdog = null; }
-    nativeAudio('stop');
+    clearSpeakWatchdog();
+    if (!keepMic) nativeAudio('stop');
     stopRenew();
     try { if (S.dc) S.dc.close(); } catch (e) {}
     try { if (S.pc) S.pc.close(); } catch (e) {}
     MUTED = false;
     bargeDetach();
-    if (BARGE.ctx) {
+    if (!keepMic && BARGE.ctx) {
       try { BARGE.ctx.close().catch(function () {}); } catch (e) {}
       BARGE.ctx = null;
     }
     S.speaking = false; S.responseActive = false; S.audioStartedAt = 0; S.dropLumi = false; S.lumiDraft = '';
     S.turnNeedsReply = false; S.turnReplyTriggered = false;
     try { if (S.audioEl) S.audioEl.muted = false; } catch (e) {}
-    try { if (S.mic) S.mic.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+    if (!keepMic) {
+      try { if (S.mic) S.mic.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+      S.mic = null;
+    } else if (S.mic) {
+      try { S.mic.getAudioTracks().forEach(function (tr) { if (tr.readyState === 'live') tr.enabled = true; }); } catch (e) {}
+    }
     try { if (S.remoteStream) S.remoteStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
     try { if (S.audioEl && !keepAudio) S.audioEl.srcObject = null; } catch (e) {}
-    S.pc = null; S.dc = null; S.mic = null; S.remoteStream = null; S.sender = null;
+    S.pc = null; S.dc = null; S.remoteStream = null; S.sender = null;
     S.connected = false; S.starting = false; S.sessionReady = false; S.updateSent = false;
   }
   window.addEventListener('pagehide', function () {
@@ -659,7 +752,7 @@
 
   async function start(opts) {
     opts = opts || {};
-    if (opts.audioEl) S.audioEl = opts.audioEl;
+    primeRemoteAudio(opts.audioEl);
     if (opts.instructions) S.hooks.instructions = opts.instructions;
     ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onMood', 'onBargeIn', 'onMicReady', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
@@ -672,7 +765,7 @@
     S.starting = true; S.closing = false; if (!opts.isReconnect) S.reconnects = 0; NET.last = '';
     var T0 = Date.now();
     S.timing = { t0: T0 };
-    hook('onStatus', '正在打开麦克风…', 'connecting');
+    hook('onStatus', opts.isReconnect ? '正在重新连语音服务器…' : '正在打开麦克风…', 'connecting');
     var gum = getGum();
     if (!gum) {
       S.starting = false;
@@ -684,12 +777,25 @@
     nativeAudio('start');
     var tTok = Date.now(), tMic = Date.now();
     var jwtP = token().then(function (v) { S.timing.tokenMs = Date.now() - tTok; return v; });
-    var micP = Promise.race([
-      gum({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-      }),
-      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 10000); })
-    ]).then(function (m) { S.timing.micMs = Date.now() - tMic; return m; });
+    // 重连时若现有麦克风轨仍存活（readyState === 'live'），直接复用不再 stop()/重采
+    var existingTrack = S.mic && S.mic.getAudioTracks && S.mic.getAudioTracks()[0];
+    var micP;
+    if (existingTrack && existingTrack.readyState === 'live') {
+      existingTrack.enabled = true;
+      S.timing.micMs = 0;
+      micP = Promise.resolve(S.mic);
+    } else {
+      if (S.mic) {
+        try { S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (eOld) {}
+        S.mic = null;
+      }
+      micP = Promise.race([
+        gum({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+        }),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic_timeout')); }, 10000); })
+      ]).then(function (m) { S.timing.micMs = Date.now() - tMic; return m; });
+    }
     micP.catch(function () {});
     var jwt, mic;
     try {
@@ -698,7 +804,7 @@
       mic = pair[1];
     } catch (err) {
       S.starting = false;
-      try { if (mic && mic.getTracks) mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+      try { if (mic && mic !== S.mic && mic.getTracks) mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
       var wrapped = err instanceof Error ? err : new Error('mic_failed');
       if (!/^mic_timeout$/.test(wrapped.message)) {
         wrapped.detail = micErrText(err);
@@ -707,6 +813,14 @@
       }
       throw wrapped;
     }
+    // 向新 pc 添加音轨前再次校验 readyState === 'live' 且 enabled === true；若意外 ended 则重新采集
+    var micTrack = mic && mic.getAudioTracks && mic.getAudioTracks()[0];
+    if (!micTrack || micTrack.readyState !== 'live') {
+      try { if (mic && mic.getTracks) mic.getTracks().forEach(function (t) { t.stop(); }); } catch (eRe) {}
+      mic = await gum({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      micTrack = mic && mic.getAudioTracks && mic.getAudioTracks()[0];
+    }
+    if (micTrack) micTrack.enabled = true;
     S.mic = mic;
     bargeAttach(mic);
     hook('onMicReady', mic);
@@ -726,16 +840,18 @@
       if (ev.track.kind !== 'audio') return;
       remoteStream.addTrack(ev.track);
       try { if (typeof S.hooks.onStream === 'function') S.hooks.onStream(remoteStream); } catch (e2) {}
-      if (S.audioEl) {
-        S.audioEl.srcObject = remoteStream;
-        S.audioEl.play().catch(function () {
+      var audioEl = ensureAudioEl(S.audioEl);
+      if (audioEl) {
+        audioEl.muted = false;
+        audioEl.srcObject = remoteStream;
+        audioEl.play().catch(function () {
           hook('onError', { code: 'autoplay', message: '点一下页面就能听到声音' }, 'audio');
         });
       }
     };
     pc.ondatachannel = function (ev) { bindChannel(ev.channel); };
     bindChannel(pc.createDataChannel('oai-events'));
-    var tx = pc.addTransceiver(mic.getAudioTracks()[0], { direction: 'sendrecv' });
+    var tx = pc.addTransceiver(micTrack || mic.getAudioTracks()[0], { direction: 'sendrecv' });
     S.sender = tx.sender;
     pc.oniceconnectionstatechange = function () {
       if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
@@ -784,18 +900,18 @@
     } else {
       hook('onStatus', '已连上，正在建立音频通道…', 'connecting');
       if (S.connectWatchdog) clearTimeout(S.connectWatchdog);
-      // ice=checking 且 dc 未打开超过 5.5 秒时自动触发快速重连，不再干等 19 秒
+      // 放宽至 11.5 秒再触发自动重连，避免把正在完成的跨国 ICE 握手半路掐断
       S.connectWatchdog = setTimeout(function () {
         S.connectWatchdog = null;
         if (S.closing || S.connected || S.pc !== pc) return;
         var dcState = S.dc ? S.dc.readyState : 'none';
         var iceState = pc.iceConnectionState;
         if (dcState !== 'open' && (iceState === 'checking' || iceState === 'new')) {
-          reconnect('音频通道建立较慢（ice=' + iceState + '，dc=' + dcState + '），正在快速重连…');
+          reconnect('音频通道建立超时（ice=' + iceState + '，dc=' + dcState + '），正在重连…');
           return;
         }
         hook('onStatus', '音频通道建立较慢（ice=' + iceState + '，dc=' + dcState + '）', 'connecting');
-      }, 5500);
+      }, 11500);
     }
     return true;
   }
@@ -825,6 +941,7 @@
     micErrText: micErrText,
     start: start,
     stop: stop,
+    primeRemoteAudio: primeRemoteAudio,
     running: function () { return !!(S.pc && (S.starting || S.connected)); },
     connected: function () { return !!S.connected; },
     state: function () {

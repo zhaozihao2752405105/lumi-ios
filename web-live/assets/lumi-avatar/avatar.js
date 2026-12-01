@@ -917,11 +917,7 @@
   window.addEventListener('pageshow', function (ev) {
     if (ev && ev.persisted) { parked = false; setupObservers(); if (isStageVisible()) ensurePlaying(); }
   });
-  // 临时真机诊断 HUD（画面左上角极小状态字，截图一秒定位视频/解码/WebGL 状态）
-  var hudEl = document.createElement('div');
-  hudEl.id = 'lumiAvatarHud';
-  hudEl.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9;pointer-events:none;font:10px/1.3 ui-monospace,Menlo,monospace;color:#eef3ff;background:rgba(16,20,34,.62);padding:2px 6px;border-radius:6px;max-width:calc(100% - 8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-  stage.appendChild(hudEl);
+  // 底层循环态看门狗与帧率统计（已移除临时诊断条）
   setInterval(function () {
     var now = performance.now();
     if (now - fpsWindowAt >= 1000) {
@@ -930,7 +926,6 @@
       fpsWindowAt = now;
     }
     if (!isStageVisible()) return;
-    // 看门狗：底层循环态绝不允许停在 p:1 结尾
     if (active && !pending && !crossfade && SEAMLESS_LOOP[active.dataset.clip]) {
       var adur = active.duration;
       if (active.ended || (active.paused && !active._intentionalPause)) {
@@ -940,14 +935,6 @@
         safePlay(active);
       }
     }
-    var v = active || (pending && pending.video) || slots[0];
-    var st = emotionState || stage.dataset.action || '-';
-    var rs = v ? v.readyState : -1;
-    var ps = v ? (v.paused ? 1 : 0) : -1;
-    var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
-    var vw = v ? (v.videoWidth || 0) : 0;
-    var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v85 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();

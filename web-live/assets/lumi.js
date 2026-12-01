@@ -207,7 +207,7 @@
     if (who !== 'me') {
       var av = document.createElement('img');
       av.className = 'av';
-      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf30';
+      av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf31';
       av.alt = '';
       wrap.appendChild(av);
     }
@@ -225,7 +225,7 @@
     if (node.querySelector(':scope > .av')) return;
     var av = document.createElement('img');
     av.className = 'av';
-    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf30';
+    av.src = 'assets/lumi-avatar/lumi-face.jpg?v=20261201perf31';
     av.alt = '';
     node.insertBefore(av, node.firstChild);
   }
@@ -562,11 +562,13 @@
     });
     if (talk) talk.addEventListener('click', function () {
       try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      try { if (window.LumiVoice && LumiVoice.primeRemoteAudio) LumiVoice.primeRemoteAudio(el('remoteAudio')); } catch (e) {}
       try { if (window.LumiAvatar && LumiAvatar.unlock) LumiAvatar.unlock(); } catch (e) {}
       toggleCall();
     });
     if (mic) mic.addEventListener('click', function () {
       try { if (window.Voice && Voice.primeAudio) Voice.primeAudio(); } catch (e) {}
+      try { if (window.LumiVoice && LumiVoice.primeRemoteAudio) LumiVoice.primeRemoteAudio(el('remoteAudio')); } catch (e) {}
       try { if (window.LumiAvatar && LumiAvatar.unlock) LumiAvatar.unlock(); } catch (e) {}
       toggleCall();
     });
