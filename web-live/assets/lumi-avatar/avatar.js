@@ -75,6 +75,11 @@
         var objUrl = URL.createObjectURL(blob);
         blobUrlCache.set(name, objUrl);
         blobFetchPending.delete(name);
+        if (name === 'idle' || name === (emotionState || baseState || 'idle')) {
+          if (stage.hasAttribute('data-stalled') || (!active && !pending && !crossfade)) {
+            setTimeout(function () { recoverFromStalled('blob:' + name); }, 0);
+          }
+        }
         return objUrl;
       })
       .catch(function () {
@@ -418,6 +423,7 @@
 
     function onPlaying() {
       if (myToken !== switchToken || !pending || pending.token !== myToken) return;
+      stage.removeAttribute('data-stalled');
       if (!playStartedAt) playStartedAt = Date.now();
       if (next.requestVideoFrameCallback) {
         vfcId = next.requestVideoFrameCallback(function () {
@@ -539,10 +545,32 @@
       }
     }, 150);
   }
+  var lastStallRecoverAt = 0;
+  function recoverFromStalled() {
+    if (parked || document.hidden || !isStageVisible()) return false;
+    if (!renderer) setupRenderer();
+    if (!renderer) return false;
+    var isStalled = stage.hasAttribute('data-stalled');
+    var needsVideo = !active || active.paused || active.error || active.readyState < 2;
+    if (!isStalled && !needsVideo) return false;
+    if (pending || crossfade) return false;
+    var target = emotionState || baseState || 'idle';
+    stage.removeAttribute('data-stalled');
+    if (active && active.dataset.clip === target && !active.error && active.readyState >= 2) {
+      safePlay(active);
+      startRenderLoop();
+    } else {
+      switchTo(target, { duration: 200 });
+      startRenderLoop();
+    }
+    if (baseState === 'idle' && !emotionState && !ambientTimer) scheduleAmbientIdle();
+    return true;
+  }
   function ensurePlaying() {
     if (!isStageVisible()) return false;
     if (!renderer) setupRenderer();
     var target = emotionState || baseState || 'idle';
+    if (stage.hasAttribute('data-stalled')) stage.removeAttribute('data-stalled');
     if (!active) {
       if (!pending) switchTo(target, { duration: 200 });
       startRenderLoop();
@@ -625,6 +653,16 @@
       emotionStartAt = 0;
     }
 
+    // 若之前因 01_idle 尚未预取完掉入 data-stalled 静态兜底，下一次状态更新立即清除并起播真实视频
+    if (stage.hasAttribute('data-stalled') && isStageVisible()) {
+      stage.removeAttribute('data-stalled');
+      if (!active && !pending && !crossfade) {
+        switchTo(emotionState || nextBase, { duration: opts.duration || 220 });
+        if (nextBase === 'idle' && !emotionState) scheduleAmbientIdle();
+        return;
+      }
+    }
+
     // 情绪起播前 2.0s 内，禁止被 speaking / idle 抢占（仅更新 baseState 记住回落目标）
     if (emotionState && !opts.force) {
       var age = Date.now() - emotionStartAt;
@@ -672,13 +710,19 @@
       keywordMoodSetInTurn = true;
     }
 
-    // 若与当前正在播放的情绪完全相同，忽略不从头重播（防鬼畜）
-    if (emotionState === m) return false;
+    // 若与当前正在播放的情绪完全相同，忽略不从头重播（防鬼畜）；但若正卡在静态兜底则立刻恢复播放
+    if (emotionState === m) {
+      if (stage.hasAttribute('data-stalled') || (!active && !pending && !crossfade && isStageVisible())) {
+        recoverFromStalled();
+      }
+      return false;
+    }
 
     // P1 立即响应（无冷却）：直接叠化切到新情绪
     clearEmotionTimers();
     clearAmbientTimer();
     if (idleDelayTimer) { clearTimeout(idleDelayTimer); idleDelayTimer = 0; }
+    if (stage.hasAttribute('data-stalled')) stage.removeAttribute('data-stalled');
     emotionState = m;
     emotionSource = source;
     emotionStartAt = Date.now();
@@ -998,6 +1042,7 @@
     document.addEventListener(ev, function () {
       if (!unlocked) unlock();
       else if (active && active.paused && !document.hidden) safePlay(active);
+      else if ((!active || stage.hasAttribute('data-stalled')) && !pending && !crossfade && isStageVisible()) recoverFromStalled();
     }, { capture: true, passive: true });
   });
 
@@ -1098,10 +1143,11 @@
   window.addEventListener('pageshow', function (ev) {
     if (ev && ev.persisted) { parked = false; setupObservers(); if (isStageVisible()) ensurePlaying(); }
   });
-  // 临时真机诊断 HUD（画面左上角极小状态字，截图一秒定位视频/解码/WebGL 状态）
+  // iOS WKWebView 60fps WebGL 保活心跳节点：不可见 1px×1px（严禁删除或改为 display:none/visibility:hidden/opacity:0，避免画布冻结）
   var hudEl = document.createElement('div');
   hudEl.id = 'lumiAvatarHud';
-  hudEl.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9;pointer-events:none;font:10px/1.3 ui-monospace,Menlo,monospace;color:#eef3ff;background:rgba(16,20,34,.62);padding:2px 6px;border-radius:6px;max-width:calc(100% - 8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  hudEl.setAttribute('aria-hidden', 'true');
+  hudEl.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;overflow:hidden;font-size:1px;line-height:1;white-space:nowrap;z-index:1';
   stage.appendChild(hudEl);
   setInterval(function () {
     var now = performance.now();
@@ -1111,6 +1157,17 @@
       fpsWindowAt = now;
     }
     if (!isStageVisible()) return;
+    // 首开/热更若曾掉入 data-stalled 静态兜底，01_idle 或目标片段 Blob 就绪后自动退出静态状态并起播
+    if ((!active || stage.hasAttribute('data-stalled')) && !pending && !crossfade) {
+      var want = emotionState || baseState || 'idle';
+      if (blobUrlCache.has(want) && (now - lastStallRecoverAt >= 1200)) {
+        lastStallRecoverAt = now;
+        recoverFromStalled();
+      } else if (!blobUrlCache.has(want) && !blobFetchPending.has(want) && (now - lastStallRecoverAt >= 2000)) {
+        lastStallRecoverAt = now;
+        getClipUrl(want).catch(function () {});
+      }
+    }
     // 看门狗：底层循环态绝不允许停在 p:1 结尾
     if (active && !pending && !crossfade && SEAMLESS_LOOP[active.dataset.clip]) {
       var adur = active.duration;
@@ -1128,7 +1185,7 @@
     var ct = v ? (Math.round((v.currentTime || 0) * 10) / 10).toFixed(1) : '0.0';
     var vw = v ? (v.videoWidth || 0) : 0;
     var vh = v ? (v.videoHeight || 0) : 0;
-    hudEl.textContent = 'v92 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
+    hudEl.textContent = 'v93 ' + st + ' rs:' + rs + ' p:' + ps + ' ct:' + ct + ' fps:' + matteFps + ' ' + vw + 'x' + vh + ' e:' + lastErr;
   }, 300);
 
   setupObservers();
