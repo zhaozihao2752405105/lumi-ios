@@ -19,7 +19,7 @@
   function body() { return document.getElementById('mbBody'); }
 
   function rowWord(w) {
-    return '<a class="mb-row" href="word-mistakes.html?v=20261201perf25">' +
+    return '<a class="mb-row" href="word-mistakes.html?v=20261201perf26">' +
       '<b>' + esc(w.word || w.headword || '—') + '</b>' +
       '<small>' + esc(w.meaning || w.meaning_zh || '') + '</small>' +
       '<em>写错 ' + esc(w.mistake_count || w.times || 1) + ' 次</em></a>';
@@ -27,7 +27,7 @@
 
   function rowQuiz(m) {
     var q = String(m.question || '').slice(0, 42);
-    return '<a class="mb-row" href="mistakes.html?v=20261201perf25">' +
+    return '<a class="mb-row" href="mistakes.html?v=20261201perf26">' +
       '<b>' + esc(q || '（题目）') + '</b>' +
       '<small>你的答案：' + esc(m.user_answer || '—') + ' · 正确：' + esc(m.correct_answer || '—') + '</small>' +
       '<em>' + (m.resolved ? '已掌握' : '待复习') + '</em></a>';
@@ -37,7 +37,7 @@
     if (!S.words.length) return '<div class="card"><p class="muted">还没有写错的词。学完一组后写错的词会自动进来。</p></div>';
     var h = '<section class="card mb-sec"><div class="rowline"><h2>词汇</h2><span class="muted small">共 ' + S.wordTotal + ' 个</span></div><div class="mb-list">';
     S.words.slice(0, 8).forEach(function (w) { h += rowWord(w); });
-    h += '</div><a class="btn ghost block mt8" href="word-mistakes.html?v=20261201perf25">查看全部词汇错词 ›</a></section>';
+    h += '</div><a class="btn ghost block mt8" href="word-mistakes.html?v=20261201perf26">查看全部词汇错词 ›</a></section>';
     return h;
   }
 
@@ -45,7 +45,7 @@
     if (!S.quiz.length) return '<div class="card"><p class="muted">还没有答错的题。</p></div>';
     var h = '<section class="card mb-sec"><div class="rowline"><h2>题目</h2><span class="muted small">共 ' + S.quizTotal + ' 道</span></div><div class="mb-list">';
     S.quiz.slice(0, 8).forEach(function (m) { h += rowQuiz(m); });
-    h += '</div><a class="btn ghost block mt8" href="mistakes.html?v=20261201perf25">去重做题目 ›</a></section>';
+    h += '</div><a class="btn ghost block mt8" href="mistakes.html?v=20261201perf26">去重做题目 ›</a></section>';
     return h;
   }
 

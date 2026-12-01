@@ -179,8 +179,75 @@
   // 朗读用文本；整条都是中文时返回空串（调用方决定退不退回原文）
   // 朗读用文本：中文回复用中文音色读，英文用英文音色（voice.js 按句按语言切）
   // 只丢三种东西：代码块、中文括注（解释注释）、链接
+  /* ---------- 流式情绪标签解析器（[mood:xxx] / 【mood：xxx】） ---------- */
+  var MOOD_HEAD_RE = /^\s*[\[【]\s*mood\s*[:：]\s*([a-z]+)\s*[\]】]\s*/i;
+  var MOOD_ANY_RE = /[\[【]\s*mood\s*[:：]\s*[a-z]+\s*[\]】]\s*/gi;
+  function stripMoodTags(s) {
+    return String(s == null ? '' : s).replace(MOOD_ANY_RE, '');
+  }
+  function createMoodParser(onMood) {
+    var state = 'head'; // head | pass
+    var buf = '';
+    function emitMood(m) {
+      if (typeof onMood === 'function') { try { onMood(String(m || '').toLowerCase()); } catch (e) {} }
+    }
+    return {
+      push: function (chunk) {
+        var s = String(chunk == null ? '' : chunk);
+        if (!s) return '';
+        if (state === 'pass') return stripMoodTags(s);
+        buf += s;
+        // 去掉前导空白检查首个有效字符：非 [ / 【 立刻零延迟直出
+        var trimmed = buf.replace(/^\s+/, '');
+        if (!trimmed) return '';
+        var ch0 = trimmed.charAt(0);
+        if (ch0 !== '[' && ch0 !== '【') {
+          state = 'pass';
+          var out0 = stripMoodTags(buf);
+          buf = '';
+          return out0;
+        }
+        // 已收齐闭合括号：尝试解析标签
+        var closeIdx = trimmed.search(/[\]】]/);
+        if (closeIdx >= 0) {
+          state = 'pass';
+          var m = MOOD_HEAD_RE.exec(buf);
+          var rest = buf;
+          buf = '';
+          if (m) {
+            emitMood(m[1]);
+            rest = rest.slice(m[0].length);
+          }
+          return stripMoodTags(rest);
+        }
+        // 超过 28 字符仍未闭合，说明不是情绪标签，立刻吐出不卡字幕
+        if (trimmed.length > 28) {
+          state = 'pass';
+          var out1 = stripMoodTags(buf);
+          buf = '';
+          return out1;
+        }
+        return '';
+      },
+      flush: function () {
+        if (state === 'pass' || !buf) { buf = ''; state = 'pass'; return ''; }
+        state = 'pass';
+        var m = MOOD_HEAD_RE.exec(buf);
+        var rest = buf;
+        buf = '';
+        if (m) {
+          emitMood(m[1]);
+          rest = rest.slice(m[0].length);
+        }
+        return stripMoodTags(rest);
+      },
+      reset: function () { state = 'head'; buf = ''; }
+    };
+  }
+  window.LumiMoodParser = { create: createMoodParser, strip: stripMoodTags };
+
   function speechText(text) {
-    var t = String(text == null ? '' : text);
+    var t = String(text == null ? '' : text).replace(/[\[【]\s*mood\s*[:：]\s*[a-z]+\s*[\]】]\s*/gi, '');
     t = t.replace(/```[\s\S]*?```/g, ' ');
     t = t.replace(/[（(][^（）()]*[）)]/g, function (m) { return /[\u4e00-\u9fff]/.test(m) ? ' ' : m; });
     t = t.replace(/https?:\/\/\S+/g, ' ');
@@ -411,6 +478,7 @@
 
   // 用户开口打断：停音频、停生成、立刻转回录音（不用再点麦克风）
   function bargeIn() {
+    try { if (window.LumiAvatar && LumiAvatar.onUserBargeIn) LumiAvatar.onUserBargeIn(); } catch (e) { }
     try { if (window.VoiceLoop) VoiceLoop.noteBargeDone(); } catch (e) { }
     try { window.Voice && Voice.stop && Voice.stop(); } catch (e) { }
     if (S.busy) { try { stop(); } catch (e) { } }
@@ -705,12 +773,13 @@
     return p;
   }
 
+  var MOOD_SYSTEM_PROMPT = '情绪协议：每轮回复最开头必须仅输出一个标签 [mood:none|shy|playful|happy|wink|pout|surprised|tsundere|angry]，根据对话真实语境与语气判断（绝不只看字面词，例如“我不开心”绝不要输出 happy），普通平淡陈述用 [mood:none]；标签后紧接正常回复内容，不要解释标签。';
   function buildContext(text) {
-    var out = [];
+    var out = [{ role: 'system', content: MOOD_SYSTEM_PROMPT }];
     var hist = (S.hist || []).filter(function (m) { return !m.stopped; }).slice(-10);
-    hist.forEach(function (m) { out.push({ role: m.role, content: String(m.content || '').slice(0, 1200) }); });
+    hist.forEach(function (m) { out.push({ role: m.role, content: stripMoodTags(m.content || '').slice(0, 1200) }); });
     out.push({ role: 'user', content: String(text).slice(0, 1200) });
-    return out.slice(-11);
+    return out.slice(-12);
   }
 
   function updateComposer() {
@@ -753,6 +822,16 @@
     S.markAborted = function () { aborted = true; };
     var acc = '';
     var done = false;
+    var myTurn = 0;
+    try {
+      if (window.LumiAvatar) {
+        myTurn = LumiAvatar.newTurn ? LumiAvatar.newTurn() : 0;
+        if (LumiAvatar.setBaseState) LumiAvatar.setBaseState('thinking');
+      }
+    } catch (e0) {}
+    var moodParser = createMoodParser(function (m) {
+      try { if (window.LumiAvatar && LumiAvatar.triggerMood) LumiAvatar.triggerMood(m, { source: 'ai', turnId: myTurn }); } catch (e1) {}
+    });
     // 语音提问 / 自动朗读：在生成开始时就建流式朗读句柄，边生成边按句合成。
     // 旧路径只在 onDone 整段朗读，首句要等整段生成完。
     var voiceAsk = !!S.voiceTurn;
@@ -811,16 +890,23 @@
         onDelta: function (d) {
           armIdle();
           if (aborted) return;
-          acc += d;
-          node.bubble.classList.remove('typing');
-          setBubbleText(node, acc);
+          var clean = moodParser.push(d);
+          if (clean) {
+            acc += clean;
+            node.bubble.classList.remove('typing');
+            setBubbleText(node, acc);
+          }
         },
         onDone: function (m) {
           if (aborted) return; // 用户已停止：不把这次结果当作正常完成
           done = true;
           if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+          var tail = moodParser.flush();
+          if (tail) acc += tail;
+          acc = stripMoodTags(acc);
           node.bubble.classList.remove('typing');
           if (!acc) setBubbleText(node, '（没有生成内容）');
+          else setBubbleText(node, acc);
           var bits = [];
           // 费用默认不打扰用户，只在 ?debug=1 时露出
           var dbg = /[?&]debug=1\b/.test(location.search);

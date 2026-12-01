@@ -19,23 +19,42 @@
     var vertex = shader(gl.VERTEX_SHADER,
       'attribute vec2 point; varying vec2 uv; void main(){gl_Position=vec4(point,0.,1.);uv=vec2(.5+.5*point.x,.5-.5*point.y);}'
     );
+    // 支持单视频直出（uMix=0）与双视频无闪烁 Alpha 叠化（0 < uMix < 1）
     var fragment = shader(gl.FRAGMENT_SHADER, [
       '#ifdef GL_FRAGMENT_PRECISION_HIGH',
       'precision highp float;',
       '#else',
       'precision mediump float;',
       '#endif',
-      'varying vec2 uv; uniform sampler2D frame; uniform float halfTexel; uniform float split;',
-      'void main(){',
-      '  vec3 color=texture2D(frame,vec2(uv.x,mix(halfTexel,split-halfTexel,uv.y))).rgb;',
-      '  float matte=texture2D(frame,vec2(uv.x,mix(split+halfTexel,1.-halfTexel,uv.y))).r;',
-      '  float blackLine=mix(split,1.,.04);',
-      '  float dark=min(texture2D(frame,vec2(.016,blackLine)).r,texture2D(frame,vec2(.984,blackLine)).r);',
-      '  float whiteLine=mix(split,1.,.742);',
-      '  float light=texture2D(frame,vec2(.50,whiteLine)).r;',
-      '  float span=split<.6 ? (1.-2.*dark-.018) : (light-dark-.020);',
-      '  float opacity=clamp((matte-dark-.010)/max(span,.80),0.,1.);',
-      '  gl_FragColor=vec4(color,opacity);',
+      'varying vec2 uv;',
+      'uniform sampler2D frameA;',
+      'uniform sampler2D frameB;',
+      'uniform float halfTexelA;',
+      'uniform float splitA;',
+      'uniform float halfTexelB;',
+      'uniform float splitB;',
+      'uniform float uMix;',
+      'vec4 sampleMatte(sampler2D tex, float ht, float sp) {',
+      '  vec3 color = texture2D(tex, vec2(uv.x, mix(ht, sp - ht, uv.y))).rgb;',
+      '  float matte = texture2D(tex, vec2(uv.x, mix(sp + ht, 1. - ht, uv.y))).r;',
+      '  float blackLine = mix(sp, 1., .04);',
+      '  float dark = min(texture2D(tex, vec2(.016, blackLine)).r, texture2D(tex, vec2(.984, blackLine)).r);',
+      '  float whiteLine = mix(sp, 1., .742);',
+      '  float light = texture2D(tex, vec2(.50, whiteLine)).r;',
+      '  float span = sp < .6 ? (1. - 2. * dark - .018) : (light - dark - .020);',
+      '  float opacity = clamp((matte - dark - .010) / max(span, .80), 0., 1.);',
+      '  return vec4(color, opacity);',
+      '}',
+      'void main() {',
+      '  vec4 a = sampleMatte(frameA, halfTexelA, splitA);',
+      '  if (uMix <= 0.001) { gl_FragColor = a; return; }',
+      '  vec4 b = sampleMatte(frameB, halfTexelB, splitB);',
+      '  if (uMix >= 0.999) { gl_FragColor = b; return; }',
+      '  float wA = a.a * (1.0 - uMix);',
+      '  float wB = b.a * uMix;',
+      '  float outA = wA + wB;',
+      '  vec3 outC = outA > 0.001 ? (a.rgb * wA + b.rgb * wB) / outA : mix(a.rgb, b.rgb, uMix);',
+      '  gl_FragColor = vec4(outC, clamp(outA, 0.0, 1.0));',
       '}'
     ].join('\n'));
     gl.attachShader(program, vertex);
@@ -46,44 +65,74 @@
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Lumi portrait renderer');
 
     gl.useProgram(program);
-    gl.uniform1i(gl.getUniformLocation(program, 'frame'), 0);
+    gl.uniform1i(gl.getUniformLocation(program, 'frameA'), 0);
+    gl.uniform1i(gl.getUniformLocation(program, 'frameB'), 1);
+
     var points = gl.createBuffer();
     var point = gl.getAttribLocation(program, 'point');
     gl.bindBuffer(gl.ARRAY_BUFFER, points);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(point);
     gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
-    var texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    var pad = gl.getUniformLocation(program, 'halfTexel');
-    var boundary = gl.getUniformLocation(program, 'split');
-    var importedWidth = 0;
-    var importedHeight = 0;
+
+    function makeTex(unit) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      return { tex: tex, w: 0, h: 0 };
+    }
+    var texA = makeTex(0);
+    var texB = makeTex(1);
+
+    var locHtA = gl.getUniformLocation(program, 'halfTexelA');
+    var locSpA = gl.getUniformLocation(program, 'splitA');
+    var locHtB = gl.getUniformLocation(program, 'halfTexelB');
+    var locSpB = gl.getUniformLocation(program, 'splitB');
+    var locMix = gl.getUniformLocation(program, 'uMix');
     gl.viewport(0, 0, canvas.width, canvas.height);
+
+    function upload(unit, slot, video, locHt, locSp) {
+      var width = video.videoWidth;
+      var height = video.videoHeight;
+      var ratio = width / height;
+      var fullAlpha = Math.abs(ratio - 0.375) < 0.016;
+      if (gl.isContextLost() || !height || (!fullAlpha && Math.abs(ratio - 0.5) > 0.016)) return false;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, slot.tex);
+      if (width !== slot.w || height !== slot.h) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        if (gl.getError() !== gl.NO_ERROR) return false;
+        gl.uniform1f(locHt, 0.5 / height);
+        gl.uniform1f(locSp, fullAlpha ? 0.5 : 2 / 3);
+        slot.w = width;
+        slot.h = height;
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
+      }
+      return true;
+    }
 
     return {
       draw: function (video) {
-        var width = video.videoWidth;
-        var height = video.videoHeight;
-        var ratio = width / height;
-        var fullAlpha = Math.abs(ratio - .375) < .016;
-        if (gl.isContextLost() || !height || (!fullAlpha && Math.abs(ratio - .5) > .016)) return false;
         try {
-          // Some WebKit ports report the display-scaled dimensions for video textures.
-          if (width !== importedWidth || height !== importedHeight) {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-            if (gl.getError() !== gl.NO_ERROR) return false;
-            gl.uniform1f(pad, .5 / height);
-            gl.uniform1f(boundary, fullAlpha ? .5 : 2 / 3);
-            importedWidth = width;
-            importedHeight = height;
-          } else {
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
-          }
+          if (!upload(0, texA, video, locHtA, locSpA)) return false;
+          gl.uniform1f(locMix, 0.0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      },
+      drawBlend: function (videoA, videoB, mixVal) {
+        try {
+          var t = Math.max(0, Math.min(1, Number(mixVal) || 0));
+          if (!upload(0, texA, videoA, locHtA, locSpA)) return false;
+          if (!upload(1, texB, videoB, locHtB, locSpB)) return false;
+          gl.uniform1f(locMix, t);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           return true;
         } catch (error) {

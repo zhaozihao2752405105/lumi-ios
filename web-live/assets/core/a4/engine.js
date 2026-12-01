@@ -27,7 +27,7 @@
     connected: false, starting: false, sessionReady: false, updateSent: false,
     reconnects: 0, closing: false, renewTimer: null, nudgeTimer: null,
     audioEl: null, hooks: {}, draft: '', say: [], last: null,
-    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}
+    lumiDraft: '', speaking: false, speakAt: 0, dropLumi: false, cancelAt: 0, lastSpeechAt: 0, timing: {}, turnId: 0, turnToolUsed: false, turnHasAudio: false, handledCalls: {}
   };
   var NET = { mode: 'fetch', last: '' };
 
@@ -159,7 +159,7 @@
       if (pc.iceGatheringState === 'complete') return resolve();
       var done = false;
       var finish = function () { if (!done) { done = true; resolve(); } };
-      setTimeout(finish, 500);
+      setTimeout(finish, 1200);
       var publicSeen = 0;
       pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') finish(); });
       pc.addEventListener('icecandidate', function (e) {
@@ -167,7 +167,7 @@
         var c = String(e.candidate.candidate || '');
         if (/ typ (srflx|relay)/.test(c)) {
           publicSeen = publicSeen || Date.now();
-          setTimeout(finish, Math.max(0, 60 - (Date.now() - publicSeen)));
+          setTimeout(finish, Math.max(0, 220 - (Date.now() - publicSeen)));
         }
       });
     });
@@ -219,7 +219,20 @@
         voice: 'Tina',
         turn_detection: { type: 'server_vad', silence_duration_ms: 450, prefix_padding_ms: 250 },
         input_audio_transcription: { model: 'whisper-1' },
-        instructions: instructionsText()
+        instructions: instructionsText() + ' When the conversation clearly calls for an emotion, call set_lumi_mood once per turn before or with your spoken reply, and never say any mood tag aloud.',
+        tools: [{
+          type: 'function',
+          name: 'set_lumi_mood',
+          description: 'Set Lumi avatar facial expression for the current reply based on true context and tone (never by literal words alone, e.g. "I am not happy" -> pout, not happy). Call at most once per turn.',
+          parameters: {
+            type: 'object',
+            properties: {
+              mood: { type: 'string', enum: ['none', 'shy', 'playful', 'happy', 'wink', 'pout', 'surprised', 'tsundere', 'angry'] }
+            },
+            required: ['mood']
+          }
+        }],
+        tool_choice: 'auto'
       }
     });
   }
@@ -341,7 +354,7 @@
     var thr = Math.max(0.045, BARGE.floor * 4, BARGE.echo * 2.5);
     BARGE.hot = v > thr ? BARGE.hot + 50 : Math.max(0, BARGE.hot - 25);
     BARGE.last = { v: Math.round(v * 1000) / 1000, thr: Math.round(thr * 1000) / 1000, hot: BARGE.hot };
-    if (BARGE.hot >= 250) interrupt('voice');
+    if (BARGE.hot >= 275) interrupt('voice');
   }
   // 打断 Lumi：停掉这一轮回复、静音残余音频、开麦让服务端听用户说
   function interrupt(reason) {
@@ -349,7 +362,11 @@
     S.speaking = false;
     S.dropLumi = true;
     S.cancelAt = Date.now();
+    S.turnId += 1;
+    S.turnToolUsed = false;
+    S.turnHasAudio = false;
     BARGE.hot = 0;
+    hook('onBargeIn', S.turnId);
     send({ type: 'response.cancel' });
     try { if (S.audioEl) S.audioEl.muted = true; } catch (e) {}
     micGate(false);
@@ -387,6 +404,10 @@
       S.lastSpeechAt = Date.now();
       // 服务端 VAD 也会在用户开口时自动打断；本机同步收尾，避免字幕与静音状态不一致
       if (S.speaking) interrupt('server');
+      else {
+        S.turnId += 1; S.turnToolUsed = false; S.turnHasAudio = false;
+        hook('onBargeIn', S.turnId);
+      }
       S.draft = ''; hook('onDraft', ''); hook('onStatus', '在听你说…', 'listening'); return;
     }
     if (type === 'input_audio_buffer.speech_stopped') { hook('onStatus', 'Lumi 在想…', 'thinking'); return; }
@@ -408,10 +429,34 @@
       hook('onStatus', BARGE.auto && BARGE.an ? 'Lumi 在说…（直接开口或轻点这里可以打断）' : 'Lumi 在说…（轻点这里可以打断）', 'speaking');
       return;
     }
-    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') { if (!S.dropLumi) micGate(true); return; }
+    if (type === 'response.output_audio.delta' || type === 'response.audio.delta') {
+      if (!S.dropLumi) { S.turnHasAudio = true; micGate(true); }
+      return;
+    }
+    if (type === 'response.function_call_arguments.done' || (type === 'response.output_item.done' && e.item && e.item.type === 'function_call')) {
+      var item = e.item || e;
+      var callId = String(item.call_id || e.call_id || '');
+      var fnName = String(item.name || e.name || '');
+      if (fnName === 'set_lumi_mood' && (!callId || !S.handledCalls[callId])) {
+        if (callId) S.handledCalls[callId] = 1;
+        var args = {};
+        try { args = JSON.parse(String(item.arguments || e.arguments || '{}')); } catch (eA) {}
+        if (args && args.mood) hook('onMood', String(args.mood).toLowerCase(), { source: 'ai', turnId: S.turnId });
+        if (callId) {
+          send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: '{"ok":true}' } });
+        }
+        // 单轮防重入：若因调用 tool 暂停了发声，补发一次 response.create 继续说话
+        if (!S.turnHasAudio && !S.turnToolUsed) {
+          S.turnToolUsed = true;
+          send({ type: 'response.create' });
+        }
+      }
+      return;
+    }
     // Lumi 字幕：以前只在整段 done 才出，真机上要等它说完才看到；改为边说边出（独立草稿，不和用户转写混在一起）
     if (type === 'response.audio_transcript.delta' || type === 'response.output_audio_transcript.delta') {
       if (S.dropLumi) return;
+      S.turnHasAudio = true;
       S.lumiDraft = (S.lumiDraft || '') + (e.delta || '');
       hook('onLumiDraft', S.lumiDraft);
       return;
@@ -514,7 +559,7 @@
     opts = opts || {};
     if (opts.audioEl) S.audioEl = opts.audioEl;
     if (opts.instructions) S.hooks.instructions = opts.instructions;
-    ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
+    ['onStatus', 'onCaption', 'onDraft', 'onLumiDraft', 'onMood', 'onBargeIn', 'onNotice', 'onError', 'onEvent', 'onStream'].forEach(function (k) { if (typeof opts[k] === 'function') S.hooks[k] = opts[k]; });
     if (S.starting || S.connected) return true;
     bargePrime();
     if (!supabaseUrl()) {
