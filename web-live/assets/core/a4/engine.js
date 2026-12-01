@@ -224,8 +224,30 @@
     });
   }
 
+  function markLive() {
+    if (S.closing || !S.pc) return;
+    if (!S.connected) {
+      S.connected = true; S.starting = false; S.reconnects = 0;
+      if (S.timing && S.timing.t0 && !S.timing.totalMs) S.timing.totalMs = Date.now() - S.timing.t0;
+      startRenew();
+    }
+    hook('onStatus', '可以开始说了。', 'live');
+  }
   function bindChannel(ch) {
-    ch.onopen = function () { if (ch.label === 'oai-events') { S.dc = ch; sendUpdate(); } };
+    ch.onopen = function () {
+      if (ch.label !== 'oai-events') return;
+      S.dc = ch;
+      sendUpdate();
+      // 若服务端延迟未发 session.created，1s 后主动下发 session.update；再 1.5s 兜底切 live，绝不卡死在「正在准备」
+      setTimeout(function () {
+        if (S.closing || !S.dc || S.dc.readyState !== 'open') return;
+        if (!S.updateSent) { S.sessionReady = true; sendUpdate(); }
+      }, 1000);
+      setTimeout(function () {
+        if (S.closing || !S.dc || S.dc.readyState !== 'open') return;
+        if (!S.connected) markLive();
+      }, 2200);
+    };
     ch.onmessage = function (ev) {
       var raw = ev && ev.data;
       var parse = function (text) {
@@ -360,7 +382,7 @@
     rawEvent(e);
     var type = e.type;
     if (type === 'session.created') { S.sessionReady = true; sendUpdate(); return; }
-    if (type === 'session.updated') { hook('onStatus', '可以开始说了。', 'live'); return; }
+    if (type === 'session.updated') { markLive(); return; }
     if (type === 'input_audio_buffer.speech_started') {
       S.lastSpeechAt = Date.now();
       // 服务端 VAD 也会在用户开口时自动打断；本机同步收尾，避免字幕与静音状态不一致
@@ -562,12 +584,16 @@
     bindChannel(pc.createDataChannel('oai-events'));
     var tx = pc.addTransceiver(mic.getAudioTracks()[0], { direction: 'sendrecv' });
     S.sender = tx.sender;
+    pc.oniceconnectionstatechange = function () {
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        markLive();
+      } else if (pc.iceConnectionState === 'failed') {
+        if ((S.connected || S.starting) && !S.closing) reconnect('连接断开了');
+      }
+    };
     pc.onconnectionstatechange = function () {
       if (pc.connectionState === 'connected') {
-        S.connected = true; S.starting = false; S.reconnects = 0;
-        if (S.timing && S.timing.t0) S.timing.totalMs = Date.now() - S.timing.t0;
-        hook('onStatus', '可以开始说了。', 'live');
-        startRenew();
+        markLive();
       } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
         if ((S.connected || S.starting) && !S.closing) reconnect('连接断开了');
       }
@@ -600,7 +626,11 @@
     if (maxSec > 0) MAX_SECONDS = Math.min(MAX_SECONDS, maxSec);
     var answer = normalizeAnswer(await res.text());
     await pc.setRemoteDescription({ type: 'answer', sdp: answer });
-    hook('onStatus', '已连上，正在准备 Lumi…', 'connecting');
+    if (pc.connectionState === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      markLive();
+    } else {
+      hook('onStatus', '已连上，正在准备 Lumi…', 'connecting');
+    }
     return true;
   }
 

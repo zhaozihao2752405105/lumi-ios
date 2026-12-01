@@ -42,7 +42,7 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.dataset.clip = name;
-    video.src = media + clips[name] + '.matte.mp4?v=20261201perf21';
+    video.src = media + clips[name] + '.matte.mp4?v=20261201perf22';
     video.load();
   }
 
@@ -158,7 +158,7 @@
     var frameFallback;
     function cleanup() {
       clearTimeout(deadline);
-      clearTimeout(frameFallback);
+      clearInterval(frameFallback);
       cancelAnimationFrame(painting);
       if (frame != null) next.cancelVideoFrameCallback(frame);
       next.removeEventListener('playing', ready);
@@ -200,15 +200,14 @@
     function ready() {
       if (next.requestVideoFrameCallback && next.cancelVideoFrameCallback) {
         frame = next.requestVideoFrameCallback(show);
-        // Some iOS WebViews throttle callbacks for covered video layers.
-        frameFallback = setTimeout(function () {
-          if (!next.paused && next.currentTime > 0) show();
-        }, 180);
-        return;
       }
-      painting = requestAnimationFrame(function () {
-        painting = requestAnimationFrame(show);
-      });
+      // iOS WKWebView 对隐藏 <video> 会节流 rVFC，且 1.5MB MP4 首帧解码常超过 180ms；
+      // 改为每 80ms 轮询，只要首帧就绪立刻切换显示，彻底解决切不动一直停在 idle。
+      clearInterval(frameFallback);
+      frameFallback = setInterval(function () {
+        if (!pending || pending.cleanup !== cleanup) { clearInterval(frameFallback); return; }
+        if (next.readyState >= 2 && !next.paused) show();
+      }, 80);
     }
 
     pending = { name: name, video: next, cleanup: cleanup };
@@ -218,7 +217,7 @@
     if (next.currentTime > 0) next.currentTime = 0;
     next.addEventListener('playing', ready, { once: true });
     next.addEventListener('error', failed, { once: true });
-    deadline = setTimeout(failed, 3200);
+    deadline = setTimeout(failed, 5000);
     // Keep the visible frame until the next slot has a decoded frame.
     if (active && active.dataset.clip === 'speaking' && name !== 'speaking') active.pause();
     next.play().catch(failed);
@@ -450,14 +449,14 @@
   function classify(text) {
     var s = String(text || '');
     if (!s) return null;
-    if (/生气|发火|讨厌|气死|不理你|angry|mad|annoyed|upset/i.test(s)) return 'angry';
-    if (/吓我一跳|没想到|太意外|惊讶|居然|天哪|不会吧|surpris|no way|wow|really\?|amazing/i.test(s)) return 'surprised';
-    if (/害羞|脸红|不好意思|你真棒|你真可爱|你太可爱|教得真好|喜欢你|谢谢|thanks|thank you|cute|sweet|blush|shy/i.test(s)) return 'shy';
-    if (/眨眼|眨个眼|wink|秘密|secret|小窍门|tip/i.test(s)) return 'wink';
-    if (/傲娇|才不是|勉强|笨蛋|tsundere|whatever|hmph/i.test(s)) return 'tsundere';
-    if (/撒娇|嘟嘴|委屈|好难|累死|累坏|pout|tired|exhausted|sigh/i.test(s)) return 'pout';
-    if (/笑话|搞笑|哈哈|好玩|逗我|轻松|开玩笑|joke|funny|haha|lol|playful|kidding/i.test(s)) return 'playful';
-    if (/开心|高兴|太好了|棒极了|答对了|恭喜|不错|很棒|加油|happy|great|awesome|wonderful|nice|congrats|good job|well done|yay/i.test(s)) return 'happy';
+    if (/生气|发火|讨厌|气死|不理你|烦死|好气|别闹|angry|mad|annoyed|upset|furious|hate/i.test(s)) return 'angry';
+    if (/吓我一跳|没想到|太意外|惊讶|吃惊|震惊|居然|天哪|不会吧|真的吗|哇塞|哇哦|surpris|no way|wow|really\?|unbelievable|omg|whoa/i.test(s)) return 'surprised';
+    if (/害羞|脸红|不好意思|夸你|你真棒|你真好|你真可爱|你太可爱|好可爱|教得真好|喜欢你|爱你|谢谢|感谢|多谢|辛苦了|thanks|thank you|cute|sweet|blush|shy|love you|best teacher|adorable/i.test(s)) return 'shy';
+    if (/眨眼|眨个眼|抛媚眼|wink|秘密|悄悄告诉|小窍门|技巧|秘诀|记住哦|secret|tip|trick|hint|between us/i.test(s)) return 'wink';
+    if (/傲娇|才不是|勉强|笨蛋|哼|谁管你|拿你没办法|真拿你没辙|tsundere|whatever|hmph|baka|fine then/i.test(s)) return 'tsundere';
+    if (/撒娇|嘟嘴|委屈|呜呜|好难|太难了|记不住|背不下|累死|累坏|好累|疲惫|不想学|难过|沮丧|pout|tired|exhausted|sigh|hard|difficult|sad|give up/i.test(s)) return 'pout';
+    if (/笑话|搞笑|哈哈|嘻嘻|嘿嘿|好玩|有趣|逗我|幽默|轻松|开玩笑|调皮|玩个游戏|joke|funny|haha|hehe|lol|playful|kidding|hilarious|game/i.test(s)) return 'playful';
+    if (/开心|高兴|快乐|太好了|棒极了|太棒了|答对了|全对|恭喜|不错|很棒|厉害|优秀|加油|进步|成功|早上好|你好|嗨|happy|great|awesome|wonderful|nice|congrats|good job|well done|excellent|yay|cheers|morning|hello/i.test(s)) return 'happy';
     return null;
   }
 
@@ -562,6 +561,28 @@
       finishSpeech();
     }
   }
-  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, setSpeaking: setSpeaking, classify: classify, debug: debug };
+  // 文字聊天/用户发消息时直接触发对应表情（即使静音也能立刻看到动作变化）
+  function reactText(text, who) {
+    var emo = classify(text);
+    if (!emo) return null;
+    if (voice === 'speaking') { reactionAfterVoice = emo; return emo; }
+    if (who === 'me') {
+      // 用户主动说/打触发词，立刻给反馈
+      cooldown[emo] = 0; lastReaction = 0;
+      play(emo);
+      return emo;
+    }
+    reaction(emo);
+    return emo;
+  }
+  // 轻点人物形象时给一个俏皮互动表情
+  var TAP_CLIPS = ['wink', 'happy', 'playful', 'shy', 'pout', 'tsundere'];
+  var tapIdx = 0;
+  stage.addEventListener('click', function () {
+    if (voice === 'speaking' || voice === 'listening') return;
+    var emo = TAP_CLIPS[tapIdx++ % TAP_CLIPS.length];
+    play(emo);
+  });
+  window.LumiAvatar = { arm: arm, attach: attach, event: event, reset: reset, setSpeaking: setSpeaking, reactText: reactText, classify: classify, play: play, debug: debug };
 }());
 
